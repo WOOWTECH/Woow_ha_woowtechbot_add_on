@@ -28,3 +28,9 @@
 - Claude Code 2.1.327、Codex 0.170.0 可執行；本次未登入模型帳號。
 
 此紀錄不包含真實 HA Ingress、原生手機、SMTP 實寄、模型呼叫、備份還原或 HA 主機重啟，也不是正式發行核准。
+
+## 2026-11-20 真實 HA 側邊欄
+
+在專用 HA ws97 經真實帳密登入，Supervisor 安裝隔離的 `0.1.6-test` 精簡入口映像，點擊真正的側邊欄連結後完成配對、未配對 API 拒絕、SSE、附件上下載內容相同、iframe 刷新保留登入及登出撤銷。HA 測試登入的 refresh token 也已撤銷。機器可讀結果見 [本次結果](validation/ha-ingress-20261120.json)。
+
+實機中 `launcher.cjs` 與 `ingress-path.cjs` 的 SHA-256 與此程式庫一致。仍須在完整映像測多頁及兩類 WebSocket；本次未測原生手機或 HA 主機重啟，也未連模型或 MCP。
