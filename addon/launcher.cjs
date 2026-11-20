@@ -1,0 +1,113 @@
+'use strict';
+const fs = require('node:fs');
+const http = require('node:http');
+const { spawn, execFileSync } = require('node:child_process');
+const path = require('node:path');
+const { ingressOrigin, rewriteHeaders, trustedIngressRequest } = require('./ingress-path.cjs');
+
+function start() {
+  const options = JSON.parse(fs.readFileSync('/data/options.json', 'utf8'));
+  const configuredIngressOrigin = ingressOrigin(options.ingress_origin);
+  const publicUrl = options.public_url || '';
+  if (publicUrl) {
+    const u = new URL(publicUrl);
+    if (!['http:', 'https:'].includes(u.protocol) || u.username || u.password || u.pathname !== '/' || u.search || u.hash) {
+      throw new Error('public_url must be an http(s) origin without credentials, path, query or fragment');
+    }
+  }
+  const user = fs.readFileSync('/etc/passwd', 'utf8').split('\n').find(line => line.startsWith('maus:'));
+  if (!user) throw new Error('upstream maus user not found');
+  const [, , uid, gid] = user.split(':');
+  fs.chownSync('/data', Number(uid), Number(gid));
+  const statePath = '/data/.openmausbot';
+  if (fs.existsSync(statePath)) {
+    const state = fs.lstatSync(statePath);
+    if (state.isSymbolicLink() || !state.isDirectory()) throw new Error('invalid OpenMausBot data directory');
+    if (state.uid !== Number(uid) || state.gid !== Number(gid)) {
+      const entries = fs.readdirSync('/data').filter(name => name !== 'options.json').map(name => path.join('/data', name));
+      if (entries.length) execFileSync('/usr/bin/chown', ['-Rh', `${uid}:${gid}`, '--', ...entries]);
+    }
+  }
+  const run = fs.mkdtempSync('/tmp/omb-edge-');
+  fs.chownSync(run, Number(uid), Number(gid));
+  fs.chmodSync(run, 0o700);
+  process.setgid(Number(gid));
+  process.setuid(Number(uid));
+  const mainSocket = path.join(run, 'http.sock');
+  const hookSocket = path.join(run, 'hooks.sock');
+  const env = { ...process.env, HOME: '/data', OMB_DATA_DIR: '/data/.openmausbot',
+    OMB_TUNNEL_SOCKET: mainSocket, OMB_WEBHOOK_SOCKET: hookSocket,
+    OMB_PUBLIC_URL: publicUrl, OMB_WEBHOOK_PUBLIC_URL: publicUrl };
+  const child = spawn('node', ['/app/dist-server/server-launcher.js'], { cwd: '/app', env, stdio: 'inherit' });
+  const headers = (req, isIngress) => {
+    const h = { ...req.headers };
+    for (const k of Object.keys(h)) if (k === 'forwarded' || k.startsWith('x-forwarded-') || k === 'x-real-ip' || k === 'x-ingress-path' || k.startsWith('x-hass-')) delete h[k];
+    h['x-forwarded-for'] = req.socket.remoteAddress || 'unknown';
+    h['x-forwarded-proto'] = isIngress ? configuredIngressOrigin.scheme : (publicUrl ? new URL(publicUrl).protocol.slice(0, -1) : 'http');
+    h['x-forwarded-host'] = isIngress ? configuredIngressOrigin.host : (req.headers.host || '');
+    return h;
+  };
+  const upstream = (req, isIngress) => ({ socketPath: req.url.split('?')[0].startsWith('/hooks/') ? hookSocket : mainSocket,
+    method: req.method, path: req.url, headers: headers(req, isIngress) });
+  function createEdge(isIngress) {
+  const allowed = req => !isIngress || req.socket.remoteAddress === '172.30.32.2' || req.socket.remoteAddress === '::ffff:172.30.32.2';
+  const edge = http.createServer((req, res) => {
+    if (!allowed(req)) { res.writeHead(403); res.end(); return; }
+    const prefix = isIngress ? trustedIngressRequest(req, configuredIngressOrigin) : null;
+    if (isIngress && !prefix) { res.writeHead(403); res.end(); return; }
+    const proxy = http.request(upstream(req, isIngress), response => {
+      const frame = isIngress ? { origin: configuredIngressOrigin.origin, method: req.method, path: req.url.split('?')[0], status: response.statusCode } : null;
+      res.writeHead(response.statusCode, response.statusMessage, rewriteHeaders(response.headers, prefix, frame));
+      response.pipe(res);
+    });
+    proxy.on('error', () => { if (!res.headersSent) res.writeHead(502); res.end(); });
+    req.on('aborted', () => proxy.destroy());
+    res.on('close', () => { if (!res.writableEnded) proxy.destroy(); });
+    req.pipe(proxy);
+  });
+  edge.on('upgrade', (req, client, head) => {
+    if (!allowed(req)) { client.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n'); return; }
+    if (isIngress && !trustedIngressRequest(req, configuredIngressOrigin)) { client.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n'); return; }
+    const proxy = http.request(upstream(req, isIngress));
+    proxy.on('upgrade', (response, socket, upstreamHead) => {
+      let header = 'HTTP/' + response.httpVersion + ' ' + response.statusCode + ' ' + response.statusMessage + '\r\n';
+      for (let i = 0; i < response.rawHeaders.length; i += 2) header += response.rawHeaders[i] + ': ' + response.rawHeaders[i+1] + '\r\n';
+      client.write(header + '\r\n');
+      if (upstreamHead.length) client.write(upstreamHead);
+      if (head.length) socket.write(head);
+      client.pipe(socket).pipe(client);
+      socket.on('error', () => client.destroy());
+      client.on('error', () => socket.destroy());
+    });
+    proxy.on('response', response => { client.end('HTTP/1.1 ' + response.statusCode + ' ' + response.statusMessage + '\r\nConnection: close\r\n\r\n'); response.resume(); });
+    proxy.on('error', () => client.destroy());
+    proxy.end();
+  });
+  return edge;
+  }
+  const edge = createEdge(false);
+  const ingress = createEdge(true);
+  edge.listen(8080, '0.0.0.0');
+  ingress.listen(8099, '0.0.0.0');
+  let stopping = false;
+  function stop(signal) {
+    if (stopping) return;
+    stopping = true;
+    edge.close();
+    ingress.close();
+    child.kill(signal);
+    setTimeout(() => child.kill('SIGKILL'), 25000).unref();
+  }
+  process.on('SIGTERM', () => stop('SIGTERM'));
+  process.on('SIGINT', () => stop('SIGINT'));
+  edge.on('error', error => { console.error('edge:', error.message); process.exitCode = 1; stop('SIGTERM'); });
+  ingress.on('error', error => { console.error('ingress:', error.message); process.exitCode = 1; stop('SIGTERM'); });
+  child.on('error', error => { console.error('server:', error.message); edge.close(); ingress.close(); process.exitCode = 1; });
+  child.on('exit', code => {
+    edge.close();
+    ingress.close();
+    fs.rmSync(run, { recursive: true, force: true });
+    process.exit(stopping ? (process.exitCode || 0) : (code || 1));
+  });
+}
+try { start(); } catch (error) { console.error('startup:', error.message); process.exit(1); }

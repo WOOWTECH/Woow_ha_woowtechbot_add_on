@@ -1,0 +1,31 @@
+name: HA add-on candidate checks
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  source-and-proxy:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: "24.12.0"
+      - name: Obtain the pinned upstream test fixture
+        run: |
+          set -euo pipefail
+          source_url=$(python3 -c 'import json; print(json.load(open("source.lock.json"))["upstream_repository"])')
+          source_commit=$(python3 -c 'import json; print(json.load(open("source.lock.json"))["upstream_commit"])')
+          git init .build/unmodified
+          git -C .build/unmodified fetch --depth=1 "$source_url" "$source_commit"
+          git -C .build/unmodified checkout --detach FETCH_HEAD
+          test "$(git -C .build/unmodified rev-parse HEAD)" = "$source_commit"
+      - name: Test gateway, ingress and version-pinned modifications
+        run: bash scripts/check.sh "$PWD/.build/unmodified"
+      - name: Verify the complete source preparation path
+        run: python3 scripts/prepare-source.py --repo .build/unmodified

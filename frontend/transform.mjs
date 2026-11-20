@@ -1,0 +1,79 @@
+#!/usr/bin/env node
+import { copyFile, mkdir, readFile, writeFile } from "node:fs/promises";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const here = dirname(fileURLToPath(import.meta.url));
+const root = resolve(process.argv[2] ?? "");
+if (!process.argv[2]) throw new Error("usage: node transform.mjs /path/to/OpenMausBot-0.1.169");
+const pkg = JSON.parse(await readFile(resolve(root, "package.json"), "utf8"));
+if (pkg.name !== "openmausbot" || pkg.version !== "0.1.169") throw new Error(`expected openmausbot 0.1.169, got ${pkg.name} ${pkg.version}`);
+
+async function replace(file, edits) {
+  const path = resolve(root, file);
+  let text = await readFile(path, "utf8");
+  for (const [before, after, expected = 1] of edits) {
+    const count = text.split(before).length - 1;
+    if (count !== expected) throw new Error(`${file}: expected ${expected} occurrence(s) of ${JSON.stringify(before)}, found ${count}`);
+    text = text.split(before).join(after);
+  }
+  await writeFile(path, text);
+}
+
+await mkdir(resolve(root, "src/lib"), { recursive: true });
+await copyFile(resolve(here, "runtime/ingress-runtime.ts"), resolve(root, "src/lib/ingress-runtime.ts"));
+
+await replace("vite.config.ts", [
+  ["export default defineConfig({\n", "export default defineConfig({\n  base: \"./\",\n"],
+]);
+await replace("index.html", [
+  ['    <link rel="icon"', '    <script>\n      const ingress = location.pathname.match(/^\\/api\\/hassio_ingress\\/[A-Za-z0-9_-]+(?=\\/|$)/)?.[0];\n      const base = document.createElement("base");\n      base.href = ingress ? `${ingress}/` : "/";\n      document.head.append(base);\n    </script>\n    <link rel="icon"'],
+  ['href="/app-icon.svg"', 'href="./app-icon.svg"'],
+  ['href="/apple-touch-icon.png"', 'href="./apple-touch-icon.png"'],
+  ['href="/manifest.webmanifest"', 'href="./manifest.webmanifest"'],
+  ['src="/src/main.tsx"', 'src="./src/main.tsx"'],
+]);
+await replace("rail.html", [['src="/src/rail.tsx"', 'src="./src/rail.tsx"']]);
+await replace("public/manifest.webmanifest", [
+  ['"start_url": "/"', '"start_url": "."'],
+  ['"scope": "/"', '"scope": "."'],
+  ['"src": "/', '"src": "./', 2],
+]);
+await replace("src/main.tsx", [
+  ['import { StrictMode } from "react";\n', 'import "./lib/ingress-runtime";\nimport { appPath, routePath } from "./lib/ingress-runtime";\nimport { StrictMode } from "react";\n'],
+  ['PAGES_WITHOUT_THE_APP.has(location.pathname)', 'PAGES_WITHOUT_THE_APP.has(routePath())'],
+  ['fetch("/.well-known/openmausbot/environment")', 'fetch(appPath("/.well-known/openmausbot/environment"))'],
+  ['if (location.pathname === "/home"', 'if (routePath() === "/home"'],
+  ['if (location.pathname === "/pair")', 'if (routePath() === "/pair")'],
+  ['if (location.pathname === "/desktop-viewer")', 'if (routePath() === "/desktop-viewer")'],
+]);
+await replace("src/rail.tsx", [
+  ['import { StrictMode } from "react";\n', 'import "./lib/ingress-runtime";\nimport { StrictMode } from "react";\n'],
+]);
+await replace("src/pair/PairPage.tsx", [
+  ['import { productName } from "../lib/brand";\n', 'import { productName } from "../lib/brand";\nimport { appRoute } from "../lib/ingress-runtime";\n'],
+  ['location.replace(pairedDestination(location.search))', 'location.replace(appRoute(pairedDestination(location.search)))', 3],
+  ['<a href="/" className="text-accent underline">', '<a href={appRoute("/")} className="text-accent underline">'],
+]);
+await replace("src/components/remote-desktop-panel.tsx", [
+  ['import { usePageVisible } from "@/lib/page-visible";\n', 'import { usePageVisible } from "@/lib/page-visible";\nimport { appPath } from "@/lib/ingress-runtime";\n'],
+  ['new URL(raw, window.location.origin).toString()', 'new URL(appPath(raw), window.location.origin).toString()'],
+]);
+await replace("src/components/WorkspaceBackupSettings.tsx", [
+  ['import { intlLocale, t } from "@/lib/i18n";\n', 'import { intlLocale, t } from "@/lib/i18n";\nimport { appUrl } from "@/lib/ingress-runtime";\n'],
+  ['link.href = url;\n    link.download = result.filename;', 'link.href = String(appUrl(url));\n    link.download = result.filename;'],
+]);
+await replace("src/components/browser/StreamSurface.tsx", [
+  ['import { t } from "@/lib/i18n";\n', 'import { t } from "@/lib/i18n";\nimport { appUrl } from "@/lib/ingress-runtime";\n'],
+  ['anchor.href = download.url;\n  anchor.download = download.fileName;', 'anchor.href = String(appUrl(download.url));\n  anchor.download = download.fileName;'],
+]);
+await replace("src/lib/theme/runtime.ts", [
+  ['import { applyThemeCss } from "./theme-css";\n', 'import { applyThemeCss } from "./theme-css";\nimport { ingressCss } from "../ingress-runtime";\n'],
+  ['applyThemeCss(theme.css ?? "")', 'applyThemeCss(ingressCss(theme.css ?? ""))'],
+]);
+await replace("src/pair/BrowserSignInPage.tsx", [
+  ['import { t } from "../lib/i18n";\n', 'import { t } from "../lib/i18n";\nimport { appRoute } from "../lib/ingress-runtime";\n'],
+  ['location.replace("/")', 'location.replace(appRoute("/"))'],
+]);
+
+console.log(`OpenMausBot ${pkg.version} ingress frontend transformation applied to ${root}`);

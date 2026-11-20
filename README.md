@@ -1,0 +1,27 @@
+# woowtechbot for Home Assistant
+
+基於 OpenMausBot 開源專案，將 AI 團隊、Claude Code／Codex／OpenAI 相容模型、瀏覽器與文件工具封裝為獨立的 HAOS add-on。
+
+目前是開發候選 `0.1.7-rc.1`。這個程式庫集中此前已做的 HA 實作；正式 GHCR 映像與 HA 商店發布尚未完成，不能把此候選當成已通過完整商用驗收的版本。既有 HA 測試安裝為 `0.1.4`，來源是測試 registry。
+
+本外掛不依賴 PaaS chart、Odoo 平台或 Odoo MCP。一般 MCP 設定能力由 OpenMausBot 提供；不預設任何 MCP 端點。MCP 整合由使用者提供資訊後另行實測。
+
+## 設定
+
+`ingress_origin` 填入 HA 的完整 origin，例如 `https://ha.example.com`，不含路徑或結尾斜線；側邊欄保留 OpenMausBot 自己的配對程序。`public_url` 是手機 App 可連線的獨立入口，不能填 HA Ingress 的臨時路徑。HTTP 入口限可信區網或 VPN。
+
+模型帳號由使用者在應用中設定。需要修正相容服務的預設短輸出上限時，可開啟 `llm_gw_enabled`，填寫 `llm_gw_upstream` origin，在應用的模型設定選用 `http://127.0.0.1:8092/v1`，並依模型調整 `llm_gw_max_tokens`。金鑰在應用中設定，不填在閘道網址。
+
+`/data` 保存應用資料與登入狀態。Supervisor 採冷備份；還原和降版仍須依版本的實測範圍操作。原生手機 App、完整 HA 側邊欄流程及主機重啟仍有未驗項，詳見 [驗收範圍](docs/acceptance.md)。
+
+## 外部建置
+
+只在外部 Docker 建置環境執行。不要在使用中的 HA 主機上建置；需預留至少 12 GiB 記憶體及 30 GiB 建置空間。
+
+1. `python3 scripts/prepare-source.py --repo /path/to/OpenMausBot` 從固定 commit 匯出 OSS，排除 `enterprise/`，保留 LICENSE、NOTICE，套用品牌與 Ingress 修改。
+2. 將已鎖定的工具素材放入 `toolchain/vendor/`，其內容必須與 `toolchain/locks/SHA256SUMS` 完全一致。素材不放進 Git；目前尚未提供可公開下載的素材發行檔。
+3. `bash scripts/build.sh` 在外部 Docker 依序建立 OSS、完整工具鏈與外掛映像。此腳本不推送映像或發布商店。
+
+`source.lock.json` 記錄上游 commit、基底映像 digest、CLI 版本。`bash scripts/check.sh /path/to/unmodified-oss-source` 執行封裝與代理測試；不等於 HA 實機驗收。
+
+上游來源為 [OpenMausBot](https://github.com/milind-soni/OpenMausBot)。程式碼使用 Apache-2.0；保留上游 NOTICE 與各元件授權。本專案不表示上游背書。品牌修改範圍及仍需處理的素材見 [品牌記錄](docs/branding.md)。

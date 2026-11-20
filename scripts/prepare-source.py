@@ -1,0 +1,56 @@
+#!/usr/bin/env python3
+"""Export the exact OSS revision into a disposable build context."""
+import argparse
+import json
+import subprocess
+import tarfile
+import tempfile
+from pathlib import Path, PurePosixPath
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--repo", type=Path, required=True)
+    parser.add_argument("--output", type=Path, default=ROOT / ".build/upstream")
+    args = parser.parse_args()
+    lock = json.loads((ROOT / "source.lock.json").read_text())
+    output = args.output.resolve()
+    if output.exists():
+        parser.error("output already exists; choose a new build directory")
+    subprocess.run(["git", "-C", str(args.repo), "cat-file", "-e", lock["upstream_commit"] + "^{commit}"], check=True)
+    output.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix="woowtechbot-source-", dir=output.parent) as temporary:
+        context = Path(temporary) / "source"
+        context.mkdir()
+        archive_path = Path(temporary) / "source.tar"
+        with archive_path.open("wb") as archive:
+            subprocess.run(["git", "-C", str(args.repo), "archive", lock["upstream_commit"]], stdout=archive, check=True)
+        with tarfile.open(archive_path) as archive:
+            members = [m for m in archive.getmembers() if m.name.split("/")[0] != "enterprise"]
+            # Git archives of this pinned revision contain ordinary files and
+            # directories only. Refuse links/special files on older Python too.
+            for member in members:
+                path = PurePosixPath(member.name)
+                if path.is_absolute() or ".." in path.parts or not (member.isfile() or member.isdir()):
+                    raise RuntimeError("unexpected archive member")
+            archive.extractall(context, members=members)
+        for notice in ("LICENSE", "NOTICE"):
+            if (context / notice).read_bytes() != (ROOT / notice).read_bytes():
+                raise RuntimeError("upstream notice changed")
+        for patch in ("brand_patch.py", "server_brand_patch.py"):
+            subprocess.run(["python3", str(ROOT / "patches" / patch), str(context)], check=True)
+        subprocess.run(["node", str(ROOT / "frontend/transform.mjs"), str(context)], check=True)
+        dockerfile = context / "Dockerfile"
+        text = dockerfile.read_text().replace("FROM node:24-bookworm-slim", "FROM " + lock["node_base"])
+        if text == dockerfile.read_text():
+            raise RuntimeError("expected Node base declarations were not found")
+        text += "\nFROM server AS oss-server\nCOPY LICENSE NOTICE /usr/share/doc/openmausbot/\nCOPY third_party /usr/share/doc/openmausbot/third_party\nRUN test ! -e /app/dist-server/enterprise && claude --version && codex --version\n"
+        dockerfile.write_text(text)
+        context.rename(output)
+    print("Prepared OSS source at", output)
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,13 @@
+.build/
+toolchain/vendor/
+__pycache__/
+*.pyc
+.test-*/
+.transform-test-*/
+*.log
+node_modules/
+*.tar
+*.tar.gz
+*.whl
+.env
+*.key
