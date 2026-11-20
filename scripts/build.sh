@@ -3,7 +3,7 @@ set -euo pipefail
 root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)"
 cd "$root"
 source_dir="${OMB_BUILD_SOURCE:-$root/.build/upstream}"
-version=$(python3 -c 'import json; print(json.load(open("source.lock.json"))["version"])')
+version=$(python3 scripts/check-release-inputs.py)
 engines=$(python3 -c 'import json; print(json.load(open("source.lock.json"))["engines"])')
 node_base=$(python3 -c 'import json; print(json.load(open("source.lock.json"))["node_base"])')
 image="${OMB_BUILD_IMAGE:-woowtechbot-candidate:$version}"
@@ -18,8 +18,12 @@ docker build --platform linux/amd64 --target oss-server --build-arg "ENGINES=$en
 docker build --platform linux/amd64 --build-arg "OSS_BASE_IMAGE=woowtechbot-oss:$version" \
   --tag "woowtechbot-tools:$version" toolchain
 docker build --platform linux/amd64 --build-arg "TOOLS_IMAGE=woowtechbot-tools:$version" \
-  --label "io.hass.version=$version" --label "org.opencontainers.image.version=$version" \
+  --build-arg "BUILD_VERSION=$version" \
   --tag "$image" .
+inspect_file=$(mktemp)
+trap 'rm -f "$inspect_file"' EXIT
+docker image inspect "$image" > "$inspect_file"
+python3 scripts/check-release-inputs.py --image-inspect "$inspect_file"
 docker run --rm --network none --entrypoint node "$image" -e \
   'const fs=require("fs"); if(fs.existsSync("/app/dist-server/enterprise")) process.exit(1); console.log("OSS edition files verified");'
 printf 'Built candidate: %s\n' "$image"

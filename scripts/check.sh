@@ -4,8 +4,11 @@ root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)"
 cd "$root"
 export OMB_TEST_SOURCE="${1:?supply unmodified pinned OSS source}"
 test -f "$OMB_TEST_SOURCE/package.json"
+python3 scripts/check-release-inputs.py
+python3 scripts/test-release-inputs.py
 node --check addon/launcher.cjs
 node --check addon/supervisor.cjs
+node --test addon/test-mail-settings.cjs
 node addon/test-proxy.cjs
 node --test addon/test-ingress-path.cjs addon/test-gateway.mjs addon/test-admin-email.cjs addon/test-ha-admin.cjs addon/test-pairing-portal.cjs addon/test-pairing-transport.cjs frontend/test-transform.mjs
 node --experimental-strip-types --test frontend/test-runtime.mjs
@@ -18,10 +21,17 @@ bash -n scripts/test-candidate-browser.sh
 bash -n scripts/test-candidate-lifecycle.sh
 bash -n scripts/test-candidate-pairing.sh
 bash -n scripts/test-candidate-email-seed.sh
+bash -n scripts/test-candidate-upgrade.sh
+bash -n scripts/test-candidate-load.sh scripts/test-candidate-model.sh scripts/test-candidate-signin.sh
 node --check scripts/test-candidate-browser.mjs
 node --check scripts/test-candidate-lifecycle.mjs
 node --check scripts/test-candidate-pairing.mjs
 node --check scripts/test-candidate-email-seed.mjs
+node --check scripts/test-candidate-upgrade.mjs
+node --check scripts/test-candidate-load.mjs
+node --check scripts/test-candidate-model.cjs
+node --check scripts/fixtures/model-proxy.cjs
+node --check scripts/test-candidate-signin.mjs
 node --check scripts/fixtures/simulated-supervisor.mjs
 node --check scripts/fixtures/ha-auth-fixture.cjs
 node --check addon/pairing-ui/app.js

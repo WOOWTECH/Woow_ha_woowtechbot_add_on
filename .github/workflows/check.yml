@@ -29,3 +29,5 @@ jobs:
         run: bash scripts/check.sh "$PWD/.build/unmodified"
       - name: Verify the complete source preparation path
         run: python3 scripts/prepare-source.py --repo .build/unmodified
+      - name: Verify prepared relay transport without external mail
+        run: OMB_RELAY_SOURCE=.build/upstream node --experimental-strip-types --test scripts/test-signin-relay.mjs

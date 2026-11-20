@@ -3,6 +3,11 @@
 set -euo pipefail
 root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)"
 image="${1:?supply the exact local candidate image}"
+inspect_file=$(mktemp)
+trap 'rm -f "$inspect_file"' EXIT
+docker image inspect "$image" > "$inspect_file"
+python3 "$root/scripts/check-release-inputs.py" --image-inspect "$inspect_file"
+rm -f "$inspect_file"
 docker image inspect --format 'Image={{.Id}} bytes={{.Size}}' "$image"
 for suite in smoke.sh portability.sh sandbox-verify-tools.sh; do
   docker run --rm --network none --cpus 2 --memory 4g --user 1001 \

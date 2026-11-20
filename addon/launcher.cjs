@@ -6,9 +6,11 @@ const path = require('node:path');
 const { ingressOrigin, rewriteHeaders, trustedIngressRequest } = require('./ingress-path.cjs');
 const { PORTAL, createPortal } = require('./pairing-portal.cjs');
 const { seedAdminEmail } = require('./admin-email.cjs');
+const { mailSettings } = require('./mail-settings.cjs');
 
 function start() {
   const options = JSON.parse(fs.readFileSync('/data/options.json', 'utf8'));
+  const mail = mailSettings(options, process.env);
   const configuredIngressOrigin = ingressOrigin(options.ingress_origin);
   let publicUrl = options.public_url || '';
   if (publicUrl) {
@@ -39,10 +41,10 @@ function start() {
   const seedStatus = seedAdminEmail({ dataDir: statePath, email: options.first_admin_email }).status;
   const mainSocket = path.join(run, 'http.sock');
   const hookSocket = path.join(run, 'hooks.sock');
-  const env = { ...process.env, HOME: '/data', OMB_DATA_DIR: '/data/.openmausbot',
+  const env = { ...process.env, ...mail.env, HOME: '/data', OMB_DATA_DIR: '/data/.openmausbot',
     OMB_TUNNEL_SOCKET: mainSocket, OMB_WEBHOOK_SOCKET: hookSocket,
     OMB_PUBLIC_URL: publicUrl, OMB_WEBHOOK_PUBLIC_URL: publicUrl, OMB_CONTROL_PLANE_URL: '' };
-  const emailReady = Boolean(env.OMB_SIGNIN_SMTP_URL?.trim());
+  const emailReady = mail.enabled;
   const portal = createPortal({ origin: configuredIngressOrigin.origin, publicUrl,
     adminEmailConfigured: Boolean(options.first_admin_email), seedStatus, emailReady });
   const child = spawn('node', ['/app/dist-server/server-launcher.js'], { cwd: '/app', env, stdio: 'inherit' });

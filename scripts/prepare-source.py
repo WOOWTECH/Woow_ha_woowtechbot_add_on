@@ -2,6 +2,7 @@
 """Export the exact OSS revision into a disposable build context."""
 import argparse
 import json
+import os
 import re
 import subprocess
 import tarfile
@@ -42,6 +43,14 @@ def main():
                 raise RuntimeError("upstream notice changed")
         for patch in ("brand_patch.py", "server_brand_patch.py"):
             subprocess.run(["python3", str(ROOT / "patches" / patch), str(context)], check=True)
+        relay_patch = ROOT / "patches/ha-signin-relay.patch"
+        # A disposable export under this repository must not inherit its Git
+        # root: git apply otherwise silently skips every path outside the cwd prefix.
+        patch_env = {**os.environ, "GIT_CEILING_DIRECTORIES": str(context.parent)}
+        subprocess.run(["git", "apply", "--check", str(relay_patch)], cwd=context, env=patch_env, check=True)
+        subprocess.run(["git", "apply", str(relay_patch)], cwd=context, env=patch_env, check=True)
+        if not (context / "server/sign-in-relay.ts").is_file() or 'from "./sign-in-relay.ts"' not in (context / "server/account-signin.ts").read_text():
+            raise RuntimeError("sign-in relay patch was not applied")
         subprocess.run(["node", str(ROOT / "frontend/transform.mjs"), str(context)], check=True)
         dockerfile = context / "Dockerfile"
         # The upstream build stage has --platform; pin it as well as runtime.

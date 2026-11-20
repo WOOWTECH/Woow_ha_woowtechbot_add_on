@@ -1,5 +1,5 @@
 name: woowtechbot
-version: "0.1.7-rc.4"
+version: "0.1.7-rc.6"
 slug: woowtechbot
 description: "AI 團隊與完整文件工具，基於 OpenMausBot 開源專案"
 arch: [amd64]
@@ -22,6 +22,8 @@ ports_description:
 webui: http://[HOST]:[PORT:8080]/
 options:
   first_admin_email: null
+  signin_relay_url: null
+  signin_relay_token: null
   public_url: ""
   ingress_origin: null
   llm_gw_enabled: false
@@ -29,6 +31,8 @@ options:
   llm_gw_max_tokens: 32000
 schema:
   first_admin_email: email?
+  signin_relay_url: url?
+  signin_relay_token: password?
   public_url: str
   ingress_origin: url
   llm_gw_enabled: bool

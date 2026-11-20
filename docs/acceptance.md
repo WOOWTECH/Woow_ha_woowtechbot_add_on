@@ -96,3 +96,22 @@ bash scripts/test-candidate-email-seed.sh woowtechbot-candidate:0.1.7-rc.4 /path
 ```
 
 精確來源及執行結果見 [candidate-rc4-20261120.json](validation/candidate-rc4-20261120.json)。完整 HA 安裝／更新、原生手機、真實模型登入恢復、Supervisor 完整還原、主機重啟／負載及 Mailcow 實寄仍須個別驗收。
+
+## 2026-11-20 完整候選 rc.6 接續驗證
+
+新增公司登入信代寄接法，並修正建置版本不一致。先前 rc.4 的 HA image label 與 source lock 仍是 rc.3，已由 rc.5／rc.6 修正；建置及映像驗證現在要求 HA manifest、source lock、HA／OCI image label 一致。來源準備另重現 `git apply` 在 Git 子目錄內默默跳過補丁的問題，已限制 Git 尋找父目錄並確認新 server 檔案確實產生，CI 也測試套用後的 transport。
+
+rc.6 已在外部 builder 的完整映像執行以下實際驗證，機器可讀結果見 [candidate-rc6-20261120.json](validation/candidate-rc6-20261120.json)：
+
+- **升級／回復：**以 0.1.4 真實 API 建立 bot、對話、聊天室訊息、附件、配對 session 和管理員，再用同一資料啟動 rc.6。各筆資料、附件內容及原管理員均保留，HA 的新初始化信箱沒有覆蓋既有帳號；候選寫入後，使用升級前冷封存還原到另一個 root 擁有的資料目錄，再以 0.1.4 啟動，比對成功。三次停止均 exit 0、無 OOM。這是容器升級與冷封存，不是 Supervisor 升級／還原。
+- **真實模型：**rc.6 經內附閘道與只在記憶體持有測試金鑰的代理，呼叫既有 LiteLLM Claude Haiku 辨識合成紅色圖片。重啟後沿用原 bot、模型設定與原配對 session 再次辨識，兩次皆正確；兩個圖片請求皆有 `max_tokens=32000`、streaming 與上游 200。這不是 Claude Code／Codex 訂閱帳號登入恢復。
+- **有限並行負載：**4 CPU／8 GiB、無外網容器，同時執行 DOCX→PDF→文字、Pandas／DuckDB 聚合、繁中 OCR 和四條 SSE。六個產物內容驗證成功，35 秒期間 280 次健康請求，p95 4.07 ms、最大 22.48 ms；18 次容器記憶體取樣的峰值約 417 MiB，無 OOM。停止／啟動後產物雜湊一致。這是指定工作負載，沒有推算多個 Claude／Codex 長任務的容量，也未測正式 HA 的其他服務影響。
+- **登入信整合：**真實應用接本機 HTTPS 郵件替身，檢查請求格式、允許清單、管理員 email 登入、單次代碼、重送限流、登入 session 重啟保存及待用碼重啟失效；錯誤 token、429／503、轉址、不可信 CA 與主機名不符皆拒絕或回報失敗，錯誤 TLS 不送出憑證。四階段均通過；沒有 Mailcow 實寄。
+
+來源回歸為 9 個新 mail settings、106 個既有 Node、8 個前端 runtime、5 個版本檢查及 10 個 patch Python 測試；另外有 4 個本機 HTTP transport 與 20 個上游 relay／bot environment 測試，全數通過且無 skip。測試替身仍明確標示，不能替代實寄或實機驗收。
+
+正式 woowtech HA 只做唯讀檢查：0.1.4 仍運作，回復備份 `da2b5cf1` 存在；與 builder 的舊映像雖然 image ID 不同，RootFS layers 及整份入口／server 檔案雜湊一致。主機有約 656.8 GiB 可用磁碟，但既定正式主機變更／重啟窗口仍須遵守；沒有因此自行升級或重啟。所有本次隔離容器、測試資料、暫時登入／代碼與網路均清理。
+
+剩餘項目：完整映像在 HA／Supervisor 安裝、升級及完整還原；原生手機 App；真實 Claude／Codex 登入恢復；主機重啟與其他服務共存負載；固定映像／HA 商店發布。實寄另缺綁定本台 HA 的代寄權杖與主機登記、受控收件者及實寄授權；現有 PaaS token 綁定另一個服務，不能直接挪用。公司 sender 仍由代寄端固定為 woowtech Odoo prod 的身分，未讀取或複製正式 SMTP 密碼。
+
+最後封裝補入 rc.6 的 CHANGES 文件，封裝映像為 `sha256:8403d63d8604c3a5a02471ce97a4207e1c03654202002a0e199a2ab291ad92b0`；上述功能測試映像為 `sha256:f38648a0ce880ae7273075f8f8f3549dd78c5aae266806e84fc75d732d4ab84f`。兩者的入口、server 與前端完整檔案清單雜湊一致，只新增文件層；版本檢查通過，尚未推送 registry。
