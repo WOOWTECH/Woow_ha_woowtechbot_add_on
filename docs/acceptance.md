@@ -115,3 +115,13 @@ rc.6 已在外部 builder 的完整映像執行以下實際驗證，機器可讀
 剩餘項目：完整映像在 HA／Supervisor 安裝、升級及完整還原；原生手機 App；真實 Claude／Codex 登入恢復；主機重啟與其他服務共存負載；固定映像／HA 商店發布。實寄另缺綁定本台 HA 的代寄權杖與主機登記、受控收件者及實寄授權；現有 PaaS token 綁定另一個服務，不能直接挪用。公司 sender 仍由代寄端固定為 woowtech Odoo prod 的身分，未讀取或複製正式 SMTP 密碼。
 
 最後封裝補入 rc.6 的 CHANGES 文件，封裝映像為 `sha256:8403d63d8604c3a5a02471ce97a4207e1c03654202002a0e199a2ab291ad92b0`；上述功能測試映像為 `sha256:f38648a0ce880ae7273075f8f8f3549dd78c5aae266806e84fc75d732d4ab84f`。兩者的入口、server 與前端完整檔案清單雜湊一致，只新增文件層；版本檢查通過，尚未推送 registry。
+
+## 2026-11-20 HA 專用公司代寄 rc.7
+
+`0.1.7-rc.7` 完整映像為 `sha256:62e09672e3699ca71835b7723f513d99eb78a99a742de4dbdd5ce6e902f4e2ec`，沿用 rc.6 的應用與完整工具層，在外部 builder 重建外掛層。HA 設定現可接受獨立 `wtbha1` 權杖，不需借用 PaaS 服務身分。公司端實作在獨立平台分支 `feat/woowtechbot-ha-mail-20261120`，提交 `998344e1c48bdded04eda5b94fbce63f1936cd05`；正式後端尚未部署。
+
+完整應用接到真實隔離 Odoo／PostgreSQL，再以 STARTTLS 與合成帳密連本地 SMTP 收信端，五階段通過：未列入管理員清單者拒絕、固定 woowtech 寄件身分及登記主機正確、收到的八碼代碼只能登入一次、SMTP 拒收正確回報、重啟後 session 保存、後端撤銷權杖後不能再寄。記錄新增 `sent=1 / failed=1 / pending=0`。這是實際 HTTPS、ORM、SMTP 與 TLS 協定串接，收信端不對外轉寄，因此 **不是 Mailcow 真正送達信箱的驗收**。
+
+HA 設定驗證 11 項通過；既有來源回歸通過。公司端 70 項純函式、61 項 ORM／HTTP 測試全過（ORM／HTTP 測試的 send_email 另有替身，與上述 SMTP 串接分開記錄）。簽發、撤銷與錯誤 ID／DB 防護也在真實隔離 Odoo shell 驗證。映像內設定、啟動器、Supervisor 與 CHANGES 雜湊和來源一致；測試容器、私鑰、郵件、代碼與 session 已清除。
+
+精確結果見 [candidate-rc7-company-mail-20261120.json](validation/candidate-rc7-company-mail-20261120.json)。公司端仍需完成既有人工合併／發布，再登記本台 HA、交付專用權杖並使用指定受控收件匣做 Mailcow 實寄。HA 不持有公司 SMTP 密碼；PaaS chart／服務上架不是此 HA 接法的前置條件。完整 HA 安裝、手機、Supervisor 還原與主機重啟等未測項仍維持原狀，現行正式外掛仍為 0.1.4。

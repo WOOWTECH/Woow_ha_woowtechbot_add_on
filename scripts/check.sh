@@ -34,5 +34,8 @@ node --check scripts/fixtures/model-proxy.cjs
 node --check scripts/test-candidate-signin.mjs
 node --check scripts/fixtures/simulated-supervisor.mjs
 node --check scripts/fixtures/ha-auth-fixture.cjs
+node --check scripts/fixtures/company-relay-tls.cjs
+node --check scripts/test-company-relay.mjs
+python3 -m py_compile scripts/fixtures/smtp-sink.py
 node --check addon/pairing-ui/app.js
 for test in toolchain/tests/*.sh; do bash -n "$test"; done

@@ -13,7 +13,8 @@ function mailSettings(options, inherited = {}) {
   try { parsed = new URL(url); } catch { throw new Error('signin relay: invalid service URL'); }
   if (parsed.protocol !== 'https:' || parsed.username || parsed.password || parsed.search || parsed.hash ||
       parsed.pathname !== '/api/woowtechbot/signin-mail') throw new Error('signin relay: use the HTTPS sign-in mail endpoint without credentials or query');
-  if (!/^wtb1\.[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.[A-Za-z0-9_-]{43}$/.test(token)) {
+  const tokenPattern = /^(?:wtb1|wtbha1)\.[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.[A-Za-z0-9_-]{43}$/;
+  if (!tokenPattern.test(token)) {
     throw new Error('signin relay: invalid dedicated token format');
   }
   return { enabled: true, env: {

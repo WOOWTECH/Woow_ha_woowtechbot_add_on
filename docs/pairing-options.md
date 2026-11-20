@@ -34,7 +34,7 @@ Ingress 只接收 Supervisor 位址的流量，並驗證設定的 Host／Origin�
 
 管理員 email 是收件身分，寄件人依使用者要求使用 woowtech Odoo prod 的名義，透過 Mailcow。此候選未搬用正式 SMTP 密碼，亦未擴大 Mailcow 網路規則。
 
-rc.6 新增 HA 選項 `signin_relay_url`／`signin_relay_token`，對應公司代寄端的固定 HTTPS 登入信端點與專屬權杖。外掛只送收件人、一次性代碼和來源提示；寄件身分及信件內容由公司代寄端決定。權杖不是 Mailcow SMTP 密碼，不能借用其他服務的權杖；目前仍待核發可供本台 HA 使用的憑證與登記主機。
+rc.6 新增 HA 選項 `signin_relay_url`／`signin_relay_token`，對應公司代寄端的固定 HTTPS 登入信端點與專屬權杖。外掛只送收件人、一次性代碼和來源提示；寄件身分及信件內容由公司代寄端決定。HA 專用權杖格式為 `wtbha1.<小寫 UUID>.<43 字元 base64url 隨機值>`；既有客戶端的 `wtb1.<小寫 UUID>.<43 字元 base64url 隨機值>` 仍相容。它只授權固定的一次性驗證碼郵件代寄，不能用來登入 SMTP 或取得 Home Assistant 存取權。測試模式的收件者允許清單由後端執行，HA 用戶端不自行判斷允許對象。權杖不能借用其他服務的權杖；目前仍待核發可供本台 HA 使用的憑證與登記主機。
 
 尚無寄信連線時，管理頁顯示未設定，email start／verify 明確回 503；仍可使用 HA 管理員配對。子程序固定 `OMB_CONTROL_PLANE_URL` 為空，禁止寄信缺省時回到上游帳號服務。已設定狀態只代表有連線設定，不能證明送達。部分設定、非 HTTPS、錯誤端點或不合法權杖會在啟動時明確拒絕，錯誤不包含輸入的秘密。代寄拒收、逾時或轉址不會退回其他寄信方式。
 

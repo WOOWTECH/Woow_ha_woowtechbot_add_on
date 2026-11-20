@@ -28,4 +28,9 @@ Derived from OpenMausBot v0.1.169, commit b832de78c43c8d76e92d6f50fb1a8d33be3644
   Source preparation now prevents Git ancestor discovery from silently skipping
   the server patch. This does not provision a sender or claim real mail delivery.
 
+- 0.1.7-rc.7 accepts dedicated HA mail credentials (`wtbha1`) while retaining
+  the existing PaaS credential contract. Company-side registration, expiry,
+  revocation and test-recipient controls are implemented in a separate backend
+  candidate; the add-on contains no company SMTP password.
+
 This source snapshot is a candidate; its full image has not completed release acceptance.
