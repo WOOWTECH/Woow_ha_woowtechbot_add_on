@@ -5,11 +5,14 @@ cd "$root"
 source_dir="${OMB_BUILD_SOURCE:-$root/.build/upstream}"
 version=$(python3 -c 'import json; print(json.load(open("source.lock.json"))["version"])')
 engines=$(python3 -c 'import json; print(json.load(open("source.lock.json"))["engines"])')
+node_base=$(python3 -c 'import json; print(json.load(open("source.lock.json"))["node_base"])')
 image="${OMB_BUILD_IMAGE:-woowtechbot-candidate:$version}"
 test -f "$source_dir/Dockerfile"
 test ! -e "$source_dir/enterprise"
 cmp toolchain/locks/SHA256SUMS toolchain/vendor/SHA256SUMS
-bash toolchain/scripts/validate-inputs.sh "$root/toolchain/vendor"
+docker buildx version >/dev/null
+docker run --rm --network none --mount "type=bind,src=$root/toolchain,dst=/checks,readonly" \
+  "$node_base" bash /checks/scripts/validate-inputs.sh /checks/vendor
 docker build --platform linux/amd64 --target oss-server --build-arg "ENGINES=$engines" \
   --tag "woowtechbot-oss:$version" "$source_dir"
 docker build --platform linux/amd64 --build-arg "OSS_BASE_IMAGE=woowtechbot-oss:$version" \
