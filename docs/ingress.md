@@ -5,12 +5,12 @@ This directory is an application-level, build-time transformation. It is separat
 Apply it to a clean OpenMausBot 0.1.169 checkout before building:
 
 ```sh
-node /path/to/ingress-work/frontend/transform.mjs /path/to/clean/OpenMausBot
+node frontend/transform.mjs /path/to/clean/OpenMausBot
 cd /path/to/clean/OpenMausBot
 pnpm build
 ```
 
-The baseline runtime image has no build dependencies. `Dockerfile.integration.example` shows the required builder stage; adapt only its final destination to the path used by the pinned upstream image after inspecting that image recipe. Do not assume `/app/dist` without that check. The source tree, this `frontend/` directory (copied as `.ingress-frontend`), lockfile, and Corepack-selected pnpm 10.33.0 are build inputs. Preserve the resulting image digest and build log for reproducibility.
+The runtime image has no build dependencies. `scripts/prepare-source.py` exports the pinned source and applies this transform before `scripts/build.sh` uses its upstream builder stage. The source tree, `frontend/` (copied as `.ingress-frontend`), lockfile, and pnpm 10.33.0 are build inputs. Preserve the resulting image digest and build log for reproducibility.
 
 The transform pins the package name/version and fails unless every expected source fragment occurs exactly once. Run it only once. The Vite build uses relative entry/chunk URLs; manifest URLs become relative. At runtime the prefix is derived only from a document path matching `/api/hassio_ingress/<token>`. Direct, Electron, and preview pages without that document prefix do not install adapters and retain `/` behavior.
 

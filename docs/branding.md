@@ -5,7 +5,7 @@ This patch is based on the OpenMausBot open-source project, Apache License 2.0, 
 Apply it only to a disposable writable copy of that exact source snapshot:
 
 ```sh
-python3 brand_patch.py /path/to/writable/openmausbot-source-copy
+python3 patches/brand_patch.py /path/to/writable/openmausbot-source-copy
 ```
 
 The source archive and its LICENSE/NOTICE must remain present in the resulting distribution. Keep those files verbatim; this patch does not relicense upstream code. Include this attribution with the resulting build. The patch does not imply endorsement by OpenMausBot or its contributors.
@@ -29,7 +29,7 @@ The patch is intentionally not a complete white-label. Replacing upstream tradem
 Run the patcher unit tests with:
 
 ```sh
-python3 -m unittest -v test_brand_patch.py
+python3 -m unittest discover -s patches -p 'test_*.py'
 ```
 
 These tests cover exact replacement behavior, rerun safety, fail-closed markers, and protected scope. They do not build the application or validate HA deployment.

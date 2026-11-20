@@ -21,6 +21,7 @@
 1. `python3 scripts/prepare-source.py --repo /path/to/OpenMausBot` 從固定 commit 匯出 OSS，排除 `enterprise/`，保留 LICENSE、NOTICE，套用品牌與 Ingress 修改。
 2. 將已鎖定的工具素材放入 `toolchain/vendor/`，其內容必須與 `toolchain/locks/SHA256SUMS` 完全一致。素材不放進 Git；目前尚未提供可公開下載的素材發行檔。
 3. `bash scripts/build.sh` 在外部 Docker 依序建立 OSS、完整工具鏈與外掛映像。此腳本不推送映像或發布商店。
+4. `bash scripts/verify-image.sh woowtechbot-candidate:0.1.7-rc.1` 在隔離容器執行完整工具、相容性與啟動檢查；不連模型、郵件或 MCP。
 
 `source.lock.json` 記錄上游 commit、基底映像 digest、CLI 版本。`bash scripts/check.sh /path/to/unmodified-oss-source` 執行封裝與代理測試；不等於 HA 實機驗收。
 

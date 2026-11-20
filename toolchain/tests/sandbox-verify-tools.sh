@@ -3,7 +3,7 @@
 # Every check produces a real file or a real answer; a version string alone never counts as a pass.
 set -uo pipefail
 export HOME=/data
-export PATH=/data/.npm-global/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+export PATH=/opt/omb-bin:/opt/omb-tools/bin:/opt/omb-node/node_modules/.bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 W=$(mktemp -d /tmp/vt.XXXX); cd "$W" || exit 1
 PASS=0; FAILN=0
 check() {
@@ -66,13 +66,13 @@ assert v == 60, v; print(\"SUM recalculated to\", v)"'
 check "markitdown reads .xlsx/.docx" sh -c 'markitdown report.docx | grep -q "營業收入" && markitdown calc.xlsx | grep -q "科目" && echo "markdown text ok"'
 check "pandoc Markdown to .docx/.html" sh -c 'printf "# 標題\n\n內容 **粗體**\n" > a.md && pandoc a.md -o a.docx && pandoc a.md -o a.html && grep -q "粗體" a.html && echo "a.docx a.html"'
 check "WeasyPrint HTML to PDF (Chinese)" sh -c 'printf "<html><head><meta charset=\"utf-8\"></head><body style=\"font-family: Noto Sans CJK TC\"><h1>網頁轉 PDF 測試</h1></body></html>" > w.html && weasyprint w.html w.pdf 2>/dev/null && pdftotext w.pdf - | grep -q "網頁轉" && echo "w.pdf has the Chinese text"'
-check "Traditional Chinese TrueType fonts" sh -c 'ls /data/.local/share/fonts/NotoSansTC-Regular.ttf /data/.local/share/fonts/NotoSerifTC-Bold.ttf >/dev/null && fc-list : family | grep -c -E "Noto (Sans|Serif) TC"'
+check "Traditional Chinese TrueType fonts" sh -c 'ls /opt/omb-fonts/NotoSansTC-Regular.ttf /opt/omb-fonts/NotoSerifTC-Bold.ttf >/dev/null && fc-list : family | grep -c -E "Noto (Sans|Serif) TC"'
 check "reportlab embedded Chinese font" python3 -c "
 from reportlab.pdfgen import canvas; from reportlab.pdfbase import pdfmetrics; from reportlab.pdfbase.ttfonts import TTFont
-pdfmetrics.registerFont(TTFont('NotoSansTC', '/data/.local/share/fonts/NotoSansTC-Regular.ttf')); c = canvas.Canvas('rl.pdf'); c.setFont('NotoSansTC', 14); c.drawString(72, 720, '報表產生測試'); c.save()
+pdfmetrics.registerFont(TTFont('NotoSansTC', '/opt/omb-fonts/NotoSansTC-Regular.ttf')); c = canvas.Canvas('rl.pdf'); c.setFont('NotoSansTC', 14); c.drawString(72, 720, '報表產生測試'); c.save()
 import subprocess; t = subprocess.run(['pdftotext', 'rl.pdf', '-'], capture_output=True, text=True).stdout; assert '報表產生' in t, t; print('rl.pdf text extracted')"
 check "fpdf2 embedded Chinese font" python3 -c "
-from fpdf import FPDF; p = FPDF(); p.add_page(); p.add_font('NotoSerifTC', fname='/data/.local/share/fonts/NotoSerifTC-Regular.ttf'); p.set_font('NotoSerifTC', size=14); p.cell(text='公文格式測試'); p.output('fp.pdf')
+from fpdf import FPDF; p = FPDF(); p.add_page(); p.add_font('NotoSerifTC', fname='/opt/omb-fonts/NotoSerifTC-Regular.ttf'); p.set_font('NotoSerifTC', size=14); p.cell(text='公文格式測試'); p.output('fp.pdf')
 import subprocess; t = subprocess.run(['pdftotext', 'fp.pdf', '-'], capture_output=True, text=True).stdout; assert '公文格式' in t, t; print('fp.pdf text extracted')"
 check "PyMuPDF + pypdf + pdfplumber" python3 -c "
 import fitz, pypdf, pdfplumber
@@ -128,3 +128,4 @@ check "TypeScript via tsx" sh -c 'echo "const n: number = 6 * 7; console.log(n)"
 echo
 echo "RESULT: $PASS passed, $FAILN failed"
 cd / && rm -rf "$W"
+test "$FAILN" -eq 0

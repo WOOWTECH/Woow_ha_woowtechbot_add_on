@@ -1,6 +1,6 @@
-# llm-gw 同容器整合草案
+# llm-gw 同容器整合
 
-本目錄是獨立 build context，不修改既有 `addon/`。從含既有工具鏈的映像建置：`docker build --build-arg OSS_BASE=<既有映像> -t <新標籤> llm-work`。目前 HA 現行外掛 0.1.4 已包含此閘道，預設停用；後續整合候選與驗收進度以 `../HANDOFF.md` 及 `../ACCEPTANCE.md` 為準。
+閘道與監督程序位於 `addon/`，由根目錄 Dockerfile 整合進預建映像。依 README 的外部建置流程執行；不在 HA 主機上建置。驗收範圍見 [驗收記錄](acceptance.md)。
 
 選項預設關閉：`llm_gw_enabled: false` 維持原啟動流程；啟用時設定 `llm_gw_upstream` 為 OpenAI 相容上游的 HTTP(S) 基礎網址，例如 `https://example.invalid`，`llm_gw_max_tokens` 預設 32000。上游網址不可含帳密、查詢或片段；不要在選項中放 API key。閘道將收到的路徑附加至上游路徑，因此上游填 origin 時，模型端點請填 `http://127.0.0.1:8092/v1`；若上游已包含 `/v1`，模型端點應填 `http://127.0.0.1:8092`，避免重複。依模型實際上限調整數值。
 
@@ -8,4 +8,4 @@
 
 參考閘道對 JSON chat completions 缺少兩種限制時加入 `max_tokens`，對 responses 缺少限制時加入 `max_output_tokens`；已有值的 body 保持原樣。串流、授權標頭和上游狀態會轉送，客戶端中斷會取消上游。日誌不記錄標頭或 body；會記錄路徑及模型名稱，勿將敏感資料放在路徑。gateway 異常退出時監督程序會結束應用，交由容器管理者重啟。
 
-本機驗證：`node --test llm-work/test-gateway.mjs`、`node llm-work/test-proxy.cjs`。這兩項使用合成資料與本機假服務。HA 隔離實例另完成真實模型長文字、長工具參數、應用對話與瀏覽器工具；直接經閘道辨識圖片已測，圖片經完整應用對話的驗收仍未完成，詳見 `../ACCEPTANCE.md`。
+本機驗證：`node --test addon/test-gateway.mjs`、`node addon/test-proxy.cjs`。這兩項使用合成資料與本機假服務。舊映像的 HA 隔離實例另完成真實模型長文字、長工具參數、應用對話與瀏覽器工具；這些結果不自動延伸到重新封裝的候選。詳見 [驗收範圍](acceptance.md)。

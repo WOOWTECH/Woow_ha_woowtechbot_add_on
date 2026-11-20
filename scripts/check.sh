@@ -12,3 +12,5 @@ node --experimental-strip-types --test frontend/test-runtime.mjs
 python3 -m unittest discover -s patches -p 'test_*.py'
 python3 -m py_compile scripts/prepare-source.py
 bash -n scripts/build.sh
+bash -n scripts/verify-image.sh
+for test in toolchain/tests/*.sh; do bash -n "$test"; done
