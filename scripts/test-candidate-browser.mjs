@@ -1,0 +1,134 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { spawn } from 'node:child_process';
+import { setTimeout as delay } from 'node:timers/promises';
+
+const origin = 'http://ha.test:8123';
+const prefix = '/api/hassio_ingress/candidate-browser-1120';
+const report = { scope: 'Full candidate image; real Chromium and app; simulated Supervisor transport; synthetic data; no real HA/phone/provider', version: process.env.CANDIDATE_VERSION, imageId: process.env.CANDIDATE_IMAGE_ID, result: 'FAIL', pages: [], websockets: [], blocked: [] };
+const chrome = spawn('/opt/openmausbot-browser/chrome', ['--headless=new', '--no-sandbox', '--disable-gpu', '--disable-dev-shm-usage', '--no-proxy-server', '--remote-debugging-port=9222', '--remote-debugging-address=127.0.0.1', '--user-data-dir=/tmp/browser-acceptance', '--host-resolver-rules=MAP ha.test 172.30.32.2', 'about:blank'], { stdio: 'ignore' });
+const contexts = new Map(), pending = new Map(), network = [], exceptions = [];
+let ws, sequence = 0, sessionId, frameContext;
+const until = async (fn, timeout = 20000) => {
+  const end = Date.now() + timeout;
+  let last;
+  while (Date.now() < end) { try { const result = await fn(); if (result) return result; } catch (error) { last = error; } await delay(100); }
+  throw last || new Error('Timed out waiting for browser condition');
+};
+function cdp(method, params = {}, session = sessionId) {
+  const id = ++sequence;
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => { pending.delete(id); reject(new Error(`CDP timeout: ${method}`)); }, 45000);
+    pending.set(id, { resolve, reject, timer });
+    ws.send(JSON.stringify({ id, method, params, ...(session ? { sessionId: session } : {}) }));
+  });
+}
+async function evaluate(expression, context = frameContext) {
+  const answer = await cdp('Runtime.evaluate', { expression, ...(context ? { contextId: context } : {}), awaitPromise: true, returnByValue: true });
+  if (answer.exceptionDetails) throw new Error(answer.exceptionDetails.exception?.description || answer.exceptionDetails.text);
+  return answer.result.value;
+}
+async function selectFrame() {
+  return until(async () => {
+    const { frameTree } = await cdp('Page.getFrameTree');
+    const frame = frameTree.childFrames?.find(f => f.frame.url.startsWith(origin + prefix));
+    if (!frame) return false;
+    const context = [...contexts.values()].find(c => c.auxData?.frameId === frame.frame.id && c.auxData.isDefault);
+    if (!context) return false;
+    frameContext = context.id;
+    return true;
+  });
+}
+const api = (path, method = 'GET', body) => evaluate(`fetch(${JSON.stringify(path)}, {method:${JSON.stringify(method)},headers:{'content-type':'application/json'},${body === undefined ? '' : `body:JSON.stringify(${JSON.stringify(body)}),`}credentials:'same-origin'}).then(async r=>({status:r.status,body:await r.json().catch(()=>null)}))`);
+const checkpoint = () => fs.writeFileSync('/results/browser.json', JSON.stringify(report, null, 2) + '\n');
+try {
+  const version = await until(async () => (await fetch('http://127.0.0.1:9222/json/version')).json());
+  report.browser = version.Browser;
+  ws = new WebSocket(version.webSocketDebuggerUrl);
+  await new Promise((resolve, reject) => { ws.addEventListener('open', resolve, { once: true }); ws.addEventListener('error', reject, { once: true }); });
+  ws.addEventListener('message', event => {
+    const item = JSON.parse(event.data);
+    if (item.id) {
+      const wait = pending.get(item.id); if (!wait) return;
+      clearTimeout(wait.timer); pending.delete(item.id);
+      item.error ? wait.reject(new Error(item.error.message)) : wait.resolve(item.result);
+    } else if (item.method === 'Runtime.executionContextCreated') contexts.set(item.params.context.id, item.params.context);
+    else if (item.method === 'Runtime.executionContextDestroyed') contexts.delete(item.params.executionContextId);
+    else if (item.method === 'Runtime.exceptionThrown') exceptions.push(item.params.exceptionDetails.text);
+    else if (item.method === 'Network.responseReceived') network.push({ url: item.params.response.url, status: item.params.response.status, type: item.params.type });
+  });
+  const { targetId } = await cdp('Target.createTarget', { url: 'about:blank' }, null);
+  ({ sessionId } = await cdp('Target.attachToTarget', { targetId, flatten: true }, null));
+  for (const domain of ['Page', 'Network', 'Runtime']) await cdp(`${domain}.enable`);
+  await cdp('Emulation.setDeviceMetricsOverride', { width: 1440, height: 1000, deviceScaleFactor: 1, mobile: false });
+  await cdp('Page.navigate', { url: origin + '/dashboard' });
+  await selectFrame();
+  await until(() => evaluate('Boolean(document.querySelector("#pair-code"))'));
+  const { code } = JSON.parse(fs.readFileSync('/fixture/pair.json', 'utf8'));
+  await evaluate(`(()=>{const i=document.querySelector('#pair-code');Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(i,${JSON.stringify(code)});i.dispatchEvent(new Event('input',{bubbles:true}));i.form.requestSubmit()})()`);
+  await until(async () => { await selectFrame(); const a = await api('/api/auth/session'); return a.status === 200 && a.body.kind === 'session'; });
+  report.paired = true;
+  report.step = 'wait-for-app-shell'; checkpoint();
+  await until(async () => { await selectFrame(); return evaluate('!document.querySelector("#pair-code") && Boolean(document.querySelector("[data-sidebar],textarea,[contenteditable=true],nav"))'); });
+  report.step = 'open-settings'; checkpoint();
+  await evaluate(`(()=>{const b=Array.from(document.querySelectorAll('button')).find(e=>(e.getAttribute('aria-label')||'').startsWith('You'));if(!b)throw new Error('Profile menu button absent');b.click()})()`);
+  await until(() => evaluate(`Boolean(Array.from(document.querySelectorAll('button,[role=menuitem]')).find(e=>/^Settings/.test(e.innerText.trim())))`));
+  await evaluate(`Array.from(document.querySelectorAll('button,[role=menuitem]')).find(e=>/^Settings/.test(e.innerText.trim())).click()`);
+  await until(() => evaluate('Boolean(document.querySelector("[data-settings-page]"))'));
+  report.step = 'enable-advanced-settings'; checkpoint();
+  await evaluate(`(()=>{const s=document.querySelector('[data-settings-advanced-switch]');if(s?.getAttribute('aria-checked')==='false')s.click()})()`);
+  await until(() => evaluate('Boolean(document.querySelector("[data-settings-page=general]"))'));
+  const pages = await evaluate(`Array.from(document.querySelectorAll('[data-settings-page]')).filter(e=>e.getClientRects().length).map(e=>({id:e.dataset.settingsPage,label:e.innerText.trim()}))`);
+  assert(pages.length >= 8, 'Expected at least eight settings pages');
+  for (const page of pages) {
+    await evaluate(`document.querySelector('[data-settings-page="${page.id}"]').click()`);
+    await until(() => evaluate(`Boolean(document.querySelector('[data-settings-page="${page.id}"][aria-current=page]'))`));
+    await until(() => evaluate(`Boolean(document.querySelector('[data-settings-page-body="${page.id}"]')?.innerText.trim().length > 30)`));
+    const state = await evaluate(`({heading:document.querySelector('[data-settings-header]')?.innerText?.trim()||'',bodyLength:document.querySelector('[data-settings-page-body="${page.id}"]')?.innerText?.length||0,prefix:location.pathname.startsWith(${JSON.stringify(prefix)})})`);
+    assert(state.prefix && state.bodyLength > 30 && state.heading.length, `Page ${page.id} did not render`);
+    report.pages.push({ ...page, ...state, result: 'PASS' }); checkpoint();
+  }
+  await evaluate(`document.querySelector('button[aria-label="Close settings"]').click()`);
+  await until(() => evaluate('!document.querySelector("[data-settings-page-open]")'));
+  report.mainPages = [];
+  for (const page of [
+    { id: 'automations', heading: 'Automations', selector: '[data-tour="automations-page"]' },
+    { id: 'team-map', heading: 'Team map', selector: 'main h1' },
+    { id: 'published-apps', heading: 'Published apps', selector: 'h1' },
+  ]) {
+    await until(() => evaluate(`Boolean(document.querySelector('[data-sidebar-nav="${page.id}"]'))`));
+    await evaluate(`document.querySelector('[data-sidebar-nav="${page.id}"]').click()`);
+    await until(() => evaluate(`Boolean(document.querySelector('[data-sidebar-nav="${page.id}"][aria-current=page]'))`));
+    await until(() => evaluate(`Array.from(document.querySelectorAll(${JSON.stringify(page.selector)})).some(e=>e.innerText.trim()===${JSON.stringify(page.heading)})`));
+    if (page.id === 'published-apps') await until(() => evaluate('document.querySelector("[data-published-apps]")?.dataset.publishedApps === "0"'));
+    report.mainPages.push({ id: page.id, heading: page.heading, result: 'PASS', scope: 'Page navigation and content rendering; no automation execution or app publication' }); checkpoint();
+  }
+  assert.equal((await api('/api/config', 'PATCH', { features: { browser: true }, browserEngine: { engine: 'chrome' } })).status, 200);
+  const created = await api('/api/bots', 'POST', { name: 'Candidate isolated browser' });
+  assert.equal(created.status, 201); const botId = created.body.bot.id;
+  assert.equal((await api(`/api/bots/${botId}`, 'PATCH', { computer: 'browser' })).status, 200);
+  for (const kind of ['relative-string', 'absolute-url-object']) {
+    const path = `/api/bots/${botId}/browser/stream?maxWidth=640&maxHeight=480`;
+    const constructor = kind === 'relative-string' ? JSON.stringify(path) : `new URL(${JSON.stringify('ws://ha.test:8123' + path)})`;
+    const result = await evaluate(`new Promise(resolve=>{let opened=false,finished=false;const s=new WebSocket(${constructor});s.binaryType='arraybuffer';const finish=r=>{if(finished)return;finished=true;clearTimeout(timer);s.close();resolve(r)};const timer=setTimeout(()=>finish({opened,frame:false,error:'timeout'}),25000);s.onopen=()=>opened=true;s.onmessage=e=>{if(typeof e.data!=='string'){s.send(JSON.stringify({type:'ack'}));finish({opened,frame:true,bytes:e.data.byteLength})}};s.onerror=()=>finish({opened,frame:false,error:'error'});s.onclose=e=>finish({opened,frame:false,error:'closed',code:e.code,reason:e.reason})})`);
+    report.websockets.push({ kind, ...result }); checkpoint();
+    assert(result.opened && result.frame && result.bytes > 0, `Actual browser WebSocket failed: ${JSON.stringify(result)}`);
+  }
+  const phones = await api('/api/usb-phones');
+  report.phoneScreen = { status: phones.status, available: phones.body?.available ?? false, reasonCode: phones.body?.reasonCode ?? null, deviceCount: phones.body?.devices?.length ?? 0 };
+  report.blocked.push('USB phone/scrcpy WebSocket needs an authorized physical connected phone; URL shapes above are both browser streams, not phone validation');
+  report.runtimeExceptions = exceptions;
+  report.offPrefixResponses = network.filter(r => { const u = new URL(r.url); return u.origin === origin && !u.pathname.startsWith(prefix + '/') && !['/dashboard', '/favicon.ico'].includes(u.pathname); }).map(r => ({ path: new URL(r.url).pathname, status: r.status }));
+  assert.equal(report.offPrefixResponses.length, 0, 'App request escaped ingress prefix');
+  assert.equal(exceptions.length, 0, 'Uncaught browser runtime exception');
+  report.step = 'complete';
+  report.result = 'PASS';
+} catch (error) {
+  report.error = String(error.message || error); process.exitCode = 1;
+  try { await selectFrame(); report.diagnostic = await evaluate(`({buttons:Array.from(document.querySelectorAll('button')).slice(0,30).map(e=>({label:e.getAttribute('aria-label')||e.innerText.trim().slice(0,80),page:e.dataset.settingsPage||null})),settingsPage:document.querySelector('[data-settings-page-open]')?.dataset.settingsPageOpen||null})`); } catch {}
+}
+finally {
+  checkpoint(); console.log(JSON.stringify(report));
+  ws?.close(); chrome.kill('SIGTERM');
+  for (const wait of pending.values()) clearTimeout(wait.timer);
+}

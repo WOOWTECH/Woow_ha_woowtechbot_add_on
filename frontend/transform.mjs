@@ -50,6 +50,17 @@ await replace("src/main.tsx", [
 await replace("src/rail.tsx", [
   ['import { StrictMode } from "react";\n', 'import "./lib/ingress-runtime";\nimport { StrictMode } from "react";\n'],
 ]);
+// React can assign image.src directly, bypassing setAttribute in the adapter.
+for (const file of ["src/components/settings/SettingsNav.tsx", "src/components/AboutDialog.tsx"]) {
+  await replace(file, [
+    ['import { productName } from "@/lib/brand";\n', 'import { productName } from "@/lib/brand";\nimport { appPath } from "@/lib/ingress-runtime";\n'],
+    ['src="/app-icon.svg"', 'src={appPath("/app-icon.svg")}'],
+  ]);
+}
+await replace("src/lib/brand.ts", [
+  ['export interface Brand {', 'import { appUrl } from "./ingress-runtime";\n\nexport interface Brand {'],
+  ['touch.href = favicon;', 'touch.href = String(appUrl(favicon));'],
+]);
 await replace("src/pair/PairPage.tsx", [
   ['import { productName } from "../lib/brand";\n', 'import { productName } from "../lib/brand";\nimport { appRoute } from "../lib/ingress-runtime";\n'],
   ['location.replace(pairedDestination(location.search))', 'location.replace(appRoute(pairedDestination(location.search)))', 3],

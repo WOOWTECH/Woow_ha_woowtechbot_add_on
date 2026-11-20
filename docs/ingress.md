@@ -16,6 +16,8 @@ The transform pins the package name/version and fails unless every expected sour
 
 The runtime adapter covers `fetch` (including `Request`), EventSource, WebSocket, and React/DOM `src`, `href`, and `poster` assignment through `setAttribute`. Rewriting is restricted to same-origin root paths under `/api`, `/.well-known/openmausbot`, `/assets`, and the three packaged metadata assets. Routing and pair-success navigation are patched explicitly. External absolute URLs, protocol-relative URLs, `data:`, `blob:`, connector OAuth destinations, and phone/native addresses are not rewritten.
 
+The settings/about app icons and the dynamic touch icon are explicitly transformed with path helpers in rc.3. React and direct property assignment can bypass the generic `setAttribute` adapter. These specific call sites are covered; other direct DOM property writes remain outside that adapter's coverage. See `acceptance.md` for actual browser checks and remaining hardware requirements.
+
 Tests:
 
 ```sh

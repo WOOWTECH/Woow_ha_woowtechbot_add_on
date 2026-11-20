@@ -2,6 +2,7 @@
 """Export the exact OSS revision into a disposable build context."""
 import argparse
 import json
+import re
 import subprocess
 import tarfile
 import tempfile
@@ -43,9 +44,14 @@ def main():
             subprocess.run(["python3", str(ROOT / "patches" / patch), str(context)], check=True)
         subprocess.run(["node", str(ROOT / "frontend/transform.mjs"), str(context)], check=True)
         dockerfile = context / "Dockerfile"
-        text = dockerfile.read_text().replace("FROM node:24-bookworm-slim", "FROM " + lock["node_base"])
-        if text == dockerfile.read_text():
-            raise RuntimeError("expected Node base declarations were not found")
+        # The upstream build stage has --platform; pin it as well as runtime.
+        text, bases = re.subn(
+            r"(?m)^(FROM(?: --platform=\S+)? )node:24-bookworm-slim(?= AS |\s*$)",
+            lambda match: match[1] + lock["node_base"],
+            dockerfile.read_text(),
+        )
+        if bases != 3:
+            raise RuntimeError("expected exactly three Node base declarations")
         text += "\nFROM server AS oss-server\nCOPY LICENSE NOTICE /usr/share/doc/openmausbot/\nCOPY third_party /usr/share/doc/openmausbot/third_party\nRUN test ! -e /app/dist-server/enterprise && claude --version && codex --version\n"
         dockerfile.write_text(text)
         context.rename(output)

@@ -30,6 +30,10 @@ test("transformation is pinned, applies once, and emits relative build assets", 
     assert.match(await readFile(resolve(temp, "src/components/browser/StreamSurface.tsx"), "utf8"), /anchor\.href = String\(appUrl\(download\.url\)\)/);
     assert.match(await readFile(resolve(temp, "src/lib/theme/runtime.ts"), "utf8"), /applyThemeCss\(ingressCss/);
     assert.match(await readFile(resolve(temp, "src/lib/ingress-runtime.ts"), "utf8"), /hassio_ingress/);
+    for (const file of ["src/components/settings/SettingsNav.tsx", "src/components/AboutDialog.tsx"]) {
+      assert.match(await readFile(resolve(temp, file), "utf8"), /src=\{appPath\("\/app-icon\.svg"\)\}/);
+    }
+    assert.match(await readFile(resolve(temp, "src/lib/brand.ts"), "utf8"), /touch\.href = String\(appUrl\(favicon\)\)/);
     const second = spawnSync(process.execPath, [resolve(import.meta.dirname, "transform.mjs"), temp], { encoding: "utf8" });
     assert.notEqual(second.status, 0);
   } finally {

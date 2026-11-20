@@ -2,13 +2,15 @@
 
 基於 OpenMausBot 開源專案，將 AI 團隊、Claude Code／Codex／OpenAI 相容模型、瀏覽器與文件工具封裝為獨立的 HAOS add-on。
 
-目前是開發候選 `0.1.7-rc.1`。這個程式庫集中此前已做的 HA 實作；正式 GHCR 映像與 HA 商店發布尚未完成，不能把此候選當成已通過完整商用驗收的版本。既有 HA 測試安裝為 `0.1.4`，來源是測試 registry。
+目前是開發候選 `0.1.7-rc.3`。這個程式庫集中此前已做的 HA 實作；正式 GHCR 映像與 HA 商店發布尚未完成，不能把此候選當成已通過完整商用驗收的版本。既有 HA 測試安裝為 `0.1.4`，來源是測試 registry。
 
 本外掛不依賴 PaaS chart、Odoo 平台或 Odoo MCP。一般 MCP 設定能力由 OpenMausBot 提供；不預設任何 MCP 端點。MCP 整合由使用者提供資訊後另行實測。
 
 ## 設定
 
 `ingress_origin` 填入 HA 的完整 origin，例如 `https://ha.example.com`，不含路徑或結尾斜線；側邊欄保留 OpenMausBot 自己的配對程序。`public_url` 是手機 App 可連線的獨立入口，不能填 HA Ingress 的臨時路徑。HTTP 入口限可信區網或 VPN。
+
+首位管理員 email 與免 SSH 配對入口仍是[設計研究](docs/pairing-options.md)，尚未實作。該研究已對照 PaaS 的三畫面預覽，保留 HA 自己的管理員授權與獨立手機入口。
 
 模型帳號由使用者在應用中設定。需要修正相容服務的預設短輸出上限時，可開啟 `llm_gw_enabled`，填寫 `llm_gw_upstream` origin，在應用的模型設定選用 `http://127.0.0.1:8092/v1`，並依模型調整 `llm_gw_max_tokens`。金鑰在應用中設定，不填在閘道網址。
 
@@ -21,7 +23,11 @@
 1. `python3 scripts/prepare-source.py --repo /path/to/OpenMausBot` 從固定 commit 匯出 OSS，排除 `enterprise/`，保留 LICENSE、NOTICE，套用品牌與 Ingress 修改。
 2. 將已鎖定的工具素材放入 `toolchain/vendor/`，其內容必須與 `toolchain/locks/SHA256SUMS` 完全一致。素材不放進 Git；目前尚未提供可公開下載的素材發行檔。
 3. `bash scripts/build.sh` 在外部 Docker 依序建立 OSS、完整工具鏈與外掛映像。此腳本不推送映像或發布商店。
-4. `bash scripts/verify-image.sh woowtechbot-candidate:0.1.7-rc.1` 在隔離容器執行完整工具、相容性與啟動檢查；不連模型、郵件或 MCP。
+4. `bash scripts/verify-image.sh woowtechbot-candidate:0.1.7-rc.3` 在隔離容器執行完整工具、相容性與啟動檢查；不連模型、郵件或 MCP。
+
+`scripts/test-candidate-browser.sh IMAGE OUTPUT_DIR` 和 `scripts/test-candidate-lifecycle.sh IMAGE OUTPUT_DIR` 補驗頁面／瀏覽器串流及資料重啟／冷還原，需先設定 `EXPECTED_IMAGE_ID` 為已記錄的完整 image id。只在外部 builder 執行，使用全新合成資料並自行清除；前者使用模擬 Supervisor 傳輸，兩者均不代表 HA 實機驗收。
+
+Chromium 使用 `OMB_BROWSER_SANDBOX=0` 配合容器隔離；應用仍以非 root 的 maus 執行。此設定沒有改動 HA 主機的保護模式或其他服務。
 
 `source.lock.json` 記錄上游 commit、基底映像 digest、CLI 版本。`bash scripts/check.sh /path/to/unmodified-oss-source` 執行封裝與代理測試；不等於 HA 實機驗收。
 

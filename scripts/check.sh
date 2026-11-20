@@ -13,4 +13,9 @@ python3 -m unittest discover -s patches -p 'test_*.py'
 python3 -m py_compile scripts/prepare-source.py
 bash -n scripts/build.sh
 bash -n scripts/verify-image.sh
+bash -n scripts/test-candidate-browser.sh
+bash -n scripts/test-candidate-lifecycle.sh
+node --check scripts/test-candidate-browser.mjs
+node --check scripts/test-candidate-lifecycle.mjs
+node --check scripts/fixtures/simulated-supervisor.mjs
 for test in toolchain/tests/*.sh; do bash -n "$test"; done
