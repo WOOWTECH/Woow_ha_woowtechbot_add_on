@@ -7,15 +7,22 @@ test -f "$OMB_TEST_SOURCE/package.json"
 node --check addon/launcher.cjs
 node --check addon/supervisor.cjs
 node addon/test-proxy.cjs
-node --test addon/test-ingress-path.cjs addon/test-gateway.mjs frontend/test-transform.mjs
+node --test addon/test-ingress-path.cjs addon/test-gateway.mjs addon/test-admin-email.cjs addon/test-ha-admin.cjs addon/test-pairing-portal.cjs addon/test-pairing-transport.cjs frontend/test-transform.mjs
 node --experimental-strip-types --test frontend/test-runtime.mjs
 python3 -m unittest discover -s patches -p 'test_*.py'
 python3 -m py_compile scripts/prepare-source.py
+python3 -m py_compile scripts/check-ha-admin-live.py scripts/test-ha-pairing-live.py
 bash -n scripts/build.sh
 bash -n scripts/verify-image.sh
 bash -n scripts/test-candidate-browser.sh
 bash -n scripts/test-candidate-lifecycle.sh
+bash -n scripts/test-candidate-pairing.sh
+bash -n scripts/test-candidate-email-seed.sh
 node --check scripts/test-candidate-browser.mjs
 node --check scripts/test-candidate-lifecycle.mjs
+node --check scripts/test-candidate-pairing.mjs
+node --check scripts/test-candidate-email-seed.mjs
 node --check scripts/fixtures/simulated-supervisor.mjs
+node --check scripts/fixtures/ha-auth-fixture.cjs
+node --check addon/pairing-ui/app.js
 for test in toolchain/tests/*.sh; do bash -n "$test"; done

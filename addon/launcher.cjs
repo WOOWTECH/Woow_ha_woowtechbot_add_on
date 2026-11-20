@@ -4,16 +4,19 @@ const http = require('node:http');
 const { spawn, execFileSync } = require('node:child_process');
 const path = require('node:path');
 const { ingressOrigin, rewriteHeaders, trustedIngressRequest } = require('./ingress-path.cjs');
+const { PORTAL, createPortal } = require('./pairing-portal.cjs');
+const { seedAdminEmail } = require('./admin-email.cjs');
 
 function start() {
   const options = JSON.parse(fs.readFileSync('/data/options.json', 'utf8'));
   const configuredIngressOrigin = ingressOrigin(options.ingress_origin);
-  const publicUrl = options.public_url || '';
+  let publicUrl = options.public_url || '';
   if (publicUrl) {
     const u = new URL(publicUrl);
     if (!['http:', 'https:'].includes(u.protocol) || u.username || u.password || u.pathname !== '/' || u.search || u.hash) {
       throw new Error('public_url must be an http(s) origin without credentials, path, query or fragment');
     }
+    publicUrl = u.origin;
   }
   const user = fs.readFileSync('/etc/passwd', 'utf8').split('\n').find(line => line.startsWith('maus:'));
   if (!user) throw new Error('upstream maus user not found');
@@ -33,15 +36,19 @@ function start() {
   fs.chmodSync(run, 0o700);
   process.setgid(Number(gid));
   process.setuid(Number(uid));
+  const seedStatus = seedAdminEmail({ dataDir: statePath, email: options.first_admin_email }).status;
   const mainSocket = path.join(run, 'http.sock');
   const hookSocket = path.join(run, 'hooks.sock');
   const env = { ...process.env, HOME: '/data', OMB_DATA_DIR: '/data/.openmausbot',
     OMB_TUNNEL_SOCKET: mainSocket, OMB_WEBHOOK_SOCKET: hookSocket,
-    OMB_PUBLIC_URL: publicUrl, OMB_WEBHOOK_PUBLIC_URL: publicUrl };
+    OMB_PUBLIC_URL: publicUrl, OMB_WEBHOOK_PUBLIC_URL: publicUrl, OMB_CONTROL_PLANE_URL: '' };
+  const emailReady = Boolean(env.OMB_SIGNIN_SMTP_URL?.trim());
+  const portal = createPortal({ origin: configuredIngressOrigin.origin, publicUrl,
+    adminEmailConfigured: Boolean(options.first_admin_email), seedStatus, emailReady });
   const child = spawn('node', ['/app/dist-server/server-launcher.js'], { cwd: '/app', env, stdio: 'inherit' });
   const headers = (req, isIngress) => {
     const h = { ...req.headers };
-    for (const k of Object.keys(h)) if (k === 'forwarded' || k.startsWith('x-forwarded-') || k === 'x-real-ip' || k === 'x-ingress-path' || k.startsWith('x-hass-')) delete h[k];
+    for (const k of Object.keys(h)) if (k === 'forwarded' || k.startsWith('x-forwarded-') || k === 'x-real-ip' || k === 'x-ingress-path' || k.startsWith('x-hass-') || k.startsWith('x-remote-user-') || k.startsWith('x-woow-')) delete h[k];
     h['x-forwarded-for'] = req.socket.remoteAddress || 'unknown';
     h['x-forwarded-proto'] = isIngress ? configuredIngressOrigin.scheme : (publicUrl ? new URL(publicUrl).protocol.slice(0, -1) : 'http');
     h['x-forwarded-host'] = isIngress ? configuredIngressOrigin.host : (req.headers.host || '');
@@ -55,6 +62,24 @@ function start() {
     if (!allowed(req)) { res.writeHead(403); res.end(); return; }
     const prefix = isIngress ? trustedIngressRequest(req, configuredIngressOrigin) : null;
     if (isIngress && !prefix) { res.writeHead(403); res.end(); return; }
+    const pathname = req.url.split('?')[0];
+    if (pathname === PORTAL || pathname.startsWith(PORTAL + '/')) { void portal(req, res, prefix); return; }
+    if (!emailReady && pathname.startsWith('/api/auth/email/')) {
+      res.writeHead(503, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
+      res.end(JSON.stringify({ error: '驗證碼寄信尚未設定，請從 HA 管理入口使用一次性配對。' })); return;
+    }
+    if (isIngress && pathname === '/' && req.method === 'GET') {
+      const session = http.request({ ...upstream(req, true), method: 'GET', path: '/api/auth/session' }, response => {
+        response.resume();
+        if ([401, 403].includes(response.statusCode)) {
+          res.writeHead(302, { location: prefix + PORTAL + '/', 'cache-control': 'no-store' }); res.end();
+        } else forward();
+      });
+      session.on('error', () => { res.writeHead(502); res.end(); });
+      session.setTimeout(5000, () => session.destroy()); session.end(); return;
+    }
+    forward();
+    function forward() {
     const proxy = http.request(upstream(req, isIngress), response => {
       const frame = isIngress ? { origin: configuredIngressOrigin.origin, method: req.method, path: req.url.split('?')[0], status: response.statusCode } : null;
       res.writeHead(response.statusCode, response.statusMessage, rewriteHeaders(response.headers, prefix, frame));
@@ -64,10 +89,12 @@ function start() {
     req.on('aborted', () => proxy.destroy());
     res.on('close', () => { if (!res.writableEnded) proxy.destroy(); });
     req.pipe(proxy);
+    }
   });
   edge.on('upgrade', (req, client, head) => {
     if (!allowed(req)) { client.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n'); return; }
     if (isIngress && !trustedIngressRequest(req, configuredIngressOrigin)) { client.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n'); return; }
+    if (req.url.startsWith(PORTAL)) { client.end('HTTP/1.1 404 Not Found\r\nConnection: close\r\n\r\n'); return; }
     const proxy = http.request(upstream(req, isIngress));
     proxy.on('upgrade', (response, socket, upstreamHead) => {
       let header = 'HTTP/' + response.httpVersion + ' ' + response.statusCode + ' ' + response.statusMessage + '\r\n';

@@ -13,5 +13,11 @@ Derived from OpenMausBot v0.1.169, commit b832de78c43c8d76e92d6f50fb1a8d33be3644
   fixes browser streams closing with 4503 / need=container in rc.1.
 - 0.1.7-rc.3 scopes settings/about icons and dynamic touch icons to the HA
   ingress path, including direct DOM-property assignments.
+- 0.1.7-rc.4 adds the HA administrator pairing portal, local native-app QR,
+  pending-code cancellation/regeneration and one-time first administrator email
+  seeding. HA Core validates the browser token on every management request;
+  neither ingress visibility nor forwarded identity headers grant access.
+- Missing SMTP is explicit and never falls back to upstream account mail. The
+  local owner client bounds interrupted/oversized responses and releases locks.
 
 This source snapshot is a candidate; its full image has not completed release acceptance.

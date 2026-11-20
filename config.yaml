@@ -1,5 +1,5 @@
 name: woowtechbot
-version: "0.1.7-rc.3"
+version: "0.1.7-rc.4"
 slug: woowtechbot
 description: "AI 團隊與完整文件工具，基於 OpenMausBot 開源專案"
 arch: [amd64]
@@ -13,6 +13,7 @@ ingress: true
 ingress_port: 8099
 panel_icon: mdi:robot
 panel_title: woowtechbot
+panel_admin: true
 timeout: 30
 ports:
   8080/tcp: 18799
@@ -20,12 +21,14 @@ ports_description:
   8080/tcp: "手機 App／瀏覽器 HTTP 入口，使用可信區網或 VPN"
 webui: http://[HOST]:[PORT:8080]/
 options:
+  first_admin_email: null
   public_url: ""
   ingress_origin: null
   llm_gw_enabled: false
   llm_gw_upstream: ""
   llm_gw_max_tokens: 32000
 schema:
+  first_admin_email: email?
   public_url: str
   ingress_origin: url
   llm_gw_enabled: bool

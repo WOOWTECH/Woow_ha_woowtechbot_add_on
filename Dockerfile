@@ -2,6 +2,9 @@ ARG TOOLS_IMAGE
 FROM ${TOOLS_IMAGE}
 USER root
 COPY addon/launcher.cjs addon/ingress-path.cjs addon/supervisor.cjs addon/llm-gw.mjs /opt/omb-addon/
+COPY addon/admin-email.cjs addon/ha-admin.cjs addon/pairing-portal.cjs addon/qr.cjs /opt/omb-addon/
+COPY addon/pairing-ui /opt/omb-addon/pairing-ui
+COPY addon/vendor /opt/omb-addon/vendor
 COPY LICENSE NOTICE CHANGES.md /usr/share/doc/woowtechbot/
 # HA's container cannot create Chrome's nested user namespaces. The app still
 # drops to maus; Docker/Supervisor provide the isolation boundary for Chromium.

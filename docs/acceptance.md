@@ -33,7 +33,7 @@
 
 在專用 HA ws97 經真實帳密登入，Supervisor 安裝隔離的 `0.1.6-test` 精簡入口映像，點擊真正的側邊欄連結後完成配對、未配對 API 拒絕、SSE、附件上下載內容相同、iframe 刷新保留登入及登出撤銷。HA 測試登入的 refresh token 也已撤銷。機器可讀結果見 [本次結果](validation/ha-ingress-20261120.json)。
 
-實機中 `launcher.cjs` 與 `ingress-path.cjs` 的 SHA-256 與此程式庫一致。仍須在完整映像測多頁及兩類 WebSocket；本次未測原生手機或 HA 主機重啟，也未連模型或 MCP。
+當時實機中 `launcher.cjs` 與 `ingress-path.cjs` 的 SHA-256 與當時驗收提交一致；不自動延伸到後續修改。當時尚未測完整映像的多頁及兩類 WebSocket；本次未測原生手機或 HA 主機重啟，也未連模型或 MCP。
 
 ## 2026-11-20 完整候選 rc.3 補驗
 
@@ -61,6 +61,38 @@ bash scripts/test-candidate-lifecycle.sh woowtechbot-candidate:0.1.7-rc.3 /path/
 - 完整映像的實際 HA 安裝／更新、Supervisor 完整備份還原與主機重啟／負載。ws97 可用空間不足，不強裝、不刪既有資料；需要容量足夠且獲授權的完整 HA 測試環境與重啟窗口。
 - 原生手機 App 掃碼、閒置重連，以及實體 USB 手機／scrcpy 畫面串流。builder 沒有授權連接的實體手機；此輪 `/api/usb-phones` 回 404，沒有以替身畫面冒充通過。
 - 真實 Claude／Codex 帳號登入恢復、完整功能在新候選的端到端比對、HA 商店與固定版本映像發布。
-- 首次 email 與配對管理頁仍待實作；Mailcow 實寄仍需要專用寄信接法、受控收件者及原授權流程。設計已參考 PaaS 預覽，見 [登入與配對研究](pairing-options.md)。
+- 首次 email 初始化與配對管理頁已加入 rc.4 候選，見下方新增驗收。Mailcow 實寄仍需要專用寄信接法、受控收件者及原授權流程；配對成功不代表已完成寄信。
 
 本輪不涉及 Odoo bot 隔離或 MCP 整合；這兩者不作為上述驗收的前置條件。
+
+## 2026-11-20 配對候選 rc.4
+
+完整候選映像為 `sha256:6362741b47f22acc0540671ed0844eb70289478df2a05e5322629a993e2e65d8`。以 rc.3 的完整工具／應用層重建外掛入口，新增一次性 email 初始化、HA 管理員專用配對頁、瀏覽器連結及本機手機 QR。未發布映像，未更新 woowtech HA 現行 0.1.4。
+
+來源檢查為 Node 106／106、前端 runtime 8／8、Python patch 10／10，沒有 skip。這些包含 mock，僅作程式回歸證據。審查另發現本機配對 API 回應中斷或過大時會留下未完成的 Promise；用實際 HTTP 重現失敗後補上中斷處理與五秒期限，回歸通過。
+
+在外部 builder 的完整映像中，使用真實 Chromium 與 OpenMausBot、模擬 Supervisor／HA 授權及全新資料，驗證：
+
+- 生成／重產碼、舊碼拒絕、真實配對表單登入、取消待用碼不登出已登入裝置。
+- 手機 QR 本機渲染後，以 OpenCV 解碼，內容與原生 App invite 的 SHA-256 一致。未實際開啟手機 App。
+- 非管理員替身被拒且前端清除配對資料；尚未配置 SMTP 時 email API 回 503，沒有寄信或轉往上游帳號服務。
+- 本機字型載入、320／360 像素設定畫面沒有橫向溢出、零未捕捉瀏覽器例外及零 OOM。
+- 真實應用讀取首次 email；應用內修改管理員後改 HA 選項並重建容器，仍保留應用內清單；清空管理員後冷封存／還原到另一資料目錄，也不重新建立管理員。合成資料及臨時容器均已清除。
+
+另在真實 HA Core 2026.10.1 登入瀏覽器，確認同源 iframe 可取得 HA Auth 的目前 access token，後端 `auth/current_user` 驗證管理員成功；撤銷本次 refresh token 後，同一 access token 被拒絕。此步僅驗身分鏈，不等同配對頁在真實 Supervisor 中的驗收。
+
+隨後在 ws97 安裝獨立 `0.1.7-pairing-test` 精簡映像，完成真正 HA 側邊欄的 13 項檢查：未配對時自動進管理頁、實際 Core 授權、首次信箱狀態、沒有獨立網址時拒絕手機碼、錯誤權杖與偽造使用者標頭被拒、未配對 API 保護、缺 SMTP 明確拒絕、實際剪貼簿複製碼／連結、重產舊碼失效、真實表單登入、取消待用碼不登出、登出回管理頁，以及測試 App／HA session 撤銷。剪貼簿測試已在該臨時瀏覽器授予讀寫權限，測後清空。
+
+實機的 8 個入口／配對程式檔案雜湊與完整 rc.4 映像及本次來源一致。前兩次測試因 Playwright 等待工具使用 `unsafe-eval` 被 CSP 擋下，改成 DOM 斷言後第三次通過；應用 CSP 沒有放寬。這是精簡映像的真實 HA 配對驗收，仍非完整工具映像安裝驗收。測試實例、臨時 registry 與傳輸檔清理結果記在同份 JSON。
+
+![真實 HA 中的管理設定頁；精簡隔離驗收，未配置寄信](validation/pairing-rc4-settings.png)
+
+重現完整候選驗證（只在外部 Docker builder 執行）：
+
+```sh
+export EXPECTED_IMAGE_ID=sha256:6362741b47f22acc0540671ed0844eb70289478df2a05e5322629a993e2e65d8
+bash scripts/test-candidate-pairing.sh woowtechbot-candidate:0.1.7-rc.4 /path/to/pairing-evidence
+bash scripts/test-candidate-email-seed.sh woowtechbot-candidate:0.1.7-rc.4 /path/to/seed-evidence
+```
+
+精確來源及執行結果見 [candidate-rc4-20261120.json](validation/candidate-rc4-20261120.json)。完整 HA 安裝／更新、原生手機、真實模型登入恢復、Supervisor 完整還原、主機重啟／負載及 Mailcow 實寄仍須個別驗收。

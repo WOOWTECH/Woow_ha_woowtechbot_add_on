@@ -2,15 +2,17 @@
 
 基於 OpenMausBot 開源專案，將 AI 團隊、Claude Code／Codex／OpenAI 相容模型、瀏覽器與文件工具封裝為獨立的 HAOS add-on。
 
-目前是開發候選 `0.1.7-rc.3`。這個程式庫集中此前已做的 HA 實作；正式 GHCR 映像與 HA 商店發布尚未完成，不能把此候選當成已通過完整商用驗收的版本。既有 HA 測試安裝為 `0.1.4`，來源是測試 registry。
+目前是開發候選 `0.1.7-rc.4`。這個程式庫集中此前已做的 HA 實作；正式 GHCR 映像與 HA 商店發布尚未完成，不能把此候選當成已通過完整商用驗收的版本。既有 HA 測試安裝為 `0.1.4`，來源是測試 registry。
 
 本外掛不依賴 PaaS chart、Odoo 平台或 Odoo MCP。一般 MCP 設定能力由 OpenMausBot 提供；不預設任何 MCP 端點。MCP 整合由使用者提供資訊後另行實測。
 
 ## 設定
 
-`ingress_origin` 填入 HA 的完整 origin，例如 `https://ha.example.com`，不含路徑或結尾斜線；側邊欄保留 OpenMausBot 自己的配對程序。`public_url` 是手機 App 可連線的獨立入口，不能填 HA Ingress 的臨時路徑。HTTP 入口限可信區網或 VPN。
+`ingress_origin` 填入 HA 的完整 origin，例如 `https://ha.example.com`，不含路徑或結尾斜線；首次從 HA 側邊欄開啟會進入管理員配對頁，取得應用登入狀態後則直接開啟 woowtechbot。`public_url` 是手機 App 可連線的獨立入口，不能填 HA Ingress 的臨時路徑。HTTP 入口限可信區網或 VPN。
 
-首位管理員 email 與免 SSH 配對入口仍是[設計研究](docs/pairing-options.md)，尚未實作。該研究已對照 PaaS 的三畫面預覽，保留 HA 自己的管理員授權與獨立手機入口。
+`first_admin_email` 是選填的首次初始化信箱，只在尚無管理員時套用一次。後續請在 woowtechbot 管理帳號；改 HA 欄位、重啟或還原不會覆蓋已管理的清單。管理頁提供瀏覽器配對碼、複製連結、重產／取消及手機 QR，不必 SSH 或重啟才能取碼。取碼前會使用目前 HA 登入的短效權杖向 HA Core 驗證管理員身分。詳見[登入與配對](docs/pairing-options.md)。
+
+填入 email 不代表已啟用寄信；Mailcow 的專用寄信接法與實寄驗收仍待完成。未配置寄信時，入口明確顯示狀態並提供配對，不會改用上游帳號服務代寄。
 
 模型帳號由使用者在應用中設定。需要修正相容服務的預設短輸出上限時，可開啟 `llm_gw_enabled`，填寫 `llm_gw_upstream` origin，在應用的模型設定選用 `http://127.0.0.1:8092/v1`，並依模型調整 `llm_gw_max_tokens`。金鑰在應用中設定，不填在閘道網址。
 
@@ -23,7 +25,7 @@
 1. `python3 scripts/prepare-source.py --repo /path/to/OpenMausBot` 從固定 commit 匯出 OSS，排除 `enterprise/`，保留 LICENSE、NOTICE，套用品牌與 Ingress 修改。
 2. 將已鎖定的工具素材放入 `toolchain/vendor/`，其內容必須與 `toolchain/locks/SHA256SUMS` 完全一致。素材不放進 Git；目前尚未提供可公開下載的素材發行檔。
 3. `bash scripts/build.sh` 在外部 Docker 依序建立 OSS、完整工具鏈與外掛映像。此腳本不推送映像或發布商店。
-4. `bash scripts/verify-image.sh woowtechbot-candidate:0.1.7-rc.3` 在隔離容器執行完整工具、相容性與啟動檢查；不連模型、郵件或 MCP。
+4. `bash scripts/verify-image.sh woowtechbot-candidate:0.1.7-rc.4` 在隔離容器執行完整工具、相容性與啟動檢查；不連模型、郵件或 MCP。
 
 `scripts/test-candidate-browser.sh IMAGE OUTPUT_DIR` 和 `scripts/test-candidate-lifecycle.sh IMAGE OUTPUT_DIR` 補驗頁面／瀏覽器串流及資料重啟／冷還原，需先設定 `EXPECTED_IMAGE_ID` 為已記錄的完整 image id。只在外部 builder 執行，使用全新合成資料並自行清除；前者使用模擬 Supervisor 傳輸，兩者均不代表 HA 實機驗收。
 

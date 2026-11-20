@@ -1,5 +1,6 @@
 import http from 'node:http';
 import net from 'node:net';
+import authFixture from './ha-auth-fixture.cjs';
 
 const listenHost = process.env.LISTEN_HOST ?? '0.0.0.0';
 const listenPort = Number(process.env.LISTEN_PORT ?? '8123');
@@ -53,6 +54,7 @@ const server = http.createServer((req, res) => {
       'cache-control': 'no-store',
     });
     res.end(`<!doctype html><meta charset="utf-8"><title>Simulated HA</title>
+      ${process.env.PAIRING_AUTH_FIXTURE === '1' ? authFixture.dashboard : ''}
       <h1>Simulated Home Assistant</h1>
       <iframe id="addon" title="OpenMausBot" src="${src}" style="width:100%;height:600px"></iframe>
       <script>
@@ -88,6 +90,9 @@ const server = http.createServer((req, res) => {
 });
 
 server.on('upgrade', (req, client, head) => {
+  if (process.env.PAIRING_AUTH_FIXTURE === '1' && isExpectedHost(req) && req.url === '/api/websocket') {
+    authFixture.upgrade(req, client); return;
+  }
   const target = isExpectedHost(req) ? ingressTarget(req.url) : null;
   if (target === null) {
     client.end('HTTP/1.1 404 Not Found\r\nConnection: close\r\n\r\n');

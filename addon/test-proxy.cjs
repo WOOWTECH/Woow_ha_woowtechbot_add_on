@@ -56,7 +56,7 @@ async function main() {
   await Promise.all([ctx.testEdge, ctx.testIngress, ...servers].map(s => s.listening ? Promise.resolve() : new Promise(r => s.once('listening', r))));
   const port = ctx.testEdge.address().port;
   const get = route => new Promise((resolve, reject) => {
-    http.get({ host: '127.0.0.1', port, path: route, headers: { authorization: 'Bearer phone-token', 'x-forwarded-for': 'spoofed' } }, res => {
+    http.get({ host: '127.0.0.1', port, path: route, headers: { authorization: 'Bearer phone-token', 'x-forwarded-for': 'spoofed', 'x-woow-ha-authorization': 'Bearer ha-secret', 'x-remote-user-id': 'spoofed' } }, res => {
       let body = ''; res.on('data', d => body += d); res.on('end', () => resolve(JSON.parse(body)));
     }).on('error', reject);
   });
@@ -65,6 +65,8 @@ async function main() {
   assert.equal(mainResponse.url, '/api/check?q=1');
   assert.equal(mainResponse.headers.authorization, 'Bearer phone-token');
   assert.notEqual(mainResponse.headers['x-forwarded-for'], 'spoofed');
+  assert.equal(mainResponse.headers['x-woow-ha-authorization'], undefined);
+  assert.equal(mainResponse.headers['x-remote-user-id'], undefined);
   assert.equal(mainResponse.headers['x-forwarded-proto'], 'https');
   assert.equal((await get('/hooks/test')).type, 'hooks');
   await new Promise((resolve, reject) => {
