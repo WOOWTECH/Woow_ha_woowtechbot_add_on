@@ -4,11 +4,27 @@
 
 既有 0.1.4 在 HA 隔離測試實例完成工具 36/36、真實模型對話／工具／瀏覽器、長輸出與 Supervisor 部分備份還原。這些證據屬於原測試映像，不自動延伸到此新包裝的候選。
 
-截至 2026-11-21，原安裝已更新到完整 rc.8，HA 真實側欄及模型圖片對話複驗完成；主機重啟及限定並行負載在 rc.7 完成。rc.8 已部署寄信機器認證與回應檢查修正，但不代表已真正寄出。
+截至 2026-11-21，原安裝已更新到完整 rc.8，HA 真實側欄及模型圖片對話複驗完成；主機重啟及限定並行負載在 rc.7 完成。rc.8 已部署寄信機器認證與回應檢查修正，但不代表已真正寄出。rc.9 已完成外部 builder 的完整候選驗收，尚未發布或安裝到真實 HA。
 
 仍須完成：原生手機 App、Claude Code／Codex 官方登入後的恢復、Mailcow 真正送達與代碼登入，以及 GHCR／商店正式分發。MCP 等使用者提供資訊，Odoo bot 隔離已排除。既有完整外掛 Supervisor 備份還原已通過，不以整台正式 HA 的破壞性還原作為此外掛的必要測試。
 
 單元測試、模擬 Supervisor、精簡入口映像均不得算成完整商用驗收。
+
+## 2026-11-21 rc.9 PaaS 功能對齊候選
+
+rc.9 把 PaaS 已驗證的自架 Published Apps、安全附件類型、OpenAI 相容模型輸出上限、停用瀏覽器分析／上游診斷、受管更新提示、About 開源歸屬及中性圖示帶入 HA add-on。Published Apps 使用只聽 loopback 的非 root relay；API 權杖每次啟動重生且只存記憶體，外部與 HA Ingress 只代理 `/published/` 成品。資料位於 `/data/.woowtechbot-hosting`，已納入冷備份內容。狀態變更採序列化與原子落盤，檔案原子替換並回收不再引用的 blob；公開內容只接受 GET／HEAD。HTML／SVG 等可執行內容帶 CSP sandbox 且不開 `allow-same-origin`，因此不能承接 woowtechbot 登入權限或同網域管理 API。
+
+外部 KubeVirt builder 從固定 OpenMausBot `v0.1.169`／`b832de78…` 重建完整 OSS 映像，確認沒有 `enterprise/`。完成上述安全加固後的最終候選 image id 是 `sha256:d3593d386beb3c23b7afa0a0a8a30d3322a330bc55d777db23d50a3cb705a72e`，大小 2,701,754,889 bytes。實際結果如下：
+
+- 工具 36／36、55 個 Python import、Claude Code 2.1.327、Codex 0.170.0、OSS edition 與入口拒絕守線全部通過。
+- 直接在固定上游建置層執行 9 個受影響 Vitest 檔，9／9 檔、189／189 tests 通過；涵蓋 OpenAI Chat／Responses、附件、分析關閉、受管更新、診斷停用、About 歸屬及中性圖示。
+- 真實 Chromium 經模擬 Supervisor 完成 HA 管理入口、一次性配對、14 個設定頁、3 個主頁及兩種 browser WebSocket；零前端例外、零越出 Ingress 路徑。另有配對專項 11 項及本機 QR 解碼通過，但沒有拿原生手機 App 冒充通過。
+- 真實 Published Apps relay 由公開入口與 HA Ingress 開啟 HTML、DOCX、XLSX、PPTX，Office MIME、CSP opaque-origin 隔離、GET／HEAD 方法邊界、重啟保存、權杖輪替及私有 API 邊界皆通過；另以四組並行發佈／更新／刪除驗證不丟狀態，錯誤大小 blob 會重傳，更新與刪除後不留孤兒檔。
+- 同資料重啟與冷封存還原保留 bot、thread、room、訊息、設定、配對 session、附件及 Published App；rc.8→rc.9 升級保留相同資料與既有管理員，再以升級前封存回復 rc.8 也通過，所有停止 exit 0、無 OOM。
+- 4 CPU／8 GiB 下並行 DOCX→PDF、Pandas／DuckDB、繁中 OCR、4 條 SSE 與 280 次健康請求通過；p95 4.11 ms、峰值 464,309,452 bytes，停止再啟動後 6 份成品保留。
+- 真實應用對本機 HTTPS 郵件替身完成四階段協定回歸，三組憑證分離、轉址／HTML／假成功拒絕、單次驗證碼、重啟 session、待用碼失效及 TLS 失敗不洩漏均通過；這仍不是 Mailcow 實寄。
+
+本輪沒有變更 woowtech HA，現行 rc.8 與回復點都保留。rc.9 尚須發布固定映像、在真實 HA 升級後重做側欄及獨立 CF 網址、原生手機、真實 Claude Code／Codex 登入與模型、Supervisor 還原／主機重啟，以及 Mailcow 指定收件匣投遞。機器可讀結果與證據雜湊見 [rc.9 候選驗收](validation/candidate-rc9-20261121.json)。
 
 ## 2026-11-21 PaaS CF 連結與獨立網址
 

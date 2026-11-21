@@ -25,4 +25,5 @@ configuration:
   llm_gw_upstream:
     name: 模型服務網址
   llm_gw_max_tokens:
-    name: 模型輸出上限
+    name: OpenAI 相容模型輸出上限
+    description: 直接模型連線與選用輸出閘道都會使用；預設 32000，避免長回覆或大型工具呼叫在 4096 tokens 被截斷。

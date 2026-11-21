@@ -5,6 +5,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 
 const origin = 'http://ha.test:8123';
 const prefix = '/api/hassio_ingress/candidate-browser-1120';
+const portalUrl = origin + prefix + '/_woowtechbot/';
 const report = { scope: 'Full candidate image; real Chromium and app; simulated Supervisor transport; synthetic data; no real HA/phone/provider', version: process.env.CANDIDATE_VERSION, imageId: process.env.CANDIDATE_IMAGE_ID, result: 'FAIL', pages: [], websockets: [], blocked: [] };
 const chrome = spawn('/opt/openmausbot-browser/chrome', ['--headless=new', '--no-sandbox', '--disable-gpu', '--disable-dev-shm-usage', '--no-proxy-server', '--remote-debugging-port=9222', '--remote-debugging-address=127.0.0.1', '--user-data-dir=/tmp/browser-acceptance', '--host-resolver-rules=MAP ha.test 172.30.32.2', 'about:blank'], { stdio: 'ignore' });
 const contexts = new Map(), pending = new Map(), network = [], exceptions = [];
@@ -63,15 +64,37 @@ try {
   await cdp('Emulation.setDeviceMetricsOverride', { width: 1440, height: 1000, deviceScaleFactor: 1, mobile: false });
   await cdp('Page.navigate', { url: origin + '/dashboard' });
   await selectFrame();
-  await until(() => evaluate('Boolean(document.querySelector("#pair-code"))'));
-  const { code } = JSON.parse(fs.readFileSync('/fixture/pair.json', 'utf8'));
-  await evaluate(`(()=>{const i=document.querySelector('#pair-code');Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(i,${JSON.stringify(code)});i.dispatchEvent(new Event('input',{bubbles:true}));i.form.requestSubmit()})()`);
+  report.step = 'management-portal'; checkpoint();
+  await until(() => evaluate('Boolean(document.querySelector("#retry"))'));
+  await until(() => evaluate('Boolean(document.querySelector("#browser-generate")) && !document.querySelector("#browser-generate").disabled'));
+  await evaluate('document.querySelector("[data-screen=browser]").click()');
+  await until(() => evaluate('!document.querySelector("#browser-generate").disabled'));
+  await evaluate('document.querySelector("#browser-generate").click()');
+  const pairHref = await until(() => evaluate('document.querySelector("#browser-open")?.href || ""'));
+  const pairUrl = new URL(pairHref);
+  assert.equal(pairUrl.origin, origin, 'Management portal pair link changed origin');
+  assert(pairUrl.pathname.startsWith(prefix + '/pair'), 'Management portal pair link escaped ingress prefix');
+  report.pairLink = { path: pairUrl.pathname, result: 'PASS' }; checkpoint();
+  await evaluate('document.querySelector("#browser-open").click()');
+  await until(async () => { await selectFrame(); return evaluate('Boolean(document.querySelector("#pair-code")?.value)'); });
+  await evaluate('document.querySelector("#pair-code").form.requestSubmit()');
   await until(async () => { await selectFrame(); const a = await api('/api/auth/session'); return a.status === 200 && a.body.kind === 'session'; });
   report.paired = true;
+  await evaluate(`location.href=${JSON.stringify(portalUrl)}`);
+  report.step = 'open-app-after-pair'; checkpoint();
+  const appHref = await until(async () => {
+    await selectFrame();
+    return evaluate('document.querySelector("#open-app")?.href || ""');
+  });
+  const appUrl = new URL(appHref);
+  assert.equal(appUrl.origin, origin, 'Management portal app link changed origin');
+  assert(appUrl.pathname === prefix || appUrl.pathname.startsWith(prefix + '/'), 'Management portal app link escaped ingress prefix');
+  report.appLink = { path: appUrl.pathname, result: 'PASS' }; checkpoint();
+  await evaluate('document.querySelector("#open-app").click()');
   report.step = 'wait-for-app-shell'; checkpoint();
-  await until(async () => { await selectFrame(); return evaluate('!document.querySelector("#pair-code") && Boolean(document.querySelector("[data-sidebar],textarea,[contenteditable=true],nav"))'); });
+  await until(async () => { await selectFrame(); return evaluate(`Boolean(document.querySelector('[data-sidebar-account]')?.closest('button') || Array.from(document.querySelectorAll('button')).find(e=>(e.getAttribute('aria-label')||'').startsWith('You')))`); });
   report.step = 'open-settings'; checkpoint();
-  await evaluate(`(()=>{const b=Array.from(document.querySelectorAll('button')).find(e=>(e.getAttribute('aria-label')||'').startsWith('You'));if(!b)throw new Error('Profile menu button absent');b.click()})()`);
+  await evaluate(`(()=>{const b=document.querySelector('[data-sidebar-account]')?.closest('button')||Array.from(document.querySelectorAll('button')).find(e=>(e.getAttribute('aria-label')||'').startsWith('You'));if(!b)throw new Error('Profile menu button absent');b.click()})()`);
   await until(() => evaluate(`Boolean(Array.from(document.querySelectorAll('button,[role=menuitem]')).find(e=>/^Settings/.test(e.innerText.trim())))`));
   await evaluate(`Array.from(document.querySelectorAll('button,[role=menuitem]')).find(e=>/^Settings/.test(e.innerText.trim())).click()`);
   await until(() => evaluate('Boolean(document.querySelector("[data-settings-page]"))'));
@@ -125,7 +148,8 @@ try {
   report.result = 'PASS';
 } catch (error) {
   report.error = String(error.message || error); process.exitCode = 1;
-  try { await selectFrame(); report.diagnostic = await evaluate(`({buttons:Array.from(document.querySelectorAll('button')).slice(0,30).map(e=>({label:e.getAttribute('aria-label')||e.innerText.trim().slice(0,80),page:e.dataset.settingsPage||null})),settingsPage:document.querySelector('[data-settings-page-open]')?.dataset.settingsPageOpen||null})`); } catch {}
+  try { await selectFrame(); report.diagnostic = await evaluate(`({buttons:Array.from(document.querySelectorAll('button')).slice(0,30).map(e=>({label:e.getAttribute('aria-label')||e.innerText.trim().slice(0,80),page:e.dataset.settingsPage||null,disabled:e.disabled,hidden:e.hidden})),settingsPage:document.querySelector('[data-settings-page-open]')?.dataset.settingsPageOpen||null,connection:{hidden:document.querySelector('#connection')?.hidden,title:document.querySelector('#connection-title')?.innerText||'',message:document.querySelector('#connection-message')?.innerText||''},browserGenerate:{disabled:document.querySelector('#browser-generate')?.disabled,hidden:document.querySelector('#browser-generate')?.hidden},parentAuth:Boolean(parent.document.querySelector('home-assistant')?.hass?.auth?.data?.access_token),location:location.pathname})`); } catch {}
+  report.networkTail = network.slice(-20);
 }
 finally {
   checkpoint(); console.log(JSON.stringify(report));

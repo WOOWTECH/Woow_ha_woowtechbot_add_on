@@ -1,46 +1,83 @@
 'use strict';
 const fs = require('node:fs');
 const http = require('node:http');
-const { spawn } = require('node:child_process');
+const { spawn, execFileSync } = require('node:child_process');
+const { hostingSettings } = require('./hosting-settings.cjs');
 
 const options = JSON.parse(fs.readFileSync('/data/options.json', 'utf8'));
 const enabled = options.llm_gw_enabled === true;
-let gateway, app, stopping = false, timer;
+const hostingConfig = hostingSettings(options);
+const user = fs.readFileSync('/etc/passwd', 'utf8').split('\n').find(line => line.startsWith('maus:'));
+if (!user) throw new Error('upstream maus user not found');
+const [, , uid, gid] = user.split(':');
+fs.chownSync('/data', Number(uid), Number(gid));
+const hostingData = '/data/.woowtechbot-hosting';
+if (fs.existsSync(hostingData)) {
+  const state = fs.lstatSync(hostingData);
+  if (state.isSymbolicLink() || !state.isDirectory()) throw new Error('invalid woowtechbot hosting data directory');
+  // Supervisor starts the relay before launcher.cjs. A Supervisor cold restore
+  // can leave every file root-owned, so make this bounded hosting tree usable
+  // before the relay drops to the upstream maus account.
+  execFileSync('/usr/bin/chown', ['-Rh', `${uid}:${gid}`, '--', hostingData]);
+}
+let hosting, gateway, app, stopping = false, timer;
+const children = () => [app, gateway, hosting].filter(Boolean);
 function stop(code) {
   if (stopping) return;
   stopping = true;
   clearTimeout(timer);
-  if (app) app.kill('SIGTERM');
-  if (gateway) gateway.kill('SIGTERM');
-  const deadline = setTimeout(() => { app?.kill('SIGKILL'); gateway?.kill('SIGKILL'); process.exit(code); }, 27000);
+  for (const child of children()) child.kill('SIGTERM');
+  const deadline = setTimeout(() => { for (const child of children()) child.kill('SIGKILL'); process.exit(code); }, 27000);
   deadline.unref();
-  const check = () => { if ((!app || app.exitCode !== null || app.signalCode) && (!gateway || gateway.exitCode !== null || gateway.signalCode)) process.exit(code); };
-  app?.once('exit', check); gateway?.once('exit', check); check();
+  const check = () => { if (children().every(child => child.exitCode !== null || child.signalCode)) process.exit(code); };
+  for (const child of children()) child.once('exit', check);
+  check();
 }
 process.on('SIGTERM', () => stop(0));
 process.on('SIGINT', () => stop(0));
 function startApp() {
   if (stopping) return;
-  app = spawn('node', ['/opt/omb-addon/launcher.cjs'], { stdio: 'inherit' });
+  app = spawn('node', ['/opt/omb-addon/launcher.cjs'], { stdio: 'inherit', env: { ...process.env, ...(hostingConfig.appEnv || {}) } });
   app.on('error', () => stop(1));
   app.on('exit', code => stop(code || 1));
 }
-if (!enabled) startApp();
-else {
+function waitUntilReady(request, next) {
+  const end = Date.now() + 10000;
+  let completed = false;
+  function retry() {
+    if (completed || stopping) return;
+    if (Date.now() >= end) { completed = true; stop(1); }
+    else { clearTimeout(timer); timer = setTimeout(ready, 100); }
+  }
+  function ready() {
+    if (completed || stopping) return;
+    let settled = false;
+    const again = () => { if (!settled) { settled = true; retry(); } };
+    const req = http.get(request, res => {
+      res.resume();
+      if (res.statusCode !== 200) { again(); return; }
+      if (settled || completed) return;
+      settled = true; completed = true; clearTimeout(timer); next();
+    });
+    req.on('error', again);
+    req.setTimeout(500, () => { if (!settled) req.destroy(); again(); });
+  }
+  ready();
+}
+function startGateway() {
+  if (!enabled) { startApp(); return; }
   if (typeof options.llm_gw_upstream !== 'string' || !options.llm_gw_upstream) throw new Error('llm_gw_upstream is required');
-  const user = fs.readFileSync('/etc/passwd', 'utf8').split('\n').find(line => line.startsWith('maus:'));
-  if (!user) throw new Error('upstream maus user not found');
-  const [, , uid, gid] = user.split(':');
   gateway = spawn('node', ['/opt/omb-addon/llm-gw.mjs'], { stdio: 'inherit', uid: Number(uid), gid: Number(gid), env: { ...process.env, UPSTREAM_BASE: options.llm_gw_upstream, DEFAULT_MAX_TOKENS: String(options.llm_gw_max_tokens ?? 32000), PORT: '8092' } });
   gateway.on('error', () => stop(1));
   gateway.on('exit', () => stop(1));
-  const end = Date.now() + 10000;
-  function ready() {
-    if (stopping) return;
-    const req = http.get('http://127.0.0.1:8092/healthz', res => { res.resume(); if (res.statusCode === 200) startApp(); else retry(); });
-    req.on('error', retry);
-    req.setTimeout(500, () => req.destroy());
-  }
-  function retry() { if (Date.now() >= end) stop(1); else timer = setTimeout(ready, 100); }
-  ready();
+  waitUntilReady('http://127.0.0.1:8092/healthz', startApp);
+}
+if (!hostingConfig.enabled) startGateway();
+else {
+  hosting = spawn('node', ['/opt/omb-addon/hosting-relay.mjs'], { stdio: 'inherit', uid: Number(uid), gid: Number(gid),
+    env: { ...process.env, ...hostingConfig.relayEnv } });
+  hosting.on('error', () => stop(1));
+  hosting.on('exit', () => stop(1));
+  waitUntilReady({ host: '127.0.0.1', port: 8788, path: hostingConfig.healthPath,
+    headers: { authorization: `Bearer ${hostingConfig.token}` } }, startGateway);
 }

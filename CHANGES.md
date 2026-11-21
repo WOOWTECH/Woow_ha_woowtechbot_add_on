@@ -42,4 +42,24 @@ Derived from OpenMausBot v0.1.169, commit b832de78c43c8d76e92d6f50fb1a8d33be3644
   redirects, HTML login pages and unconfirmed responses cannot activate an OTP.
   No Cloudflare policy, SMTP account or sender is provisioned by this image.
 
-This source snapshot is a candidate; its full image has not completed release acceptance.
+- 0.1.7-rc.9 adds the self-hosted Published Apps contract already exercised by
+  the PaaS edition. A non-root loopback relay persists static apps on `/data`;
+  the public and HA Ingress edges expose only `/published/` content, while the
+  API token stays in process memory. It also permits safe stored document/text/
+  archive attachments while retaining the HTML/executable deny list.
+- Published app state changes are serialized and atomically persisted. Blob
+  replacement is atomic, obsolete blobs are collected, and corrupted-size
+  blobs are requested again. Public files accept GET/HEAD only; active content
+  receives a sandbox policy without `allow-same-origin`, so a published page
+  cannot inherit the woowtechbot login session or call management APIs.
+- rc.9 carries the PaaS production privacy and managed-runtime patches: browser
+  analytics are off, self-update checks do not advertise container commands,
+  and `@devs` diagnostics are not sent to the upstream Cloud by default. The
+  About dialog retains OpenMausBot/Apache-2.0 attribution and default mascot
+  placeholders use a neutral robot tile in production.
+- The OpenAI-compatible driver now accepts the configured 32k output limit
+  directly, including Responses fallback. The existing loopback gateway remains
+  available for compatibility with providers that need request normalization.
+
+This source snapshot and its full external-builder image have completed candidate
+checks, but not publication or real-HA release acceptance.
