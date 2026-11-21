@@ -7,9 +7,11 @@ const { ingressOrigin, rewriteHeaders, trustedIngressRequest } = require('./ingr
 const { PORTAL, createPortal } = require('./pairing-portal.cjs');
 const { seedAdminEmail } = require('./admin-email.cjs');
 const { mailSettings } = require('./mail-settings.cjs');
+const { parseManagedMcp, syncManagedMcpWhenReady } = require('./managed-mcp.cjs');
 
 function start() {
   const options = JSON.parse(fs.readFileSync('/data/options.json', 'utf8'));
+  const managedMcp = parseManagedMcp(process.env.WOOWTECHBOT_MANAGED_MCP_JSON);
   const mail = mailSettings(options, process.env);
   const configuredIngressOrigin = ingressOrigin(options.ingress_origin);
   const hostingInternal = process.env.WOOWTECHBOT_HOSTING_INTERNAL_URL || '';
@@ -43,7 +45,9 @@ function start() {
   const seedStatus = seedAdminEmail({ dataDir: statePath, email: options.first_admin_email }).status;
   const mainSocket = path.join(run, 'http.sock');
   const hookSocket = path.join(run, 'hooks.sock');
-  const env = { ...process.env, ...mail.env, HOME: '/data', OMB_DATA_DIR: '/data/.openmausbot',
+  const childEnvironment = { ...process.env };
+  delete childEnvironment.WOOWTECHBOT_MANAGED_MCP_JSON;
+  const env = { ...childEnvironment, ...mail.env, HOME: '/data', OMB_DATA_DIR: '/data/.openmausbot',
     OMB_TUNNEL_SOCKET: mainSocket, OMB_WEBHOOK_SOCKET: hookSocket,
     OMB_PUBLIC_URL: publicUrl, OMB_WEBHOOK_PUBLIC_URL: publicUrl, OMB_CONTROL_PLANE_URL: '',
     OMB_OPENAI_COMPAT_MAX_TOKENS: String(options.llm_gw_max_tokens ?? 32000) };
@@ -137,6 +141,15 @@ function start() {
   }
   process.on('SIGTERM', () => stop('SIGTERM'));
   process.on('SIGINT', () => stop('SIGINT'));
+  // The upstream explicitly treats its Unix tunnel socket as a remote proxy, so
+  // management requests use the fixed loopback owner API instead.
+  void syncManagedMcpWhenReady({ host: '127.0.0.1', port: 8799 }, managedMcp, { timeoutMs: 60000 }).then(changes => {
+    if (changes.length) console.log(`managed MCP: ${changes.join(', ')}`);
+  }).catch(() => {
+    console.error('managed MCP: failed to apply the protected Odoo connections');
+    process.exitCode = 1;
+    stop('SIGTERM');
+  });
   edge.on('error', error => { console.error('edge:', error.message); process.exitCode = 1; stop('SIGTERM'); });
   ingress.on('error', error => { console.error('ingress:', error.message); process.exitCode = 1; stop('SIGTERM'); });
   child.on('error', error => { console.error('server:', error.message); edge.close(); ingress.close(); process.exitCode = 1; });

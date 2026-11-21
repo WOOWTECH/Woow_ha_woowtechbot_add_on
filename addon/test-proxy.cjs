@@ -44,7 +44,9 @@ async function main() {
   servers.push(hosting);
   let source = fs.readFileSync(path.join(__dirname, 'launcher.cjs'), 'utf8');
   assert.ok(source.includes("req.socket.remoteAddress === '172.30.32.2'"));
-  source = source.replace("  ingress.listen(8099, '0.0.0.0');", "  globalThis.testIngress = ingress; ingress.listen(0, '127.0.0.1');")
+  source = source.replace("const { parseManagedMcp, syncManagedMcpWhenReady } = require('./managed-mcp.cjs');",
+      "const parseManagedMcp = () => []; const syncManagedMcpWhenReady = async () => [];")
+    .replace("  ingress.listen(8099, '0.0.0.0');", "  globalThis.testIngress = ingress; ingress.listen(0, '127.0.0.1');")
     .replace("const { spawn, execFileSync } = require('node:child_process');", 'const spawn = fakeSpawn; const execFileSync = () => { throw new Error("unexpected ownership repair in mock test"); };')
     .replace("JSON.parse(fs.readFileSync('/data/options.json', 'utf8'))", "({public_url: 'https://example.test', ingress_origin: 'https://ha.example.test'})")
     .replace("fs.readFileSync('/etc/passwd', 'utf8')", "'maus:x:1000:1000::/data:/bin/sh'")

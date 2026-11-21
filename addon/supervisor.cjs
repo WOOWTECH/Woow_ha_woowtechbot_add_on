@@ -3,13 +3,18 @@ const fs = require('node:fs');
 const http = require('node:http');
 const { spawn, execFileSync } = require('node:child_process');
 const { hostingSettings } = require('./hosting-settings.cjs');
+const { odooMcpSettings } = require('./odoo-mcp-settings.cjs');
 
 const options = JSON.parse(fs.readFileSync('/data/options.json', 'utf8'));
 const enabled = options.llm_gw_enabled === true;
 const hostingConfig = hostingSettings(options);
+const odooMcp = odooMcpSettings(options);
 const user = fs.readFileSync('/etc/passwd', 'utf8').split('\n').find(line => line.startsWith('maus:'));
 if (!user) throw new Error('upstream maus user not found');
 const [, , uid, gid] = user.split(':');
+const mcpUser = fs.readFileSync('/etc/passwd', 'utf8').split('\n').find(line => line.startsWith('woow-mcp:'));
+if (!mcpUser) throw new Error('isolated MCP user not found');
+const [, , mcpUid, mcpGid] = mcpUser.split(':');
 fs.chownSync('/data', Number(uid), Number(gid));
 const hostingData = '/data/.woowtechbot-hosting';
 if (fs.existsSync(hostingData)) {
@@ -21,7 +26,8 @@ if (fs.existsSync(hostingData)) {
   execFileSync('/usr/bin/chown', ['-Rh', `${uid}:${gid}`, '--', hostingData]);
 }
 let hosting, gateway, app, stopping = false, timer;
-const children = () => [app, gateway, hosting].filter(Boolean);
+const mcpGateways = [];
+const children = () => [app, gateway, ...mcpGateways, hosting].filter(Boolean);
 function stop(code) {
   if (stopping) return;
   stopping = true;
@@ -37,9 +43,25 @@ process.on('SIGTERM', () => stop(0));
 process.on('SIGINT', () => stop(0));
 function startApp() {
   if (stopping) return;
-  app = spawn('node', ['/opt/omb-addon/launcher.cjs'], { stdio: 'inherit', env: { ...process.env, ...(hostingConfig.appEnv || {}) } });
+  app = spawn('node', ['/opt/omb-addon/launcher.cjs'], { stdio: 'inherit', env: { ...process.env,
+    ...(hostingConfig.appEnv || {}), WOOWTECHBOT_MANAGED_MCP_JSON: JSON.stringify(odooMcp.managed) } });
   app.on('error', () => stop(1));
   app.on('exit', code => stop(code || 1));
+}
+function startMcpGateways(index = 0) {
+  if (stopping) return;
+  if (index >= odooMcp.gateways.length) { startApp(); return; }
+  const definition = odooMcp.gateways[index];
+  const child = spawn('node', ['/opt/omb-addon/odoo-mcp-readonly.mjs'], {
+    stdio: 'inherit', uid: Number(mcpUid), gid: Number(mcpGid), env: {
+      NODE_ENV: 'production', UPSTREAM_MCP_URL: definition.upstream, PORT: String(definition.port),
+      EXPECTED_HOST: definition.host, SERVER_LABEL: definition.label,
+    },
+  });
+  mcpGateways.push(child);
+  child.on('error', () => stop(1));
+  child.on('exit', () => stop(1));
+  waitUntilReady(`http://127.0.0.1:${definition.port}/healthz`, () => startMcpGateways(index + 1));
 }
 function waitUntilReady(request, next) {
   const end = Date.now() + 10000;
@@ -65,12 +87,12 @@ function waitUntilReady(request, next) {
   ready();
 }
 function startGateway() {
-  if (!enabled) { startApp(); return; }
+  if (!enabled) { startMcpGateways(); return; }
   if (typeof options.llm_gw_upstream !== 'string' || !options.llm_gw_upstream) throw new Error('llm_gw_upstream is required');
   gateway = spawn('node', ['/opt/omb-addon/llm-gw.mjs'], { stdio: 'inherit', uid: Number(uid), gid: Number(gid), env: { ...process.env, UPSTREAM_BASE: options.llm_gw_upstream, DEFAULT_MAX_TOKENS: String(options.llm_gw_max_tokens ?? 32000), PORT: '8092' } });
   gateway.on('error', () => stop(1));
   gateway.on('exit', () => stop(1));
-  waitUntilReady('http://127.0.0.1:8092/healthz', startApp);
+  waitUntilReady('http://127.0.0.1:8092/healthz', startMcpGateways);
 }
 if (!hostingConfig.enabled) startGateway();
 else {

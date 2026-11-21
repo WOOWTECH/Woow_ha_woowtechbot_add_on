@@ -1,12 +1,12 @@
 # 驗收範圍
 
-本次為 HAOS 外掛。Odoo bot 身分隔離已由使用者取消；MCP 整合等使用者提供資訊再測，不列為發布前置條件。PaaS chart 與平台發布亦不屬於本案。
+本次為 HAOS 外掛。Odoo bot 身分隔離已由使用者取消；使用者其後提供兩個 Odoo MCP 私密端點，rc.10 以外掛層唯讀閘道隔離，這是選填整合而非 HA 外掛的啟動前置條件。PaaS chart 與平台發布亦不屬於本案。
 
 既有 0.1.4 在 HA 隔離測試實例完成工具 36/36、真實模型對話／工具／瀏覽器、長輸出與 Supervisor 部分備份還原。這些證據屬於原測試映像，不自動延伸到此新包裝的候選。
 
-截至 2026-11-21，原安裝已更新到完整 `0.1.7-rc.9`。固定映像、GitHub release、真實 HA 側欄、獨立 Cloudflare 網址、Published Apps、公司 Mailcow 代寄、Supervisor 局部備份還原、整台 HA 主機重啟及 rc.9 限定並行負載均已驗證。原安裝維持 healthy、boot auto，資料與原 bot 身分未變。
+截至 2026-11-21，原安裝已更新到完整 `0.1.7-rc.9`。固定映像、GitHub release、真實 HA 側欄、獨立 Cloudflare 網址、Published Apps、公司 Mailcow 收件匣驗證碼登入、Supervisor 局部備份還原、整台 HA 主機重啟及 rc.9 限定並行負載均已驗證。原安裝維持 healthy、boot auto，資料與原 bot 身分未變。`0.1.7-rc.10` 的 Odoo MCP 唯讀閘道已通過原始碼與真實端點驗證，尚未完成映像發布及原安裝升級。
 
-仍須外部條件才能完成：原生手機 App 實機掃碼與閒置重連、Claude Code／Codex 官方登入後的恢復、收件匣實際收到 Mailcow 郵件後的單次代碼登入，以及 GitHub／GHCR 是否改公開的產品決策。MCP 等使用者提供資訊，Odoo bot 隔離已排除。公司端已回報 `sent`，代表 Mailcow SMTP 接受，不把它誤寫成收件匣已送達。
+仍須外部條件才能完成：原生手機 App 實機掃碼與閒置重連、Claude Code／Codex 官方登入後的恢復，以及 GitHub／GHCR 是否改公開的產品決策。Mailcow 真實收件匣、管理員 session、登出與單次代碼不可重用均已完成；MCP 候選則仍須走映像發布與真實 HA 升級驗收。
 
 單元測試、模擬 Supervisor、精簡入口映像均不得算成完整商用驗收。
 
@@ -16,13 +16,21 @@
 
 真實 HA 帳號登入後，側邊欄管理頁完成管理員身分核對、瀏覽器與手機配對 payload、QR／deep link、重產與取消、舊碼拒絕、剪貼簿、真實表單登入與 session 撤銷。另建立真實 `system-users` 暫時帳號，確認普通使用者看不到外掛側邊欄且在 Ingress 前即被拒絕；測試 session 與帳號均已刪除。手機部分只驗協定與 QR，沒有把瀏覽器模擬當成原生 App 已通過。Published Apps 經 HA Ingress 及獨立 CF 網址驗證 HTML／Office MIME、CSP opaque sandbox、GET／HEAD 邊界、外掛重啟保存及刪除後 404；測試內容已清除。
 
-HA 已設定專用公司端權杖，不搬用 SMTP 密碼。真實 email start 回 200，woow_prod 代寄紀錄結果為 `sent`，證明 HA → 公開 Odoo relay → Odoo → Mailcow SMTP 已接受；收件匣送達與八碼單次登入仍需收件者確認，兩者分開記錄。
+HA 已設定專用公司端權杖，不搬用 SMTP 密碼。真實 email start 回 200，woow_prod 代寄紀錄結果為 `sent`，證明 HA → 公開 Odoo relay → Odoo → Mailcow SMTP 已接受。真實收件匣其後收到八碼驗證碼；公開入口 verify 回 200 並簽發 admin session，session 查詢回 200，登出回 200，同一驗證碼再次使用回 401。這完成真正投遞與一次性登入驗收，驗證碼本身未寫入證據檔。
 
 Supervisor 建立只含此外掛的 70,737,920-byte partial backup `86c770ab`。備份後刻意改動測試標記，再還原；還原後 SHA-256 精確回到備份值，資料格式、bot 身分、管理員與 relay 設定及外部健康均不變，測試標記已刪。其後整台 HA 主機實際重啟：woowtechbot 由 Supervisor 自動啟動，重啟前 33 個 running 外掛最後全部自行回到 started，沒有人工補啟動；rc.9 維持 healthy、零 OOM、零容器重啟。
 
 重啟後在原安裝同時跑 DOCX→PDF、Pandas／DuckDB、繁中 OCR、4 條 SSE 與 275 次應用健康請求，35.6 秒全數通過。外掛記憶體峰值 771,437,363 bytes，主機最低可用記憶體 6,925,164,544 bytes；HA 與公開網址全程 200，測試 session 與暫存檔都已清除。這是受限工作量，不宣稱最大容量或長時間壓力測試。
 
 完整機器可讀結果見 [rc.9 原安裝驗收證據](validation/installed-ha-rc9-20261121.json)。目前 GitHub repo 與 GHCR package 都是 private；是否公開需另行明確決定。
+
+## 2026-11-21 rc.10 Odoo MCP 唯讀候選
+
+rc.10 新增兩個選填 HA password 欄位，分別接受 Apporo 與 woow_prod 的固定 HTTPS 私密 MCP 路徑。原始私密網址只進入以獨立 Linux 身分 `woow-mcp` 執行的閘道程序；OpenMausBot 設定只保存 `127.0.0.1:8093`／`8094`，未配置時受管項目會停用，清空設定時會移除。若名稱遭使用者自建項目占用，候選會 fail closed，不覆寫未知設定。
+
+兩個使用者提供的真實端點均完成 initialize、session、tools/list、唯讀 health 與公司資料查詢。上游各自公開 41 個工具，且 health 自述允許寫入、直接寫入與未知方法，因此不能直接交給 bot；rc.10 本機閘道只發布 20 個明列的讀取／診斷工具。對兩個真實端點的驗證結果皆為：工具數 20、危險工具不可見、寫入工具在本機拒絕、唯讀查詢成功、日誌無私密網址。直接端點測試後已從應用設定移除，未執行任何 Odoo 寫入。
+
+完整原始碼檢查為既有 Node 106／106、前端 8／8、Python 10／10，加上新設定／同步／Supervisor 23／23 及唯讀閘道 1／1，零失敗、零 skip；secret 掃描與 `git diff --check` 亦通過。這些是候選證據，不取代外部 builder 映像驗證、GitHub 發布、真實 HA 安裝／重啟／設定保存及兩端點安裝後重測。
 
 ## 2026-11-21 rc.9 PaaS 功能對齊候選
 

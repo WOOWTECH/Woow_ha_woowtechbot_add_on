@@ -9,7 +9,11 @@ python3 scripts/test-release-inputs.py
 node --check addon/launcher.cjs
 node --check addon/supervisor.cjs
 node --check addon/hosting-relay.mjs
-node --test addon/test-mail-settings.cjs addon/test-hosting-settings.cjs addon/test-supervisor.cjs
+node --check addon/managed-mcp.cjs
+node --check addon/odoo-mcp-settings.cjs
+node --check addon/odoo-mcp-readonly.mjs
+node --test addon/test-mail-settings.cjs addon/test-hosting-settings.cjs addon/test-supervisor.cjs addon/test-odoo-mcp-settings.cjs addon/test-managed-mcp.cjs
+node --test addon/test-odoo-mcp-readonly.mjs
 node addon/test-hosting-relay.mjs
 node addon/test-proxy.cjs
 node --test addon/test-ingress-path.cjs addon/test-gateway.mjs addon/test-admin-email.cjs addon/test-ha-admin.cjs addon/test-pairing-portal.cjs addon/test-pairing-transport.cjs frontend/test-transform.mjs
