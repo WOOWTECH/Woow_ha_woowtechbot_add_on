@@ -4,9 +4,9 @@
 
 既有 0.1.4 在 HA 隔離測試實例完成工具 36/36、真實模型對話／工具／瀏覽器、長輸出與 Supervisor 部分備份還原。這些證據屬於原測試映像，不自動延伸到此新包裝的候選。
 
-截至 2026-11-21，原安裝已更新到 `0.1.7-rc.10`。rc.9 的固定映像、GitHub release、真實 HA 側欄、獨立 Cloudflare 網址、Published Apps、公司 Mailcow 收件匣驗證碼登入、Supervisor 局部備份還原、整台 HA 主機重啟及限定並行負載均已驗證。rc.10 已發布並安裝，資料與 bot 身分保持相同；啟用兩個 MCP 選項時抓到隔離子程序缺少 PATH 的啟動缺陷，因此已清空兩個新選項並恢復 healthy。`0.1.7-rc.11` 是此缺陷的最小 hotfix 候選。
+截至 2026-11-21，原安裝已更新到 `0.1.7-rc.11`。rc.9 的固定映像、GitHub release、真實 HA 側欄、獨立 Cloudflare 網址、Published Apps、公司 Mailcow 收件匣驗證碼登入、Supervisor 局部備份還原、整台 HA 主機重啟及限定並行負載均已驗證。rc.10 已發布並安裝，資料與 bot 身分保持相同；啟用兩個 MCP 選項時抓到隔離子程序缺少 PATH 的啟動缺陷。rc.11 完成最小修正、完整映像與真端點候選驗證後，已發布並升級原安裝；兩個端點、重啟與 Supervisor 冷還原均已通過。
 
-仍須外部條件才能完成：原生手機 App 實機掃碼與閒置重連、Claude Code／Codex 官方登入後的恢復，以及 GitHub／GHCR 是否改公開的產品決策。Mailcow 真實收件匣、管理員 session、登出與單次代碼不可重用均已完成；MCP 則仍須完成 rc.11 映像發布與真實 HA 複驗。
+仍須外部條件才能完成：原生手機 App 實機掃碼與閒置重連、Claude Code／Codex 官方登入後的恢復，以及 GitHub／GHCR 是否改公開的產品決策。Mailcow 真實收件匣、管理員 session、登出與單次代碼不可重用均已完成；兩個選填 Odoo MCP 的 rc.11 實機安裝、重啟及還原驗收也已完成。
 
 單元測試、模擬 Supervisor、精簡入口映像均不得算成完整商用驗收。
 
@@ -24,7 +24,7 @@ Supervisor 建立只含此外掛的 70,737,920-byte partial backup `86c770ab`。
 
 完整機器可讀結果見 [rc.9 原安裝驗收證據](validation/installed-ha-rc9-20261121.json)。目前 GitHub repo 與 GHCR package 都是 private；是否公開需另行明確決定。
 
-## 2026-11-21 rc.10 Odoo MCP 唯讀候選
+## 2026-11-21 rc.10／rc.11 Odoo MCP 唯讀實機驗收
 
 rc.10 新增兩個選填 HA password 欄位，分別接受 Apporo 與 woow_prod 的固定 HTTPS 私密 MCP 路徑。原始私密網址只進入以獨立 Linux 身分 `woow-mcp` 執行的閘道程序；OpenMausBot 設定只保存 `127.0.0.1:8093`／`8094`，未配置時受管項目會停用，清空設定時會移除。若名稱遭使用者自建項目占用，候選會 fail closed，不覆寫未知設定。
 
@@ -35,6 +35,10 @@ rc.10 新增兩個選填 HA password 欄位，分別接受 Apporo 與 woow_prod 
 rc.10 後續已發布並升級原 `local_woowtechbot`。升級前建立只含 rc.9 外掛的 partial backup `50b5853e`；升級後 image config digest 為 `sha256:83b5a35fc272aac1808ec64cd9a5cfb2a9815c18eb07d84ad9c91988a6f817fc`，資料格式、應用設定與 bot 身分雜湊均未變，側欄及獨立網址維持可用。填入兩端點後，閘道程序尚未對外連線即因最小化環境沒有 PATH 而無法找到 `/usr/local/bin/node`；容器 exit 1、無 OOM，日誌沒有私密網址。清空兩欄後 rc.10 恢復 healthy、boot auto、外部健康 200。
 
 rc.11 只把隔離閘道的啟動命令改為 `process.execPath`，不把 PATH 或其他父程序環境帶回子程序。映像正反對照證明：`env -i ... node` exit 127，而 `/usr/local/bin/node` exit 0；回歸測試在子程序環境仍無 PATH 時斷言絕對執行路徑。固定上游隔離 worktree 的完整來源檢查為 release input 5／5、設定／同步／Supervisor 23／23、唯讀閘道 1／1、既有 Node 106／106、前端 8／8、Python 10／10，零失敗、零 skip。
+
+rc.11 已由外部 builder 建置並以不可變 digest 發布，原 `local_woowtechbot` 從 rc.10 升級後為 healthy、boot auto、Ingress 開啟且外部健康 200；image config digest 為 `sha256:0fd5f99c1365b47a2047a9908b8eda6ca4bfa2fe27bd690595b7b09a1b33916f`。升級前後資料格式與唯一 bot 身分雜湊完全相同，既有 Mailcow relay 設定保留。兩個真端點在原安裝及 Supervisor 重啟後均完成 initialize、session、精確 20 工具、health 與 `res.company` 唯讀查詢；寫入工具與未知方法均由 loopback 閘道以 `-32601` 擋下，未執行 Odoo 寫入。
+
+兩個閘道皆以 `woow-mcp` 執行；`maus` 無法讀取其程序環境或 root-only `/data/options.json`。OpenMausBot 只保存 `127.0.0.1:8093`／`8094`，應用設定與 500 行外掛日誌均無私密上游網址。Supervisor partial backup `72a10219` 建立後，刻意改動標記並清空兩個 MCP 欄位；兩個程序與受管項目確實降為零。還原 job `b05c053bd35348d1b217d9b3e9b68acb` 完成後，原標記 SHA-256、兩個 options、兩個程序、受管項目及兩端點唯讀查詢全部恢復，測試標記已從 live data 清除。完整機器可讀結果見 [rc.11 原安裝驗收證據](validation/installed-ha-rc11-20261121.json)。
 
 ## 2026-11-21 rc.9 PaaS 功能對齊候選
 

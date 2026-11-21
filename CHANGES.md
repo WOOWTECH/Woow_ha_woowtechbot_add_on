@@ -80,5 +80,9 @@ Derived from OpenMausBot v0.1.169, commit b832de78c43c8d76e92d6f50fb1a8d33be3644
   both isolated gateways with synthetic endpoints and no external network, then
   confirms both loopback health checks and managed OpenMausBot entries.
 
-This source snapshot and its full external-builder image have completed candidate
-checks, but not publication or real-HA release acceptance.
+The rc.11 image was published and installed on the original HA service. Both
+real Odoo endpoints passed the exact 20-tool catalogue, health and company
+reads, local write rejection, Supervisor restart, and cold backup restore. The
+application stores loopback URLs only; the upstream addresses remained absent
+from application configuration and logs. Native-phone and real Claude/Codex
+login recovery remain separate external acceptance items.

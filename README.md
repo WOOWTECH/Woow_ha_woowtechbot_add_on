@@ -2,7 +2,7 @@
 
 基於 OpenMausBot 開源專案，將 AI 團隊、Claude Code／Codex／OpenAI 相容模型、瀏覽器與文件工具封裝為獨立的 HAOS add-on。
 
-目前實機版本是 `0.1.7-rc.10`，hotfix 候選為 `0.1.7-rc.11`。rc.9 已把 PaaS 驗證過的自架 Published Apps、安全文件附件下載、OpenAI 相容模型輸出上限，以及隱私／受管更新行為帶入 HA 外掛；真實 HA 側邊欄、獨立 Cloudflare 網址、Published Apps、公司 Mailcow 收件匣驗證碼登入、Supervisor 局部還原、整台 HA 主機重啟及受限並行負載均已通過。rc.10 加入兩個選填 Odoo MCP 唯讀閘道，但真實 HA 安裝發現最小化子程序環境沒有 PATH，導致相對 `node` 命令無法啟動；外掛已清空兩個新選項並恢復 healthy。rc.11 改用絕對 Node 執行路徑，仍須完成映像與原安裝複驗。GitHub repo 與 GHCR 目前仍是 private；公開商店分發需另作產品決定。原生手機與真實 Claude Code／Codex 訂閱登入恢復仍未完成，不把候選版說成所有外部條件均已驗收。
+目前實機版本是 `0.1.7-rc.11`。rc.9 已把 PaaS 驗證過的自架 Published Apps、安全文件附件下載、OpenAI 相容模型輸出上限，以及隱私／受管更新行為帶入 HA 外掛；真實 HA 側邊欄、獨立 Cloudflare 網址、Published Apps、公司 Mailcow 收件匣驗證碼登入、Supervisor 局部還原、整台 HA 主機重啟及受限並行負載均已通過。rc.10 加入兩個選填 Odoo MCP 唯讀閘道，實機驗收抓到最小化子程序沒有 PATH、相對 `node` 無法啟動的缺陷；rc.11 改用絕對 Node 執行路徑後，已發布、升級原安裝並以兩個真實端點完成工具清單、唯讀查詢、寫入攔截、Supervisor 重啟及冷備份還原。GitHub repo 與 GHCR 目前仍是 private；公開商店分發需另作產品決定。原生手機與真實 Claude Code／Codex 訂閱登入恢復仍未完成，不把已完成的 HA／MCP 驗收延伸成這些外部條件也已通過。
 
 本外掛不依賴 PaaS chart 或 Odoo 平台。一般 MCP 設定能力由 OpenMausBot 提供；不預設任何端點。rc.11 可選填 Apporo 與 woow_prod 的專用 MCP 私密網址，外掛只把兩個 `127.0.0.1` 唯讀入口交給 OpenMausBot，原始網址留在不同 Linux 身分的閘道程序，寫入工具與未列入允許清單的方法會在對外連線前拒絕。
 
@@ -22,7 +22,7 @@ Cloudflare 兩個 header 與 `Authorization: Bearer <signin_relay_token>` 分開
 
 模型帳號由使用者在應用中設定。`llm_gw_max_tokens` 會直接套用到 OpenAI 相容驅動（Chat Completions 與 Responses fallback），預設 32000；仍需請求正規化時可另開啟 `llm_gw_enabled`、填寫 `llm_gw_upstream` origin，並在應用的模型設定選用 `http://127.0.0.1:8092/v1`。金鑰在應用中設定，不填在閘道網址。
 
-`/data` 保存應用資料與登入狀態。Supervisor 採冷備份；還原和降版仍須依版本的實測範圍操作。原 rc.9 安裝已建立只含此外掛的 partial backup，刻意改動測試標記後還原，資料、bot、管理員與 relay 設定均精確保留；其後整台 HA 主機重啟，外掛由 boot auto 自行恢復。重啟後受限並行文件／資料／OCR／SSE 負載亦通過。獨立網址由 CF Web GUI 的 PaaS 連結提供；原生手機與 Claude Code／Codex 訂閱登入恢復仍待驗，詳見 [驗收範圍](docs/acceptance.md)。
+`/data` 保存應用資料與登入狀態。Supervisor 採冷備份；還原和降版仍須依版本的實測範圍操作。原 rc.9 安裝已建立只含此外掛的 partial backup，刻意改動測試標記後還原，資料、bot、管理員與 relay 設定均精確保留；其後整台 HA 主機重啟，外掛由 boot auto 自行恢復。rc.11 另建立含兩個 MCP 選項的 partial backup，清空選項並修改標記後實際還原；標記、資料格式、bot 身分、兩個隔離閘道與唯讀查詢均恢復。重啟後受限並行文件／資料／OCR／SSE 負載亦通過。獨立網址由 CF Web GUI 的 PaaS 連結提供；原生手機與 Claude Code／Codex 訂閱登入恢復仍待驗，詳見 [驗收範圍](docs/acceptance.md)。
 
 ## 外部建置
 
