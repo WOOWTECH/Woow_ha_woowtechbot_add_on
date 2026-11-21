@@ -6,9 +6,19 @@
 
 截至 2026-11-21，原安裝已更新到完整 rc.8，HA 真實側欄及模型圖片對話複驗完成；主機重啟及限定並行負載在 rc.7 完成。rc.8 已部署寄信機器認證與回應檢查修正，但不代表已真正寄出。
 
-仍須完成：獨立 bot Cloudflare 網址、原生手機 App、Claude Code／Codex 官方登入後的恢復、Mailcow 真正送達與代碼登入，以及 GHCR／商店正式分發。MCP 等使用者提供資訊，Odoo bot 隔離已排除。既有完整外掛 Supervisor 備份還原已通過，不以整台正式 HA 的破壞性還原作為此外掛的必要測試。
+仍須完成：原生手機 App、Claude Code／Codex 官方登入後的恢復、Mailcow 真正送達與代碼登入，以及 GHCR／商店正式分發。MCP 等使用者提供資訊，Odoo bot 隔離已排除。既有完整外掛 Supervisor 備份還原已通過，不以整台正式 HA 的破壞性還原作為此外掛的必要測試。
 
 單元測試、模擬 Supervisor、精簡入口映像均不得算成完整商用驗收。
+
+## 2026-11-21 PaaS CF 連結與獨立網址
+
+CF Web GUI 已核對並更新到最新已發佈版 `1.1.3`。透過真實 HA 側邊欄中的 PaaS 頁籤取得授權、選擇工作區／服務、預覽並確認公開路由，連到 Security Access 67。獨立網址為 `https://woowtechbot-ha.woowtech.io`；PaaS 回讀為 claimed、單一 connector、running、無衝突。兩個既有 CF 通道設定雜湊保持相同，升級備份保留，全程使用預建映像。
+
+原 `0.1.7-rc.8` 保留相同 runtime，更新 `public_url` 後，HA Ingress 與獨立網址各自完成 14 個設定頁及 3 個主頁、一次性配對、SSE、PNG、2.38 MB CSV、音訊 Range、兩種 URL 寫法的 browser WebSocket、重新整理與 session 撤銷。這兩種 WebSocket 均為 browser，不是 USB／scrcpy。兩個入口的真實 Haiku 紅圖辨識分別在 4.43 秒、2.35 秒完成，SSE 收到模型回覆，零工具錯誤。
+
+測試程式修正了新瀏覽器 HA「保持登入」步驟，以及公開入口配對頁導覽；原失敗與 HA-only 對照證據保留。Ingress 的完整頁面通過紀錄與公開入口的後續獨立通過紀錄分開計算，沒有把失敗的整輪測試標成通過。測後金鑰、合成 bot／附件及測試 session 已清除，原 bot 仍一個、woowtechbot healthy，四個相關外掛皆 started 且無 OOM，四個備份均存在。詳細結果見 [PaaS CF 真實驗收證據](validation/paas-cf-access-20261121.json)。
+
+Mailcow 未實寄。staging web 的精確 TCP/587 egress 已備 PR #583，CA 沿既有 #581／#582 協作線；尚需 Mailcow 管理端放行、staging 專用 SMTP、受控收件者與 HA 專用寄信／邊界授權。這些不由 CF 通道連線成功推論為已完成。
 
 ## 2026-11-21 rc.8 原安裝與寄信修正
 
@@ -18,7 +28,7 @@ Runtime 來源為 `66ac22badbd1d420ad946734d15840fb9dc3a220`，外部 builder �
 
 Supervisor 已提供成對的 Service Auth 選填欄位，secret 欄位使用密碼輸入。完整 rc.8 另在外部 builder 以真實應用連本機 HTTPS 郵件替身，驗證三組獨立憑證標頭、不跟隨轉址、拒絕 HTML／假成功回應、白名單與限流、單次代碼、重啟 session 保存與待用碼失效，以及不可信 CA／主機名錯誤不送憑證。四階段皆過，沒有 Mailcow 實寄，也未實測 CF Service Auth policy。
 
-收尾時原 bot 數量為一、模型測試金鑰不存在、外掛 healthy、無 OOM，所有原先執行中的其他外掛均為 started。獨立 bot hostname 尚未建立，現有通過的是 CF HA 網址經 Ingress。精確版本、結果及限制見 [rc.8 原安裝證據](validation/installed-ha-rc8-20261121.json)。
+收尾時原 bot 數量為一、模型測試金鑰不存在、外掛 healthy、無 OOM，所有原先執行中的其他外掛均為 started。該次驗收尚未建立獨立 bot hostname；後續 PaaS CF 連結驗收見本頁新增紀錄。精確版本、結果及限制見 [rc.8 原安裝證據](validation/installed-ha-rc8-20261121.json)。
 
 ## 2026-11-21 原安裝升級、主機重啟與實機負載
 

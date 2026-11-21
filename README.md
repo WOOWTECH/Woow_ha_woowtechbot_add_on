@@ -10,6 +10,8 @@
 
 `ingress_origin` 填入 HA 的完整 origin，例如 `https://ha.example.com`，不含路徑或結尾斜線；首次從 HA 側邊欄開啟會進入管理員配對頁，取得應用登入狀態後則直接開啟 woowtechbot。`public_url` 是手機 App 可連線的獨立入口，不能填 HA Ingress 的臨時路徑。HTTP 入口限可信區網或 VPN。
 
+獨立網址可透過 Cloudflared Web GUI 的 PaaS 連結功能建立；已驗證 `1.1.3` 的裝置授權、服務選擇、路由預覽及連結。詳見 [HA 與 PaaS 對外連線](docs/ha-paas-access.md)。
+
 `first_admin_email` 是選填的首次初始化信箱，只在尚無管理員時套用一次。後續請在 woowtechbot 管理帳號；改 HA 欄位、重啟或還原不會覆蓋已管理的清單。管理頁提供瀏覽器配對碼、複製連結、重產／取消及手機 QR，不必 SSH 或重啟才能取碼。取碼前會使用目前 HA 登入的短效權杖向 HA Core 驗證管理員身分。詳見[登入與配對](docs/pairing-options.md)。
 
 填入 email 不代表已啟用寄信。`signin_relay_url` 和密碼欄位 `signin_relay_token` 可接公司 Mailcow 代寄服務，採用既有登入信契約；網址須為 HTTPS 並以 `/api/woowtechbot/signin-mail` 結尾。若該精確路徑另受 Cloudflare Access Service Auth 保護，可成對填入 `signin_access_client_id`／`signin_access_client_secret`；只填一項、未完整設定 relay、含 CR/LF 或超出合理長度都會在啟動時拒絕。格式接受 Cloudflare 新舊可用的 header-safe credential，不限定 64 位十六進位。
@@ -18,7 +20,7 @@ Cloudflare 兩個 header 與 `Authorization: Bearer <signin_relay_token>` 分開
 
 模型帳號由使用者在應用中設定。需要修正相容服務的預設短輸出上限時，可開啟 `llm_gw_enabled`，填寫 `llm_gw_upstream` origin，在應用的模型設定選用 `http://127.0.0.1:8092/v1`，並依模型調整 `llm_gw_max_tokens`。金鑰在應用中設定，不填在閘道網址。
 
-`/data` 保存應用資料與登入狀態。Supervisor 採冷備份；還原和降版仍須依版本的實測範圍操作。完整 rc.7 已在真實 HA 的獨立實例完成側邊欄、既有 Cloudflare HA 網址、17 頁導覽、檔案／串流、真實模型圖片回覆、工具 36 項，以及 Supervisor 重啟與外掛資料備份還原。隔離測試實例已清除。原安裝隨後完成升級、真正主機重啟、CF HA 側欄圖片對話與限定並行負載；原生手機、獨立 bot 對外網址及 Mailcow 實寄仍待驗，詳見 [驗收範圍](docs/acceptance.md)。
+`/data` 保存應用資料與登入狀態。Supervisor 採冷備份；還原和降版仍須依版本的實測範圍操作。完整 rc.7 已在真實 HA 的獨立實例完成側邊欄、既有 Cloudflare HA 網址、17 頁導覽、檔案／串流、真實模型圖片回覆、工具 36 項，以及 Supervisor 重啟與外掛資料備份還原。隔離測試實例已清除。原安裝隨後完成升級、真正主機重啟、CF HA 側欄圖片對話與限定並行負載；獨立 bot 對外網址現已透過 CF Web GUI 的 PaaS 連結完成，並通過 17 頁、配對、附件與串流驗收；原生手機及 Mailcow 實寄仍待驗，詳見 [驗收範圍](docs/acceptance.md)。
 
 ## 外部建置
 
