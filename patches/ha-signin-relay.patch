@@ -54,10 +54,10 @@ index af78cb2..61dc8a5 100644
  /** Names compare case-insensitively because Windows environments do. */
 diff --git a/server/sign-in-relay.test.ts b/server/sign-in-relay.test.ts
 new file mode 100644
-index 0000000..58d13a9
+index 0000000..9ff9dbe
 --- /dev/null
 +++ b/server/sign-in-relay.test.ts
-@@ -0,0 +1,214 @@
+@@ -0,0 +1,242 @@
 +import { createServer, type Server } from "node:http";
 +import type { AddressInfo } from "node:net";
 +import { afterEach, describe, expect, it, vi } from "vitest";
@@ -77,7 +77,9 @@ index 0000000..58d13a9
 +    sent.push({ url: String(url), init, body: JSON.parse(String(init.body)) });
 +    const next = statuses.shift() ?? 200;
 +    if (next instanceof Error) throw next;
-+    return new Response(next === 204 ? null : JSON.stringify({ ok: next < 300 }), { status: next });
++    return new Response(next === 204 ? null : JSON.stringify({ ok: next < 300 }), {
++      status: next, headers: { "content-type": "application/json" },
++    });
 +  }) as unknown as typeof fetch;
 +  return { sent, fetchImpl, code: () => sent.at(-1)!.body.code, headers: () => new Headers(sent.at(-1)!.init.headers) };
 +}
@@ -115,6 +117,32 @@ index 0000000..58d13a9
 +      await expect(createSignInRelay({ url: RELAY, token: TOKEN, ...credentials, fetchImpl: box.fetchImpl }).send("her@example.test", null)).rejects.toThrow();
 +    }
 +    expect(box.sent).toEqual([]);
++  });
++
++  it("requires a bounded JSON ok response, erases refused codes and never logs payloads", async () => {
++    const marker = "PAYLOAD-MUST-NOT-BE-LOGGED";
++    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
++    const error = vi.spyOn(console, "error").mockImplementation(() => {});
++    const responses = [
++      new Response("<html>Access login</html>", { status: 200, headers: { "content-type": "text/html" } }),
++      new Response(`{${marker}`, { status: 200, headers: { "content-type": "application/json" } }),
++      Response.json({ ok: false, marker }),
++      new Response(JSON.stringify({ ok: true, pad: marker + "x".repeat(4097) }), { status: 200, headers: { "content-type": "application/json" } }),
++    ];
++    for (const [index, response] of responses.entries()) {
++      let code = "";
++      const email = `bad-response-${index}@example.test`;
++      const fetchImpl = (async (_url: URL | string, init: RequestInit) => {
++        code = JSON.parse(String(init.body)).code;
++        expect(init.signal).toBeInstanceOf(AbortSignal);
++        return response;
++      }) as unknown as typeof fetch;
++      const mail = createSignInRelay({ url: RELAY, token: TOKEN, fetchImpl });
++      await expect(mail.send(email)).rejects.toThrow("without the expected JSON result");
++      expect(mail.check(email, code)).toBe("wrong");
++    }
++    const logged = [...warn.mock.calls, ...error.mock.calls].flat().join("\n");
++    expect(logged).not.toContain(marker);
 +  });
 +
 +  it("posts the address, the code and the host as JSON with the token as a bearer, and the code then signs in once", async () => {
@@ -262,7 +290,7 @@ index 0000000..58d13a9
 +      req.on("data", (chunk) => (data += chunk));
 +      req.on("end", () => {
 +        received.push({ method: req.method, authorization: req.headers.authorization, type: req.headers["content-type"], body: JSON.parse(data) });
-+        res.writeHead(202, { "content-type": "application/json" }).end("{}");
++        res.writeHead(202, { "content-type": "application/json" }).end('{"ok":true}');
 +      });
 +    });
 +    await new Promise<void>((done) => server!.listen(0, "127.0.0.1", done));
@@ -274,10 +302,10 @@ index 0000000..58d13a9
 +});
 diff --git a/server/sign-in-relay.ts b/server/sign-in-relay.ts
 new file mode 100644
-index 0000000..0f52d5c
+index 0000000..1f61a62
 --- /dev/null
 +++ b/server/sign-in-relay.ts
-@@ -0,0 +1,110 @@
+@@ -0,0 +1,147 @@
 +// woowtechbot: email sign-in codes handed to a relay service (OMB_SIGNIN_RELAY_URL) that writes and sends the email
 +// itself, so no mail server password sits beside the bots. Codes are kept as sign-in-mail.ts keeps them: 8 digits, one
 +// use, ten minutes, five tries, only their hash, in memory.
@@ -287,6 +315,7 @@ index 0000000..0f52d5c
 +import { SIGNIN_CODE_RESEND_MS, SIGNIN_CODE_TRIES, SIGNIN_CODE_TTL_MS, SignInMailError, type SignInMail } from "./sign-in-mail.ts";
 +
 +const MAX_PENDING = 1_000;
++const MAX_RESPONSE_BYTES = 4_096;
 +export const SIGNIN_RELAY_TIMEOUT_MS = 15_000;
 +
 +/** An http(s) address without a user name or password: the token travels in its own header. */
@@ -308,8 +337,40 @@ index 0000000..0f52d5c
 +
 +const digest = (code: string) => createHash("sha256").update(code).digest();
 +
++async function relayAccepted(response: Response): Promise<boolean> {
++  const mediaType = response.headers.get("content-type")?.split(";", 1)[0]?.trim().toLowerCase();
++  if (mediaType !== "application/json" || !response.body) {
++    await response.body?.cancel().catch(() => {});
++    return false;
++  }
++  const reader = response.body.getReader();
++  const chunks: Uint8Array[] = [];
++  let total = 0;
++  try {
++    while (true) {
++      const { done, value } = await reader.read();
++      if (done) break;
++      total += value.byteLength;
++      if (total > MAX_RESPONSE_BYTES) {
++        await reader.cancel().catch(() => {});
++        return false;
++      }
++      chunks.push(value);
++    }
++  } finally {
++    reader.releaseLock();
++  }
++  try {
++    const payload: unknown = JSON.parse(new TextDecoder().decode(Buffer.concat(chunks, total)));
++    return Boolean(payload && typeof payload === "object" && !Array.isArray(payload) && (payload as { ok?: unknown }).ok === true);
++  } catch {
++    return false;
++  }
++}
++
 +/** POSTs `{"to", "code", "host"}` as JSON (`host`: the server the code signs in to, or null), with
-+ * `Authorization: Bearer <token>`. A missing token fails before any request. A 2xx answer is a sent code. 429 is the relay's own limit and reads
++ * `Authorization: Bearer <token>`. A missing token fails before any request. A 2xx answer counts only with an
++ * application/json body no larger than 4 KiB whose `ok` is exactly true. 429 is the relay's own limit and reads
 + * as "tooSoon" (the person is told to wait a minute); any other answer, a timeout or a network error fails the way a
 + * refusing mail server does. A code that was not delivered is forgotten at once. */
 +export function createSignInRelay(options: { url: string; token?: string; accessClientId?: string; accessClientSecret?: string; fetchImpl?: typeof fetch; now?: () => number; timeoutMs?: number }): SignInMail {
@@ -345,7 +406,9 @@ index 0000000..0f52d5c
 +      const code = String(randomInt(0, 100_000_000)).padStart(8, "0");
 +      pending.set(email, { hash: digest(code), sentAt: now(), tries: 0 });
 +      let status: number;
++      let accepted = false;
 +      try {
++        const signal = AbortSignal.timeout(options.timeoutMs ?? SIGNIN_RELAY_TIMEOUT_MS);
 +        const response = await (options.fetchImpl ?? fetch)(url, {
 +          method: "POST", redirect: "error", cache: "no-store",
 +          headers: { accept: "application/json", "content-type": "application/json",
@@ -354,17 +417,19 @@ index 0000000..0f52d5c
 +              "CF-Access-Client-Id": accessClientId, "CF-Access-Client-Secret": accessClientSecret,
 +            } : {}) },
 +          body: JSON.stringify({ to: email, code, host: target ?? null }),
-+          signal: AbortSignal.timeout(options.timeoutMs ?? SIGNIN_RELAY_TIMEOUT_MS),
++          signal,
 +        });
 +        status = response.status;
-+        await response.body?.cancel().catch(() => {});
++        if (status >= 200 && status < 300) accepted = await relayAccepted(response);
++        else await response.body?.cancel().catch(() => {});
 +      } catch (error) {
 +        pending.delete(email);
 +        const timedOut = error instanceof Error && (error.name === "TimeoutError" || error.name === "AbortError");
 +        throw new Error(`the sign-in relay at ${url.host} ${timedOut ? "did not answer in time" : "could not be reached"}`);
 +      }
-+      if (status >= 200 && status < 300) return "sent";
++      if (accepted) return "sent";
 +      pending.delete(email);
++      if (status >= 200 && status < 300) throw new Error(`the sign-in relay at ${url.host} answered ${status} without the expected JSON result`);
 +      if (status === 429) {
 +        console.warn(`sign-in code not sent: the sign-in relay at ${url.host} answered 429 (its limit)`);
 +        return "tooSoon";
