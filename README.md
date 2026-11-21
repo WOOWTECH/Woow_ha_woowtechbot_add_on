@@ -2,9 +2,9 @@
 
 基於 OpenMausBot 開源專案，將 AI 團隊、Claude Code／Codex／OpenAI 相容模型、瀏覽器與文件工具封裝為獨立的 HAOS add-on。
 
-目前實機版本是 `0.1.7-rc.9`，開發候選為 `0.1.7-rc.10`。rc.9 已把 PaaS 驗證過的自架 Published Apps、安全文件附件下載、OpenAI 相容模型輸出上限，以及隱私／受管更新行為帶入 HA 外掛；固定映像、GitHub release 與私有 GHCR 套件已發布，原 woowtech HA 安裝也已升級。真實 HA 側邊欄、獨立 Cloudflare 網址、Published Apps、公司 Mailcow 收件匣驗證碼登入、Supervisor 局部還原、整台 HA 主機重啟及受限並行負載均已通過。rc.10 再加入兩個選填 Odoo MCP 的本機唯讀閘道，目前已完成原始碼與真實端點對照，仍須完成映像發布及真實 HA 升級驗收。GitHub repo 與 GHCR 目前仍是 private；公開商店分發需另作產品決定。原生手機與真實 Claude Code／Codex 訂閱登入恢復仍未完成，不把候選版說成所有外部條件均已驗收。
+目前實機版本是 `0.1.7-rc.10`，hotfix 候選為 `0.1.7-rc.11`。rc.9 已把 PaaS 驗證過的自架 Published Apps、安全文件附件下載、OpenAI 相容模型輸出上限，以及隱私／受管更新行為帶入 HA 外掛；真實 HA 側邊欄、獨立 Cloudflare 網址、Published Apps、公司 Mailcow 收件匣驗證碼登入、Supervisor 局部還原、整台 HA 主機重啟及受限並行負載均已通過。rc.10 加入兩個選填 Odoo MCP 唯讀閘道，但真實 HA 安裝發現最小化子程序環境沒有 PATH，導致相對 `node` 命令無法啟動；外掛已清空兩個新選項並恢復 healthy。rc.11 改用絕對 Node 執行路徑，仍須完成映像與原安裝複驗。GitHub repo 與 GHCR 目前仍是 private；公開商店分發需另作產品決定。原生手機與真實 Claude Code／Codex 訂閱登入恢復仍未完成，不把候選版說成所有外部條件均已驗收。
 
-本外掛不依賴 PaaS chart 或 Odoo 平台。一般 MCP 設定能力由 OpenMausBot 提供；不預設任何端點。rc.10 可選填 Apporo 與 woow_prod 的專用 MCP 私密網址，外掛只把兩個 `127.0.0.1` 唯讀入口交給 OpenMausBot，原始網址留在不同 Linux 身分的閘道程序，寫入工具與未列入允許清單的方法會在對外連線前拒絕。
+本外掛不依賴 PaaS chart 或 Odoo 平台。一般 MCP 設定能力由 OpenMausBot 提供；不預設任何端點。rc.11 可選填 Apporo 與 woow_prod 的專用 MCP 私密網址，外掛只把兩個 `127.0.0.1` 唯讀入口交給 OpenMausBot，原始網址留在不同 Linux 身分的閘道程序，寫入工具與未列入允許清單的方法會在對外連線前拒絕。
 
 ## 設定
 
@@ -31,7 +31,7 @@ Cloudflare 兩個 header 與 `Authorization: Bearer <signin_relay_token>` 分開
 1. `python3 scripts/prepare-source.py --repo /path/to/OpenMausBot` 從固定 commit 匯出 OSS，排除 `enterprise/`，保留 LICENSE、NOTICE，套用品牌與 Ingress 修改。
 2. 將已鎖定的工具素材放入 `toolchain/vendor/`，其內容必須與 `toolchain/locks/SHA256SUMS` 完全一致。素材不放進 Git；目前尚未提供可公開下載的素材發行檔。
 3. `bash scripts/build.sh` 在外部 Docker 依序建立 OSS、完整工具鏈與外掛映像。此腳本不推送映像或發布商店。
-4. `bash scripts/verify-image.sh woowtechbot-candidate:0.1.7-rc.10` 在隔離容器執行完整工具、相容性與啟動檢查；不連模型、郵件或 MCP。建置前及映像驗證會檢查 HA manifest、source lock 與兩個映像版本標籤一致。
+4. `bash scripts/verify-image.sh woowtechbot-candidate:0.1.7-rc.11` 在隔離容器執行完整工具、相容性與啟動檢查；不連模型、郵件或 MCP。建置前及映像驗證會檢查 HA manifest、source lock 與兩個映像版本標籤一致。
 
 `scripts/test-candidate-browser.sh IMAGE OUTPUT_DIR` 和 `scripts/test-candidate-lifecycle.sh IMAGE OUTPUT_DIR` 補驗頁面／瀏覽器串流及資料重啟／冷還原，需先設定 `EXPECTED_IMAGE_ID` 為已記錄的完整 image id。只在外部 builder 執行，使用全新合成資料並自行清除；前者使用模擬 Supervisor 傳輸，兩者均不代表 HA 實機驗收。
 

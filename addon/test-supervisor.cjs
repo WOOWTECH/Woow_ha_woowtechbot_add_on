@@ -39,7 +39,7 @@ test('Supervisor starts loopback hosting and the optional model gateway before t
     if (id === './odoo-mcp-settings.cjs') return realRequire('./odoo-mcp-settings.cjs');
     return realRequire(id);
   };
-  const fakeProcess = { env: { FIXTURE: '1' }, on() {}, exit() { throw new Error('unexpected process.exit'); } };
+  const fakeProcess = { execPath: '/usr/local/bin/node', env: { FIXTURE: '1' }, on() {}, exit() { throw new Error('unexpected process.exit'); } };
   vm.runInNewContext(fs.readFileSync(path.join(__dirname, 'supervisor.cjs'), 'utf8'), {
     require: fakeRequire, process: fakeProcess, console, setTimeout, clearTimeout,
   });
@@ -58,6 +58,9 @@ test('Supervisor starts loopback hosting and the optional model gateway before t
   assert.equal(spawns[1].options.env.UPSTREAM_BASE, 'https://models.example.test/v1');
   assert.equal(spawns[2].options.uid, 991);
   assert.equal(spawns[2].options.gid, 991);
+  assert.equal(spawns[2].command, fakeProcess.execPath);
+  assert.equal(spawns[3].command, fakeProcess.execPath);
+  assert.equal(Object.hasOwn(spawns[2].options.env, 'PATH'), false);
   assert.equal(spawns[2].options.env.EXPECTED_HOST, 'apun-mcp-odoo.woowtech.io');
   assert.equal(spawns[3].options.env.EXPECTED_HOST, 'woowtech-mcp-odoo.woowtech.io');
   assert.equal(spawns[4].options.env.OMB_CLOUD_HOSTING_URL, 'http://127.0.0.1:8788/api/cloud/services/hosting/v1');
