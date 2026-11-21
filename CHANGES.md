@@ -61,5 +61,16 @@ Derived from OpenMausBot v0.1.169, commit b832de78c43c8d76e92d6f50fb1a8d33be3644
   directly, including Responses fallback. The existing loopback gateway remains
   available for compatibility with providers that need request normalization.
 
+- 0.1.7-rc.10 adds optional Apporo and woow_prod Odoo MCP settings. Each
+  credential-bearing upstream stays in a separate unprivileged gateway process;
+  OpenMausBot receives only a loopback URL and an explicit 20-tool read-only
+  catalogue. Write tools, unknown methods and non-allowlisted headers are
+  rejected before an upstream request is made.
+- Managed MCP entries are reconciled after the loopback owner API becomes ready and
+  removed when their HA option is cleared. A conflicting user-created entry
+  fails closed instead of being silently overwritten. Source tests and direct
+  checks against both supplied production endpoints passed; image and installed
+  HA acceptance remain release steps.
+
 This source snapshot and its full external-builder image have completed candidate
 checks, but not publication or real-HA release acceptance.

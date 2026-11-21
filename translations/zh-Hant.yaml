@@ -27,3 +27,9 @@ configuration:
   llm_gw_max_tokens:
     name: OpenAI 相容模型輸出上限
     description: 直接模型連線與選用輸出閘道都會使用；預設 32000，避免長回覆或大型工具呼叫在 4096 tokens 被截斷。
+  apporo_odoo_mcp_url:
+    name: Apporo Odoo MCP 私密網址
+    description: 選填。只接受 Apporo 專用 HTTPS /private_…/mcp 網址；外掛會自動建立本機唯讀閘道，bot 不會取得原始私密網址。
+  woow_prod_odoo_mcp_url:
+    name: WOOWTECH Odoo 正式站 MCP 私密網址
+    description: 選填。只接受 WOOWTECH 正式站專用 HTTPS /private_…/mcp 網址；外掛會自動建立本機唯讀閘道，寫入與任意方法會在送出前被拒絕。
