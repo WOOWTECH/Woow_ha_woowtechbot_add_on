@@ -32,5 +32,9 @@ Derived from OpenMausBot v0.1.169, commit b832de78c43c8d76e92d6f50fb1a8d33be3644
   the existing PaaS credential contract. Company-side registration, expiry,
   revocation and test-recipient controls are implemented in a separate backend
   candidate; the add-on contains no company SMTP password.
+- The unreleased rc.7 Supervisor manifest omits unset optional email/relay
+  defaults. An explicit null was rejected by the real Supervisor at startup,
+  even though those schema fields are optional. This packaging correction does
+  not change the image runtime or require SMTP to use browser pairing.
 
 This source snapshot is a candidate; its full image has not completed release acceptance.

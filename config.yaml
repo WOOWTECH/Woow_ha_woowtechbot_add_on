@@ -21,9 +21,6 @@ ports_description:
   8080/tcp: "手機 App／瀏覽器 HTTP 入口，使用可信區網或 VPN"
 webui: http://[HOST]:[PORT:8080]/
 options:
-  first_admin_email: null
-  signin_relay_url: null
-  signin_relay_token: null
   public_url: ""
   ingress_origin: null
   llm_gw_enabled: false

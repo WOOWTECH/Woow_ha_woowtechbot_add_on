@@ -2,7 +2,7 @@
 
 基於 OpenMausBot 開源專案，將 AI 團隊、Claude Code／Codex／OpenAI 相容模型、瀏覽器與文件工具封裝為獨立的 HAOS add-on。
 
-目前是開發候選 `0.1.7-rc.6`。這個程式庫集中此前已做的 HA 實作；正式 GHCR 映像與 HA 商店發布尚未完成，不能把此候選當成已通過完整商用驗收的版本。既有 HA 測試安裝為 `0.1.4`，來源是測試 registry。
+目前是開發候選 `0.1.7-rc.7`。這個程式庫集中此前已做的 HA 實作；正式 GHCR 映像與 HA 商店發布尚未完成，不能把此候選當成已通過完整商用驗收的版本。既有 HA 使用中的安裝為 `0.1.4`，來源是測試 registry；完整候選另以隔離實例驗收。
 
 本外掛不依賴 PaaS chart、Odoo 平台或 Odoo MCP。一般 MCP 設定能力由 OpenMausBot 提供；不預設任何 MCP 端點。MCP 整合由使用者提供資訊後另行實測。
 
@@ -16,7 +16,7 @@
 
 模型帳號由使用者在應用中設定。需要修正相容服務的預設短輸出上限時，可開啟 `llm_gw_enabled`，填寫 `llm_gw_upstream` origin，在應用的模型設定選用 `http://127.0.0.1:8092/v1`，並依模型調整 `llm_gw_max_tokens`。金鑰在應用中設定，不填在閘道網址。
 
-`/data` 保存應用資料與登入狀態。Supervisor 採冷備份；還原和降版仍須依版本的實測範圍操作。原生手機 App、完整 HA 側邊欄流程及主機重啟仍有未驗項，詳見 [驗收範圍](docs/acceptance.md)。
+`/data` 保存應用資料與登入狀態。Supervisor 採冷備份；還原和降版仍須依版本的實測範圍操作。完整 rc.7 已在真實 HA 的獨立實例完成側邊欄、既有 Cloudflare HA 網址、17 頁導覽、檔案／串流、真實模型圖片回覆、工具 36 項，以及 Supervisor 重啟與外掛資料備份還原。測試實例已清除，原本 0.1.4 未升級；原生手機、獨立 bot 對外網址及 HA 主機重啟仍待驗，詳見 [驗收範圍](docs/acceptance.md)。
 
 ## 外部建置
 
@@ -25,7 +25,7 @@
 1. `python3 scripts/prepare-source.py --repo /path/to/OpenMausBot` 從固定 commit 匯出 OSS，排除 `enterprise/`，保留 LICENSE、NOTICE，套用品牌與 Ingress 修改。
 2. 將已鎖定的工具素材放入 `toolchain/vendor/`，其內容必須與 `toolchain/locks/SHA256SUMS` 完全一致。素材不放進 Git；目前尚未提供可公開下載的素材發行檔。
 3. `bash scripts/build.sh` 在外部 Docker 依序建立 OSS、完整工具鏈與外掛映像。此腳本不推送映像或發布商店。
-4. `bash scripts/verify-image.sh woowtechbot-candidate:0.1.7-rc.6` 在隔離容器執行完整工具、相容性與啟動檢查；不連模型、郵件或 MCP。建置前及映像驗證會檢查 HA manifest、source lock 與兩個映像版本標籤一致。
+4. `bash scripts/verify-image.sh woowtechbot-candidate:0.1.7-rc.7` 在隔離容器執行完整工具、相容性與啟動檢查；不連模型、郵件或 MCP。建置前及映像驗證會檢查 HA manifest、source lock 與兩個映像版本標籤一致。
 
 `scripts/test-candidate-browser.sh IMAGE OUTPUT_DIR` 和 `scripts/test-candidate-lifecycle.sh IMAGE OUTPUT_DIR` 補驗頁面／瀏覽器串流及資料重啟／冷還原，需先設定 `EXPECTED_IMAGE_ID` 為已記錄的完整 image id。只在外部 builder 執行，使用全新合成資料並自行清除；前者使用模擬 Supervisor 傳輸，兩者均不代表 HA 實機驗收。
 
