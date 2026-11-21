@@ -84,5 +84,13 @@ The rc.11 image was published and installed on the original HA service. Both
 real Odoo endpoints passed the exact 20-tool catalogue, health and company
 reads, local write rejection, Supervisor restart, and cold backup restore. The
 application stores loopback URLs only; the upstream addresses remained absent
-from application configuration and logs. Native-phone and real Claude/Codex
-login recovery remain separate external acceptance items.
+from application configuration and logs.
+
+On 2026-11-22, the installed rc.11 passed real Claude subscription calls in
+both CLI and application flows after Supervisor restart and cold restore.
+Public HTTPS phone-protocol tests passed idle heartbeats, disconnected-session
+recovery, cursor resume and session revocation. Native phone lifecycle testing
+remains pending; the existing Codex login is valid but model calls hit the
+account usage limit. GitHub and GHCR remain private pending a distribution
+decision. These acceptance tooling and documentation changes do not alter the
+rc.11 runtime image.
