@@ -41,11 +41,17 @@ for (const port of [8093,8094]) {
   const gateway=await fetch(`http://127.0.0.1:${port}/healthz`);
   assert.equal(gateway.status,200,`isolated MCP gateway ${port} did not start`);
 }
-const managed=await (await fetch(base+'/api/mcp/servers')).json();
 const expected=new Map([
   ['ha_apporo_odoo_ro','http://127.0.0.1:8093/mcp'],
   ['ha_woow_prod_odoo_ro','http://127.0.0.1:8094/mcp'],
 ]);
+let managed;
+for(let n=0;n<120;n++) {
+  managed=await (await fetch(base+'/api/mcp/servers')).json();
+  const ready=managed.servers.filter(server=>expected.has(server.name));
+  if(ready.length===expected.size && ready.every(server=>server.enabled===true)) break;
+  await setTimeout(250);
+}
 for (const server of managed.servers.filter(server=>expected.has(server.name))) {
   assert.equal(server.url,expected.get(server.name));
   assert.equal(server.enabled,true);
