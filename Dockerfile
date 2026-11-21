@@ -4,6 +4,7 @@ ARG BUILD_VERSION
 USER root
 RUN test -n "$BUILD_VERSION"
 COPY addon/launcher.cjs addon/ingress-path.cjs addon/supervisor.cjs addon/llm-gw.mjs /opt/omb-addon/
+COPY addon/hosting-settings.cjs addon/hosting-relay.mjs /opt/omb-addon/
 COPY addon/admin-email.cjs addon/ha-admin.cjs addon/pairing-portal.cjs addon/qr.cjs /opt/omb-addon/
 COPY addon/mail-settings.cjs /opt/omb-addon/
 COPY addon/pairing-ui /opt/omb-addon/pairing-ui

@@ -8,7 +8,9 @@ python3 scripts/check-release-inputs.py
 python3 scripts/test-release-inputs.py
 node --check addon/launcher.cjs
 node --check addon/supervisor.cjs
-node --test addon/test-mail-settings.cjs
+node --check addon/hosting-relay.mjs
+node --test addon/test-mail-settings.cjs addon/test-hosting-settings.cjs addon/test-supervisor.cjs
+node addon/test-hosting-relay.mjs
 node addon/test-proxy.cjs
 node --test addon/test-ingress-path.cjs addon/test-gateway.mjs addon/test-admin-email.cjs addon/test-ha-admin.cjs addon/test-pairing-portal.cjs addon/test-pairing-transport.cjs frontend/test-transform.mjs
 node --experimental-strip-types --test frontend/test-runtime.mjs
@@ -22,12 +24,14 @@ bash -n scripts/test-candidate-lifecycle.sh
 bash -n scripts/test-candidate-pairing.sh
 bash -n scripts/test-candidate-email-seed.sh
 bash -n scripts/test-candidate-upgrade.sh
+bash -n scripts/test-candidate-published-apps.sh
 bash -n scripts/test-candidate-load.sh scripts/test-candidate-model.sh scripts/test-candidate-signin.sh
 node --check scripts/test-candidate-browser.mjs
 node --check scripts/test-candidate-lifecycle.mjs
 node --check scripts/test-candidate-pairing.mjs
 node --check scripts/test-candidate-email-seed.mjs
 node --check scripts/test-candidate-upgrade.mjs
+node --check scripts/test-candidate-published-apps.mjs
 node --check scripts/test-candidate-load.mjs
 node --check scripts/test-candidate-model.cjs
 node --check scripts/fixtures/model-proxy.cjs

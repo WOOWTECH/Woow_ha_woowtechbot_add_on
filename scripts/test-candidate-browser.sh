@@ -14,6 +14,8 @@ name="woowtechbot-browser-${run##*.}"
 cleanup() {
   status=$?
   docker inspect --format '{{.State.OOMKilled}}' "$name-app" > "$out/oom.txt" 2>/dev/null || :
+  docker logs "$name-app" > "$out/app.log" 2>&1 || :
+  docker logs "$name-supervisor" > "$out/supervisor.log" 2>&1 || :
   docker rm -f "$name-driver" "$name-supervisor" "$name-app" >/dev/null 2>&1 || :
   docker network rm "$name" >/dev/null 2>&1 || :
   sudo -n rm -rf -- "$run"
@@ -38,18 +40,10 @@ let ready=false;
 for(let n=0;n<120;n++){try{ready=(await fetch('http://127.0.0.1:8799/api/health')).ok}catch{}if(ready)break;await setTimeout(250)}
 assert(ready,'app startup failed');
 NODE
-docker exec -i -u 1001 "$name-app" node --input-type=module <<'NODE'
-import fs from 'node:fs';
-const r=await fetch('http://127.0.0.1:8799/api/auth/pairing',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({label:'isolated browser acceptance'})});
-if(!r.ok)throw new Error(`pair mint status ${r.status}`);
-const {code}=await r.json();if(!code)throw new Error('pair code absent');
-fs.writeFileSync('/data/pair.json',JSON.stringify({code}),{mode:0o600});
-NODE
 docker run -d --name "$name-supervisor" --network "$name" --ip 172.30.32.2 --network-alias ha.test \
-  --memory 256m --cpus 0.5 -e INGRESS_PATH=/api/hassio_ingress/candidate-browser-1120 \
+  --memory 256m --cpus 0.5 -e PAIRING_AUTH_FIXTURE=1 -e INGRESS_PATH=/api/hassio_ingress/candidate-browser-1120 \
   --mount "type=bind,src=$root/scripts/fixtures,dst=/e2e,readonly" --entrypoint node "$image" /e2e/simulated-supervisor.mjs >/dev/null
 docker run --name "$name-driver" --network "$name" --memory 2g --memory-swap 2g --cpus 1 \
   -e CANDIDATE_IMAGE_ID="$expected" -e CANDIDATE_VERSION="$version" \
   --tmpfs /data:size=128m --mount "type=bind,src=$root/scripts,dst=/test,readonly" \
-  --mount "type=bind,src=$run/data/pair.json,dst=/fixture/pair.json,readonly" \
   --mount "type=bind,src=$out,dst=/results" --entrypoint node "$image" /test/test-candidate-browser.mjs

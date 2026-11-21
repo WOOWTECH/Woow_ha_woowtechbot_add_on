@@ -12,6 +12,8 @@ function start() {
   const options = JSON.parse(fs.readFileSync('/data/options.json', 'utf8'));
   const mail = mailSettings(options, process.env);
   const configuredIngressOrigin = ingressOrigin(options.ingress_origin);
+  const hostingInternal = process.env.WOOWTECHBOT_HOSTING_INTERNAL_URL || '';
+  if (hostingInternal && hostingInternal !== 'http://127.0.0.1:8788') throw new Error('invalid internal hosting relay URL');
   let publicUrl = options.public_url || '';
   if (publicUrl) {
     const u = new URL(publicUrl);
@@ -43,7 +45,8 @@ function start() {
   const hookSocket = path.join(run, 'hooks.sock');
   const env = { ...process.env, ...mail.env, HOME: '/data', OMB_DATA_DIR: '/data/.openmausbot',
     OMB_TUNNEL_SOCKET: mainSocket, OMB_WEBHOOK_SOCKET: hookSocket,
-    OMB_PUBLIC_URL: publicUrl, OMB_WEBHOOK_PUBLIC_URL: publicUrl, OMB_CONTROL_PLANE_URL: '' };
+    OMB_PUBLIC_URL: publicUrl, OMB_WEBHOOK_PUBLIC_URL: publicUrl, OMB_CONTROL_PLANE_URL: '',
+    OMB_OPENAI_COMPAT_MAX_TOKENS: String(options.llm_gw_max_tokens ?? 32000) };
   const emailReady = mail.enabled;
   const portal = createPortal({ origin: configuredIngressOrigin.origin, publicUrl,
     adminEmailConfigured: Boolean(options.first_admin_email), seedStatus, emailReady });
@@ -56,8 +59,13 @@ function start() {
     h['x-forwarded-host'] = isIngress ? configuredIngressOrigin.host : (req.headers.host || '');
     return h;
   };
-  const upstream = (req, isIngress) => ({ socketPath: req.url.split('?')[0].startsWith('/hooks/') ? hookSocket : mainSocket,
-    method: req.method, path: req.url, headers: headers(req, isIngress) });
+  const upstream = (req, isIngress) => {
+    const pathname = req.url.split('?')[0];
+    if (hostingInternal && pathname.startsWith('/published/')) return { host: '127.0.0.1', port: 8788,
+      method: req.method, path: req.url, headers: headers(req, isIngress) };
+    return { socketPath: pathname.startsWith('/hooks/') ? hookSocket : mainSocket,
+      method: req.method, path: req.url, headers: headers(req, isIngress) };
+  };
   function createEdge(isIngress) {
   const allowed = req => !isIngress || req.socket.remoteAddress === '172.30.32.2' || req.socket.remoteAddress === '::ffff:172.30.32.2';
   const edge = http.createServer((req, res) => {

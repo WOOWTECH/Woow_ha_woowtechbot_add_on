@@ -10,8 +10,9 @@ const path = require('node:path');
 // Unix socket paths are limited to about 108 bytes, including the filename.
 const runRoot = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'woowbot-proxy-'));
 const servers = [];
-let child;
+let child, appEnv;
 function fakeSpawn(_cmd, _args, opts) {
+  appEnv = opts.env;
   child = new EventEmitter();
   child.kill = () => {};
   for (const [type, socket] of [['main', opts.env.OMB_TUNNEL_SOCKET], ['hooks', opts.env.OMB_WEBHOOK_SOCKET]]) {
@@ -35,6 +36,12 @@ function fakeSpawn(_cmd, _args, opts) {
   return child;
 }
 async function main() {
+  const hosting = http.createServer((req, res) => {
+    res.writeHead(200, { 'content-type': req.url.endsWith('.js') ? 'text/javascript' : 'text/html; charset=UTF-8' });
+    res.end(`published:${req.url}`);
+  });
+  await new Promise((resolve, reject) => { hosting.once('error', reject); hosting.listen(8788, '127.0.0.1', resolve); });
+  servers.push(hosting);
   let source = fs.readFileSync(path.join(__dirname, 'launcher.cjs'), 'utf8');
   assert.ok(source.includes("req.socket.remoteAddress === '172.30.32.2'"));
   source = source.replace("  ingress.listen(8099, '0.0.0.0');", "  globalThis.testIngress = ingress; ingress.listen(0, '127.0.0.1');")
@@ -49,10 +56,16 @@ async function main() {
   source = source.replace("  ingress.listen(8099, '0.0.0.0');", "  globalThis.testIngress = ingress; ingress.listen(0, '127.0.0.1');");
   // Map the Supervisor address to a distinct loopback address for this local test.
   source = source.replaceAll('172.30.32.2', '127.0.0.2');
-  const fakeProcess = { env: process.env, on() {}, exit() {}, exitCode: 0 };
+  const fakeProcess = { env: { ...process.env,
+    OMB_CLOUD_HOSTING_URL: 'http://127.0.0.1:8788/api/cloud/services/hosting/v1',
+    OMB_CLOUD_HOSTING_TOKEN: 'fixture-token',
+    WOOWTECHBOT_HOSTING_INTERNAL_URL: 'http://127.0.0.1:8788' }, on() {}, exit() {}, exitCode: 0 };
   const ctx = { require, process: fakeProcess, console, URL, setTimeout, fakeSpawn, testRoot: runRoot };
   vm.runInNewContext(source, ctx);
   assert.ok(ctx.testEdge && ctx.testIngress, "launcher must start both test servers");
+  assert.equal(appEnv.OMB_CLOUD_HOSTING_URL, 'http://127.0.0.1:8788/api/cloud/services/hosting/v1');
+  assert.equal(appEnv.OMB_CLOUD_HOSTING_TOKEN, 'fixture-token');
+  assert.equal(appEnv.OMB_OPENAI_COMPAT_MAX_TOKENS, '32000');
   await Promise.all([ctx.testEdge, ctx.testIngress, ...servers].map(s => s.listening ? Promise.resolve() : new Promise(r => s.once('listening', r))));
   const port = ctx.testEdge.address().port;
   const get = route => new Promise((resolve, reject) => {
@@ -69,6 +82,14 @@ async function main() {
   assert.equal(mainResponse.headers['x-remote-user-id'], undefined);
   assert.equal(mainResponse.headers['x-forwarded-proto'], 'https');
   assert.equal((await get('/hooks/test')).type, 'hooks');
+  const raw = (port, route, headers = {}, localAddress) => new Promise((resolve, reject) => {
+    http.get({ host: '127.0.0.1', port, path: route, headers, ...(localAddress ? { localAddress } : {}) }, res => {
+      let body = ''; res.on('data', d => body += d); res.on('end', () => resolve({ status: res.statusCode, headers: res.headers, body }));
+    }).on('error', reject);
+  });
+  const published = await raw(port, '/published/site/index.html?q=1');
+  assert.equal(published.status, 200);
+  assert.equal(published.body, 'published:/published/site/index.html?q=1');
   await new Promise((resolve, reject) => {
     const c = net.connect(port, '127.0.0.1', () => c.write('GET /ws HTTP/1.1\r\nHost: example.test\r\nConnection: Upgrade\r\nUpgrade: test\r\n\r\n'));
     let received = '';
@@ -89,6 +110,11 @@ async function main() {
   assert.equal(ingressReply.headers['x-forwarded-for'], '127.0.0.2');
   assert.equal(ingressReply.headers['x-forwarded-proto'], 'https');
   assert.equal(ingressReply.headers['x-forwarded-host'], 'ha.example.test');
+  const ingressPublished = await raw(ctx.testIngress.address().port, '/published/site/app.js',
+    { host: 'ha.example.test', 'x-ingress-path': '/api/hassio_ingress/test-token' }, '127.0.0.2');
+  assert.equal(ingressPublished.status, 200);
+  assert.equal(ingressPublished.body, 'published:/published/site/app.js');
+  assert.equal(ingressPublished.headers['content-type'], 'text/javascript');
   const redirect = await new Promise((resolve, reject) => {
     http.get({host: '127.0.0.1', localAddress: '127.0.0.2', port: ctx.testIngress.address().port, path: '/redirect', headers: {host: 'ha.example.test', 'x-ingress-path': '/api/hassio_ingress/test-token'}}, res => { res.resume(); res.on('end', () => resolve(res)); }).on('error', reject);
   });

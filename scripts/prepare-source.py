@@ -43,14 +43,38 @@ def main():
                 raise RuntimeError("upstream notice changed")
         for patch in ("brand_patch.py", "server_brand_patch.py"):
             subprocess.run(["python3", str(ROOT / "patches" / patch), str(context)], check=True)
-        relay_patch = ROOT / "patches/ha-signin-relay.patch"
         # A disposable export under this repository must not inherit its Git
         # root: git apply otherwise silently skips every path outside the cwd prefix.
         patch_env = {**os.environ, "GIT_CEILING_DIRECTORIES": str(context.parent)}
-        subprocess.run(["git", "apply", "--check", str(relay_patch)], cwd=context, env=patch_env, check=True)
-        subprocess.run(["git", "apply", str(relay_patch)], cwd=context, env=patch_env, check=True)
+        for patch_name in (
+            "0001-analytics-off.patch",
+            "0002-update-check-managed.patch",
+            "0003-devs-reports-off.patch",
+            "ha-signin-relay.patch",
+            "0007-about-attribution.patch",
+            "0008-mascot-neutral.patch",
+            "0009-output-limit.patch",
+            "download-file-attachments.patch",
+        ):
+            patch = ROOT / "patches" / patch_name
+            subprocess.run(["git", "apply", "--check", str(patch)], cwd=context, env=patch_env, check=True)
+            subprocess.run(["git", "apply", str(patch)], cwd=context, env=patch_env, check=True)
         if not (context / "server/sign-in-relay.ts").is_file() or 'from "./sign-in-relay.ts"' not in (context / "server/account-signin.ts").read_text():
             raise RuntimeError("sign-in relay patch was not applied")
+        attachments = (context / "server/attachments.ts").read_text()
+        if 'case ".docx":' not in attachments or 'if (!mimeForExt(extname(path))) return null;' not in attachments:
+            raise RuntimeError("safe document attachment patch was not applied")
+        required_markers = {
+            "src/lib/analytics.ts": 'import.meta.env?.MODE === "production"',
+            "server/routes/update-check.ts": "managedInstall",
+            "server/devs-report-send.ts": "DEVS_REPORTS_OFF",
+            "src/components/AboutDialog.tsx": 't("about.builtOn"',
+            "src/components/Avatar.tsx": "NeutralAvatar",
+            "server/drivers/openai-compat.ts": "OMB_OPENAI_COMPAT_MAX_TOKENS",
+        }
+        for relpath, marker in required_markers.items():
+            if marker not in (context / relpath).read_text():
+                raise RuntimeError(f"PaaS parity patch was not applied: {relpath}")
         subprocess.run(["node", str(ROOT / "frontend/transform.mjs"), str(context)], check=True)
         dockerfile = context / "Dockerfile"
         # The upstream build stage has --platform; pin it as well as runtime.

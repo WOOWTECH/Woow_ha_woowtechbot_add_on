@@ -1,0 +1,109 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: woowtechbot patches <woowtechbot-patches@woowtech.invalid>
+Date: Thu, 19 Nov 2026 16:18:53 +0800
+Subject: [PATCH] woowtechbot: About names the OpenMausBot open-source project
+ and its licence
+
+What: the About dialog's line under the version now reads, through the new
+catalog key about.builtOn,
+  "woowtechbot is built on the OpenMausBot open-source project
+   (Apache License 2.0)."
+(English, Traditional and Simplified Chinese; other languages show English).
+Its existing GitHub and License links already open
+https://github.com/milind-soni/OpenMausBot and its LICENSE; they stay.
+
+Why: attribution for a product built on OpenMausBot under Apache-2.0. The
+upstream LICENSE and NOTICE files are kept unchanged in the source and must
+ship with the image. The product name comes from productName(), so the line
+is right with or without 06-brand-code.patch.
+---
+ .../AboutDialog.attribution.test.ts           | 27 ++++++++++++++++++++
+ src/components/AboutDialog.tsx                |  2 +-
+ src/locales/en.json                           |  1 +
+ src/locales/zh-tw.json                        |  1 +
+ src/locales/zh.json                           |  1 +
+ 5 files changed, 31 insertions(+), 1 deletion(-)
+ create mode 100644 src/components/AboutDialog.attribution.test.ts
+
+diff --git a/src/components/AboutDialog.attribution.test.ts b/src/components/AboutDialog.attribution.test.ts
+new file mode 100644
+index 000000000..2d0187f78
+--- /dev/null
++++ b/src/components/AboutDialog.attribution.test.ts
+@@ -0,0 +1,27 @@
++import { createElement } from "react";
++import { renderToStaticMarkup } from "react-dom/server";
++import { afterEach, expect, it, vi } from "vitest";
++
++async function fixture() {
++  const location = { pathname: "/", origin: "https://bots.example.test", host: "bots.example.test", protocol: "https:" };
++  vi.stubGlobal("location", location);
++  vi.stubGlobal("window", { location });
++  const [{ APP_REPOSITORY, LICENSE_URL }, { productName }, { setLocale }, { AboutDialog }] = await Promise.all([
++    import("@/lib/app-links"), import("@/lib/brand"), import("@/lib/i18n"), import("./AboutDialog"),
++  ]);
++  return { APP_REPOSITORY, LICENSE_URL, productName, setLocale,
++    about: () => renderToStaticMarkup(createElement(AboutDialog, { open: true, onClose: () => {} })) };
++}
++
++afterEach(() => {
++  vi.unstubAllGlobals();
++});
++
++it("says the product is built on the OpenMausBot open-source project and its licence, in English and Traditional Chinese", async () => {
++  const f = await fixture();
++  expect(f.about()).toContain(`${f.productName()} is built on the OpenMausBot open-source project (Apache License 2.0).`);
++  f.setLocale("zh-tw");
++  expect(f.about()).toContain(`${f.productName()} 以 OpenMausBot 開放原始碼專案為基礎打造（Apache License 2.0）。`);
++  expect(f.APP_REPOSITORY).toBe("https://github.com/milind-soni/OpenMausBot");
++  expect(f.LICENSE_URL).toBe("https://github.com/milind-soni/OpenMausBot/blob/main/LICENSE");
++});
+diff --git a/src/components/AboutDialog.tsx b/src/components/AboutDialog.tsx
+index 3a6c8cb66..07e6a4699 100644
+--- a/src/components/AboutDialog.tsx
++++ b/src/components/AboutDialog.tsx
+@@ -66,7 +66,7 @@ export function AboutDialog({ open, onClose }: { open: boolean; onClose: () => v
+         <p className="mt-1 text-[13px] text-ink-secondary">{version}</p>
+         {connected && <p className="mt-0.5 text-[13px] text-ink-secondary">{connected}</p>}
+         <p className="mt-3 text-[13px] leading-relaxed text-ink-secondary">
+-          {t("about.tagline", { app: APP_NAME })}
++          {t("about.builtOn", { product: productName(), project: APP_NAME })}
+         </p>
+         <div className="mt-4 flex flex-wrap justify-center gap-x-4 gap-y-1.5 text-[13px]">
+           <AboutLink href={APP_REPOSITORY} label="GitHub" />
+diff --git a/src/locales/en.json b/src/locales/en.json
+index f0cbb9393..5e89333f5 100644
+--- a/src/locales/en.json
++++ b/src/locales/en.json
+@@ -8771,6 +8771,7 @@
+   "botIdentity.uploadUnusable": "The uploaded image could not be used as an avatar",
+   "app.openBotList": "Open bot list",
+   "about.tagline": "A desktop home for your agents, built on {app}: open source, Apache 2.0 licensed.",
++  "about.builtOn": "{product} is built on the {project} open-source project (Apache License 2.0).",
+   "about.docs": "Docs",
+   "about.releases": "Releases",
+   "about.license": "License",
+diff --git a/src/locales/zh-tw.json b/src/locales/zh-tw.json
+index f7f2132e6..37c1dd8ba 100644
+--- a/src/locales/zh-tw.json
++++ b/src/locales/zh-tw.json
+@@ -7943,6 +7943,7 @@
+   "botIdentity.uploadUnusable": "上傳的圖片無法用作頭像",
+   "app.openBotList": "開啟機器人清單",
+   "about.tagline": "為你的代理程式打造的桌面家園，以 {app} 為基礎：開放原始碼，採用 Apache 2.0 授權。",
++  "about.builtOn": "{product} 以 {project} 開放原始碼專案為基礎打造（Apache License 2.0）。",
+   "about.docs": "文件",
+   "about.releases": "版本發布",
+   "about.license": "授權",
+diff --git a/src/locales/zh.json b/src/locales/zh.json
+index 64879327c..a078d6145 100644
+--- a/src/locales/zh.json
++++ b/src/locales/zh.json
+@@ -9741,6 +9741,7 @@
+   "botIdentity.uploadUnusable": "上传的图片无法用作头像",
+   "app.openBotList": "打开机器人列表",
+   "about.tagline": "基于 {app} 构建的桌面代理之家：开源，Apache 2.0 许可。",
++  "about.builtOn": "{product} 基于 {project} 开源项目构建（Apache License 2.0）。",
+   "about.docs": "文档",
+   "about.releases": "发行版",
+   "about.license": "许可证",
