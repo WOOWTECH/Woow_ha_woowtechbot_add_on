@@ -30,6 +30,8 @@ schema:
   first_admin_email: email?
   signin_relay_url: url?
   signin_relay_token: password?
+  signin_access_client_id: str?
+  signin_access_client_secret: password?
   public_url: str
   ingress_origin: url
   llm_gw_enabled: bool

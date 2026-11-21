@@ -12,7 +12,9 @@
 
 `first_admin_email` 是選填的首次初始化信箱，只在尚無管理員時套用一次。後續請在 woowtechbot 管理帳號；改 HA 欄位、重啟或還原不會覆蓋已管理的清單。管理頁提供瀏覽器配對碼、複製連結、重產／取消及手機 QR，不必 SSH 或重啟才能取碼。取碼前會使用目前 HA 登入的短效權杖向 HA Core 驗證管理員身分。詳見[登入與配對](docs/pairing-options.md)。
 
-填入 email 不代表已啟用寄信。`signin_relay_url` 和密碼欄位 `signin_relay_token` 可接公司 Mailcow 代寄服務，採用既有登入信契約；網址須為 HTTPS 並以 `/api/woowtechbot/signin-mail` 結尾。寄件名稱、地址和內容由公司代寄端固定，HA 不保存公司的 SMTP 密碼。專屬權杖會隨 HA 選項與備份保存，請保護備份；它不會出現在應用設定 API 或傳給 bot 子程序。尚須核發綁定本台 HA 的寄信權杖及主機資料，不能借用其他 PaaS 服務的權杖。實際 Mailcow 送達仍未驗收；未配置寄信時會提供配對，不會改用上游帳號服務代寄。
+填入 email 不代表已啟用寄信。`signin_relay_url` 和密碼欄位 `signin_relay_token` 可接公司 Mailcow 代寄服務，採用既有登入信契約；網址須為 HTTPS 並以 `/api/woowtechbot/signin-mail` 結尾。若該精確路徑另受 Cloudflare Access Service Auth 保護，可成對填入 `signin_access_client_id`／`signin_access_client_secret`；只填一項、未完整設定 relay、含 CR/LF 或超出合理長度都會在啟動時拒絕。格式接受 Cloudflare 新舊可用的 header-safe credential，不限定 64 位十六進位。
+
+Cloudflare 兩個 header 與 `Authorization: Bearer <signin_relay_token>` 分開；Service Auth 只通過邊界，Odoo 專用權杖仍由 origin 驗證，兩者不可互換。client 不跟隨 redirect，避免把任一憑證送到登入頁或其他 origin。寄件名稱、地址和內容由公司代寄端固定，HA 不保存公司的 SMTP 密碼。三個秘密會隨 HA 選項與備份保存，請保護備份；它們不會出現在應用設定 API、bot shell 或子程序環境。尚須核發綁定本台 HA 的寄信權杖、限定 path 的 CF Service Token 及主機資料，不能借用其他 PaaS 服務的權杖。目前測試只使用本機 HTTP／fetch 替身；實際 Cloudflare Access 與 Mailcow 送達仍未驗收。未配置寄信時會提供配對，不會改用上游帳號服務代寄。
 
 模型帳號由使用者在應用中設定。需要修正相容服務的預設短輸出上限時，可開啟 `llm_gw_enabled`，填寫 `llm_gw_upstream` origin，在應用的模型設定選用 `http://127.0.0.1:8092/v1`，並依模型調整 `llm_gw_max_tokens`。金鑰在應用中設定，不填在閘道網址。
 

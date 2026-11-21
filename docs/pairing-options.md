@@ -36,6 +36,10 @@ Ingress 只接收 Supervisor 位址的流量，並驗證設定的 Host／Origin�
 
 rc.6 新增 HA 選項 `signin_relay_url`／`signin_relay_token`，對應公司代寄端的固定 HTTPS 登入信端點與專屬權杖。外掛只送收件人、一次性代碼和來源提示；寄件身分及信件內容由公司代寄端決定。HA 專用權杖格式為 `wtbha1.<小寫 UUID>.<43 字元 base64url 隨機值>`；既有客戶端的 `wtb1.<小寫 UUID>.<43 字元 base64url 隨機值>` 仍相容。它只授權固定的一次性驗證碼郵件代寄，不能用來登入 SMTP 或取得 Home Assistant 存取權。測試模式的收件者允許清單由後端執行，HA 用戶端不自行判斷允許對象。權杖不能借用其他服務的權杖；目前仍待核發可供本台 HA 使用的憑證與登記主機。
 
-尚無寄信連線時，管理頁顯示未設定，email start／verify 明確回 503；仍可使用 HA 管理員配對。子程序固定 `OMB_CONTROL_PLANE_URL` 為空，禁止寄信缺省時回到上游帳號服務。已設定狀態只代表有連線設定，不能證明送達。部分設定、非 HTTPS、錯誤端點或不合法權杖會在啟動時明確拒絕，錯誤不包含輸入的秘密。代寄拒收、逾時或轉址不會退回其他寄信方式。
+當且僅當這個固定 API path 受 Cloudflare Access Service Auth 保護時，可再成對填入 `signin_access_client_id`／`signin_access_client_secret`。外掛會在同一個 server-side POST 分別送出 `CF-Access-Client-Id`、`CF-Access-Client-Secret` 與原有的 Odoo `Authorization: Bearer`；任一 CF 欄位缺漏、relay 本身未完整設定、含 CR/LF 或超長都會 fail closed。CF credential 不限定舊式 64 hex，以兼容新舊格式，但只接受有界限的 header-safe 文字。
+
+CF Service Token 只證明機器可通過限定 path 的邊界，不能拿 Odoo token 代替，也不能關閉 origin 的 HA client、收件 allowlist、到期／撤銷及 rate limit。fetch 固定不跟 redirect；即使 Access 登入頁最後回 200 HTML 也不算 API 成功。relay token、CF Client ID/Secret 都列為 server-only credential，不會進入 bot shell 或 caller 環境。現階段只有本機 fetch／HTTP 替身驗證，實際限定 path policy 與真 CF token 尚待受控驗收。
+
+尚無寄信連線時，管理頁顯示未設定，email start／verify 明確回 503；仍可使用 HA 管理員配對。子程序固定 `OMB_CONTROL_PLANE_URL` 為空，禁止寄信缺省時回到上游帳號服務。已設定狀態只代表有連線設定，不能證明送達。部分設定、非 HTTPS、錯誤端點、不合法權杖或不完整 Service Auth 會在啟動／送信前明確拒絕，錯誤與日誌不包含輸入的秘密。代寄拒收、逾時或轉址不會退回其他寄信方式。
 
 Mailcow 專用連線、CA、受控收件者與實寄／驗證碼端到端驗收仍需依原授權流程完成。HA 初始化不使用永久 `OMB_SIGNIN_EMAILS`，避免每次啟動覆寫應用內的管理員清單。

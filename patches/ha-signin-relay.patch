@@ -1,5 +1,5 @@
 diff --git a/server/account-signin.ts b/server/account-signin.ts
-index f308e79..ecc2d1f 100644
+index f308e79..4b1bd78 100644
 --- a/server/account-signin.ts
 +++ b/server/account-signin.ts
 @@ -5,6 +5,7 @@ import { resolveCompanionControlPlaneURL } from "../electron/companion-account-s
@@ -10,7 +10,7 @@ index f308e79..ecc2d1f 100644
  import { userError, type UserError } from "./user-errors.ts";
  
  /** Who may sign in. `a@b.com` is that address; `@b.com` is everyone at b.com. */
-@@ -54,6 +55,12 @@ export function createEmailSignIn(options: {
+@@ -54,6 +55,13 @@ export function createEmailSignIn(options: {
  }): EmailSignIn {
    const env = options.env ?? process.env;
    const allow = () => (typeof options.allow === "function" ? options.allow() : options.allow);
@@ -18,47 +18,52 @@ index f308e79..ecc2d1f 100644
 +  const relayUrl = env.OMB_SIGNIN_RELAY_URL?.trim();
 +  if (relayUrl) {
 +    return mailedSignIn(allow, createSignInRelay({ url: relayUrl, token: env.OMB_SIGNIN_RELAY_TOKEN,
++      accessClientId: env.OMB_SIGNIN_ACCESS_CLIENT_ID, accessClientSecret: env.OMB_SIGNIN_ACCESS_CLIENT_SECRET,
 +      ...(options.fetchImpl ? { fetchImpl: options.fetchImpl } : {}) }));
 +  }
    const smtpUrl = env.OMB_SIGNIN_SMTP_URL?.trim();
    if (smtpUrl) {
      return mailedSignIn(allow, createSignInMail({ url: smtpUrl, from: env.OMB_SIGNIN_SMTP_FROM,
 diff --git a/server/bot-box/env.test.ts b/server/bot-box/env.test.ts
-index e85d078..df7e2a7 100644
+index e85d078..7690f89 100644
 --- a/server/bot-box/env.test.ts
 +++ b/server/bot-box/env.test.ts
 @@ -49,6 +49,7 @@ const SERVER_ONLY_OMB: ReadonlySet<string> = new Set([
    "OMB_SERVER_UPDATE_DIR",
    "OMB_SESSION_IDLE_MIN_MS", "OMB_SESSION_IDLE_MS", "OMB_SESSION_MAX_DAYS", "OMB_SESSION_TTL_DAYS",
    "OMB_SHARED_WORKSPACE_FULL_ACCESS", "OMB_SIGNIN_EMAILS", "OMB_SIGNIN_MEMBER_EMAILS", "OMB_SIGNIN_SMTP_FROM",
-+  "OMB_SIGNIN_RELAY_TOKEN", "OMB_SIGNIN_RELAY_URL",
++  "OMB_SIGNIN_ACCESS_CLIENT_ID", "OMB_SIGNIN_ACCESS_CLIENT_SECRET", "OMB_SIGNIN_RELAY_TOKEN", "OMB_SIGNIN_RELAY_URL",
    "OMB_SIGNIN_SMTP_URL", "OMB_SKILLS_DIR", "OMB_SMOKE_BUNDLED_CUA", "OMB_SMOKE_CUA", "OMB_SMOKE_KEEP_OPEN",
    "OMB_SMOKE_TEST", "OMB_SSE_HEARTBEAT_MS", "OMB_STATIC_DIR", "OMB_SYNC_ROOT", "OMB_TAILNET_ADDRESSES", "OMB_TAILNET_NAME", "OMB_TAILNET_SERVED", "OMB_TEAM_AWAY_WINDOW_MS",
    "OMB_TEAM_PRESENCE_GRACE_MS", "OMB_TEST_INTERNAL_CAPABILITY_KEY", "OMB_TEST_ORG_LIBRARY_KEY",
 diff --git a/server/credential-env.ts b/server/credential-env.ts
-index af78cb2..4383bc3 100644
+index af78cb2..61dc8a5 100644
 --- a/server/credential-env.ts
 +++ b/server/credential-env.ts
-@@ -43,7 +43,7 @@ export const WORKSPACE_CREDENTIAL_ENV = [
+@@ -43,7 +43,10 @@ export const WORKSPACE_CREDENTIAL_ENV = [
  ] as const;
  
  /** Operator secrets only this process reads, plus every `OMB_CLOUD_` var (the underscore leaves out OMB_CLOUDFLARED_PATH). */
 -export const CONTROL_PLANE_ENV = ["OMB_LICENSE_KEY", "OMB_INSTALLATION_CREDENTIAL"] as const;
-+export const CONTROL_PLANE_ENV = ["OMB_LICENSE_KEY", "OMB_INSTALLATION_CREDENTIAL", "OMB_SIGNIN_RELAY_TOKEN"] as const;
++export const CONTROL_PLANE_ENV = [
++  "OMB_LICENSE_KEY", "OMB_INSTALLATION_CREDENTIAL", "OMB_SIGNIN_RELAY_TOKEN",
++  "OMB_SIGNIN_ACCESS_CLIENT_ID", "OMB_SIGNIN_ACCESS_CLIENT_SECRET",
++] as const;
  export const CONTROL_PLANE_ENV_PREFIX = "OMB_CLOUD_";
  
  /** Names compare case-insensitively because Windows environments do. */
 diff --git a/server/sign-in-relay.test.ts b/server/sign-in-relay.test.ts
 new file mode 100644
-index 0000000..ff62d6f
+index 0000000..58d13a9
 --- /dev/null
 +++ b/server/sign-in-relay.test.ts
-@@ -0,0 +1,175 @@
+@@ -0,0 +1,214 @@
 +import { createServer, type Server } from "node:http";
 +import type { AddressInfo } from "node:net";
 +import { afterEach, describe, expect, it, vi } from "vitest";
 +
 +import { createEmailSignIn } from "./account-signin.ts";
++import { stripControlPlaneEnv } from "./credential-env.ts";
 +import { SIGNIN_CODE_RESEND_MS } from "./sign-in-mail.ts";
 +import { createSignInRelay } from "./sign-in-relay.ts";
 +
@@ -80,6 +85,38 @@ index 0000000..ff62d6f
 +afterEach(() => vi.restoreAllMocks());
 +
 +describe("sign-in codes through a relay", () => {
++  it("keeps Cloudflare Access credentials separate from the Odoo bearer and out of caller environments", async () => {
++    const box = relay();
++    const accessClientId = "0123456789abcdef.access";
++    const accessClientSecret = "v2_CF-service-token.secret_with-mixed-format~2026";
++    const mail = createSignInRelay({ url: RELAY, token: TOKEN, accessClientId, accessClientSecret, fetchImpl: box.fetchImpl });
++    expect(await mail.send("her@example.test", null)).toBe("sent");
++    expect(box.headers().get("authorization")).toBe(`Bearer ${TOKEN}`);
++    expect(box.headers().get("cf-access-client-id")).toBe(accessClientId);
++    expect(box.headers().get("cf-access-client-secret")).toBe(accessClientSecret);
++    const callerEnv: Record<string, string> = { OMB_SIGNIN_RELAY_TOKEN: TOKEN,
++      OMB_SIGNIN_ACCESS_CLIENT_ID: accessClientId, OMB_SIGNIN_ACCESS_CLIENT_SECRET: accessClientSecret, PATH: "/usr/bin" };
++    stripControlPlaneEnv(callerEnv);
++    expect(callerEnv).toEqual({ PATH: "/usr/bin" });
++  });
++
++  it("rejects incomplete, injected or oversized Cloudflare Access credentials before fetch", async () => {
++    const box = relay();
++    const bad = [
++      { accessClientId: "id-only" }, { accessClientSecret: "secret-only" },
++      { accessClientId: "id\r\nX-Evil: yes", accessClientSecret: "safe" },
++      { accessClientId: "safe", accessClientSecret: "secret\nX-Evil: yes" },
++      { accessClientId: "\rid", accessClientSecret: "safe" },
++      { accessClientId: "safe", accessClientSecret: "secret\n" },
++      { accessClientId: "i".repeat(513), accessClientSecret: "safe" },
++      { accessClientId: "safe", accessClientSecret: "s".repeat(2049) },
++    ];
++    for (const credentials of bad) {
++      await expect(createSignInRelay({ url: RELAY, token: TOKEN, ...credentials, fetchImpl: box.fetchImpl }).send("her@example.test", null)).rejects.toThrow();
++    }
++    expect(box.sent).toEqual([]);
++  });
++
 +  it("posts the address, the code and the host as JSON with the token as a bearer, and the code then signs in once", async () => {
 +    const box = relay();
 +    let clock = 1_000_000;
@@ -127,12 +164,15 @@ index 0000000..ff62d6f
 +    expect(box.sent).toHaveLength(3);
 +  });
 +
-+  it("does not follow a redirect with the relay bearer token", async () => {
++  it("does not follow a redirect with the relay bearer or Cloudflare Access credentials", async () => {
 +    const fetchImpl = (async (_url: URL | string, init: RequestInit) => {
 +      expect(init.redirect).toBe("error");
++      expect(new Headers(init.headers).get("authorization")).toBe(`Bearer ${TOKEN}`);
++      expect(new Headers(init.headers).get("cf-access-client-secret")).toBe("redirect-secret");
 +      throw new TypeError("fetch failed");
 +    }) as unknown as typeof fetch;
-+    const mail = createSignInRelay({ url: RELAY, token: TOKEN, fetchImpl });
++    const mail = createSignInRelay({ url: RELAY, token: TOKEN,
++      accessClientId: "redirect.access", accessClientSecret: "redirect-secret", fetchImpl });
 +    await expect(mail.send("her@example.test")).rejects.toThrow("could not be reached");
 +  });
 +
@@ -179,11 +219,13 @@ index 0000000..ff62d6f
 +    expect(mailed).toEqual([]);
 +  });
 +
-+  it("fails a refusing or unreachable relay as a refusing mail server fails, and never logs the token or the code", async () => {
++  it("fails a refusing or unreachable relay as a refusing mail server fails, and never logs credentials or the code", async () => {
 +    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
 +    const timeout = Object.assign(new Error("The operation was aborted due to timeout"), { name: "TimeoutError" });
 +    const box = relay(500, new TypeError("fetch failed"), timeout);
-+    const signIn = createEmailSignIn({ allow, env: { OMB_SIGNIN_RELAY_URL: RELAY, OMB_SIGNIN_RELAY_TOKEN: TOKEN }, fetchImpl: box.fetchImpl });
++    const accessSecret = "log-test-service-secret";
++    const signIn = createEmailSignIn({ allow, env: { OMB_SIGNIN_RELAY_URL: RELAY, OMB_SIGNIN_RELAY_TOKEN: TOKEN,
++      OMB_SIGNIN_ACCESS_CLIENT_ID: "log-test.access", OMB_SIGNIN_ACCESS_CLIENT_SECRET: accessSecret }, fetchImpl: box.fetchImpl });
 +    for (let attempt = 0; attempt < 3; attempt++) {
 +      const failed = await signIn.start("her@example.test");
 +      expect(failed).toMatchObject({ ok: false, status: 502 });
@@ -195,6 +237,7 @@ index 0000000..ff62d6f
 +    expect(logged).toContain("did not answer in time");
 +    for (const sent of box.sent) expect(logged).not.toContain(sent.body.code);
 +    expect(logged).not.toContain(TOKEN);
++    expect(logged).not.toContain(accessSecret);
 +  });
 +
 +  it("tells the person to wait when the relay answers 429, and keeps no code", async () => {
@@ -231,10 +274,10 @@ index 0000000..ff62d6f
 +});
 diff --git a/server/sign-in-relay.ts b/server/sign-in-relay.ts
 new file mode 100644
-index 0000000..b3dffea
+index 0000000..0f52d5c
 --- /dev/null
 +++ b/server/sign-in-relay.ts
-@@ -0,0 +1,91 @@
+@@ -0,0 +1,110 @@
 +// woowtechbot: email sign-in codes handed to a relay service (OMB_SIGNIN_RELAY_URL) that writes and sends the email
 +// itself, so no mail server password sits beside the bots. Codes are kept as sign-in-mail.ts keeps them: 8 digits, one
 +// use, ten minutes, five tries, only their hash, in memory.
@@ -269,9 +312,13 @@ index 0000000..b3dffea
 + * `Authorization: Bearer <token>`. A missing token fails before any request. A 2xx answer is a sent code. 429 is the relay's own limit and reads
 + * as "tooSoon" (the person is told to wait a minute); any other answer, a timeout or a network error fails the way a
 + * refusing mail server does. A code that was not delivered is forgotten at once. */
-+export function createSignInRelay(options: { url: string; token?: string; fetchImpl?: typeof fetch; now?: () => number; timeoutMs?: number }): SignInMail {
++export function createSignInRelay(options: { url: string; token?: string; accessClientId?: string; accessClientSecret?: string; fetchImpl?: typeof fetch; now?: () => number; timeoutMs?: number }): SignInMail {
 +  const now = options.now ?? Date.now;
 +  const token = options.token?.trim();
++  const rawAccessClientId = options.accessClientId;
++  const rawAccessClientSecret = options.accessClientSecret;
++  const accessClientId = options.accessClientId?.trim();
++  const accessClientSecret = options.accessClientSecret?.trim();
 +  const pending = new Map<string, { hash: Buffer; sentAt: number; tries: number }>();
 +  const prune = () => {
 +    for (const [email, entry] of pending) if (now() - entry.sentAt >= SIGNIN_CODE_TTL_MS) pending.delete(email);
@@ -284,13 +331,28 @@ index 0000000..b3dffea
 +      if (!open && pending.size >= MAX_PENDING) return "tooSoon";
 +      const url = signInRelayUrl(options.url);
 +      if (!token) throw new SignInMailError("OMB_SIGNIN_RELAY_TOKEN must be set when OMB_SIGNIN_RELAY_URL is set");
++      if (rawAccessClientId?.includes("\r") || rawAccessClientId?.includes("\n") ||
++          rawAccessClientSecret?.includes("\r") || rawAccessClientSecret?.includes("\n")) {
++        throw new SignInMailError("Cloudflare Access credentials must be bounded header-safe text");
++      }
++      if (Boolean(accessClientId) !== Boolean(accessClientSecret)) {
++        throw new SignInMailError("Cloudflare Access client id and secret must be set together");
++      }
++      if ((accessClientId && (!/^[\x21-\x7e]+$/.test(accessClientId) || accessClientId.length > 512)) ||
++          (accessClientSecret && (!/^[\x21-\x7e]+$/.test(accessClientSecret) || accessClientSecret.length > 2048))) {
++        throw new SignInMailError("Cloudflare Access credentials must be bounded header-safe text");
++      }
 +      const code = String(randomInt(0, 100_000_000)).padStart(8, "0");
 +      pending.set(email, { hash: digest(code), sentAt: now(), tries: 0 });
 +      let status: number;
 +      try {
 +        const response = await (options.fetchImpl ?? fetch)(url, {
 +          method: "POST", redirect: "error", cache: "no-store",
-+          headers: { accept: "application/json", "content-type": "application/json", ...(token ? { authorization: `Bearer ${token}` } : {}) },
++          headers: { accept: "application/json", "content-type": "application/json",
++            ...(token ? { authorization: `Bearer ${token}` } : {}),
++            ...(accessClientId && accessClientSecret ? {
++              "CF-Access-Client-Id": accessClientId, "CF-Access-Client-Secret": accessClientSecret,
++            } : {}) },
 +          body: JSON.stringify({ to: email, code, host: target ?? null }),
 +          signal: AbortSignal.timeout(options.timeoutMs ?? SIGNIN_RELAY_TIMEOUT_MS),
 +        });
