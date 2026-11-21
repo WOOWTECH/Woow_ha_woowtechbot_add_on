@@ -2,7 +2,7 @@
 
 基於 OpenMausBot 開源專案，將 AI 團隊、Claude Code／Codex／OpenAI 相容模型、瀏覽器與文件工具封裝為獨立的 HAOS add-on。
 
-目前是開發候選 `0.1.7-rc.7`。這個程式庫集中此前已做的 HA 實作；正式 GHCR 映像與 HA 商店發布尚未完成，不能把此候選當成已通過完整商用驗收的版本。既有 HA 使用中的安裝為 `0.1.4`，來源是測試 registry；完整候選另以隔離實例驗收。
+目前是開發候選 `0.1.7-rc.8`。這個程式庫集中此前已做的 HA 實作；正式 GHCR 映像與 HA 商店發布尚未完成，不能把此候選當成已通過完整商用驗收的版本。原 HA 安裝已從 `0.1.4` 更新至完整 `0.1.7-rc.7`，開啟側欄並完成主機重啟；來源仍是測試 registry。rc.8 的寄信修正需以後續映像驗收紀錄為準。
 
 本外掛不依賴 PaaS chart、Odoo 平台或 Odoo MCP。一般 MCP 設定能力由 OpenMausBot 提供；不預設任何 MCP 端點。MCP 整合由使用者提供資訊後另行實測。
 
@@ -14,11 +14,11 @@
 
 填入 email 不代表已啟用寄信。`signin_relay_url` 和密碼欄位 `signin_relay_token` 可接公司 Mailcow 代寄服務，採用既有登入信契約；網址須為 HTTPS 並以 `/api/woowtechbot/signin-mail` 結尾。若該精確路徑另受 Cloudflare Access Service Auth 保護，可成對填入 `signin_access_client_id`／`signin_access_client_secret`；只填一項、未完整設定 relay、含 CR/LF 或超出合理長度都會在啟動時拒絕。格式接受 Cloudflare 新舊可用的 header-safe credential，不限定 64 位十六進位。
 
-Cloudflare 兩個 header 與 `Authorization: Bearer <signin_relay_token>` 分開；Service Auth 只通過邊界，Odoo 專用權杖仍由 origin 驗證，兩者不可互換。client 不跟隨 redirect，避免把任一憑證送到登入頁或其他 origin。寄件名稱、地址和內容由公司代寄端固定，HA 不保存公司的 SMTP 密碼。三個秘密會隨 HA 選項與備份保存，請保護備份；它們不會出現在應用設定 API、bot shell 或子程序環境。尚須核發綁定本台 HA 的寄信權杖、限定 path 的 CF Service Token 及主機資料，不能借用其他 PaaS 服務的權杖。目前測試只使用本機 HTTP／fetch 替身；實際 Cloudflare Access 與 Mailcow 送達仍未驗收。未配置寄信時會提供配對，不會改用上游帳號服務代寄。
+Cloudflare 兩個 header 與 `Authorization: Bearer <signin_relay_token>` 分開；Service Auth 只通過邊界，Odoo 專用權杖仍由 origin 驗證，兩者不可互換。client 不跟隨 redirect，避免把任一憑證送到登入頁或其他 origin。寄件名稱、地址和內容由公司代寄端固定，HA 不保存公司的 SMTP 密碼。三個秘密會隨 HA 選項與備份保存，請保護備份；它們不會出現在應用設定 API，也不注入 bot 的子程序環境變數。尚須核發綁定本台 HA 的寄信權杖、限定 path 的 CF Service Token 及主機資料，不能借用其他 PaaS 服務的權杖。目前測試只使用本機 HTTP／fetch 替身；實際 Cloudflare Access 與 Mailcow 送達仍未驗收。未配置寄信時會提供配對，不會改用上游帳號服務代寄。
 
 模型帳號由使用者在應用中設定。需要修正相容服務的預設短輸出上限時，可開啟 `llm_gw_enabled`，填寫 `llm_gw_upstream` origin，在應用的模型設定選用 `http://127.0.0.1:8092/v1`，並依模型調整 `llm_gw_max_tokens`。金鑰在應用中設定，不填在閘道網址。
 
-`/data` 保存應用資料與登入狀態。Supervisor 採冷備份；還原和降版仍須依版本的實測範圍操作。完整 rc.7 已在真實 HA 的獨立實例完成側邊欄、既有 Cloudflare HA 網址、17 頁導覽、檔案／串流、真實模型圖片回覆、工具 36 項，以及 Supervisor 重啟與外掛資料備份還原。測試實例已清除，原本 0.1.4 未升級；原生手機、獨立 bot 對外網址及 HA 主機重啟仍待驗，詳見 [驗收範圍](docs/acceptance.md)。
+`/data` 保存應用資料與登入狀態。Supervisor 採冷備份；還原和降版仍須依版本的實測範圍操作。完整 rc.7 已在真實 HA 的獨立實例完成側邊欄、既有 Cloudflare HA 網址、17 頁導覽、檔案／串流、真實模型圖片回覆、工具 36 項，以及 Supervisor 重啟與外掛資料備份還原。隔離測試實例已清除。原安裝隨後完成升級、真正主機重啟、CF HA 側欄圖片對話與限定並行負載；原生手機、獨立 bot 對外網址及 Mailcow 實寄仍待驗，詳見 [驗收範圍](docs/acceptance.md)。
 
 ## 外部建置
 
@@ -27,7 +27,7 @@ Cloudflare 兩個 header 與 `Authorization: Bearer <signin_relay_token>` 分開
 1. `python3 scripts/prepare-source.py --repo /path/to/OpenMausBot` 從固定 commit 匯出 OSS，排除 `enterprise/`，保留 LICENSE、NOTICE，套用品牌與 Ingress 修改。
 2. 將已鎖定的工具素材放入 `toolchain/vendor/`，其內容必須與 `toolchain/locks/SHA256SUMS` 完全一致。素材不放進 Git；目前尚未提供可公開下載的素材發行檔。
 3. `bash scripts/build.sh` 在外部 Docker 依序建立 OSS、完整工具鏈與外掛映像。此腳本不推送映像或發布商店。
-4. `bash scripts/verify-image.sh woowtechbot-candidate:0.1.7-rc.7` 在隔離容器執行完整工具、相容性與啟動檢查；不連模型、郵件或 MCP。建置前及映像驗證會檢查 HA manifest、source lock 與兩個映像版本標籤一致。
+4. `bash scripts/verify-image.sh woowtechbot-candidate:0.1.7-rc.8` 在隔離容器執行完整工具、相容性與啟動檢查；不連模型、郵件或 MCP。建置前及映像驗證會檢查 HA manifest、source lock 與兩個映像版本標籤一致。
 
 `scripts/test-candidate-browser.sh IMAGE OUTPUT_DIR` 和 `scripts/test-candidate-lifecycle.sh IMAGE OUTPUT_DIR` 補驗頁面／瀏覽器串流及資料重啟／冷還原，需先設定 `EXPECTED_IMAGE_ID` 為已記錄的完整 image id。只在外部 builder 執行，使用全新合成資料並自行清除；前者使用模擬 Supervisor 傳輸，兩者均不代表 HA 實機驗收。
 

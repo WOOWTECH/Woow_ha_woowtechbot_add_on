@@ -4,8 +4,11 @@ import https from 'node:https';
 import { readFile, writeFile } from 'node:fs/promises';
 
 const phase = process.argv[2];
-const fixtureToken = 'wtb1.11111111-1111-4111-8111-111111111111.' + 'A'.repeat(43);
+const fixtureToken = 'wtbha1.11111111-1111-4111-8111-111111111111.' + 'A'.repeat(43);
+const fixtureAccessId = 'fixture-ha.access';
+const fixtureAccessSecret = 'cfast_synthetic_fixture_only_not_a_real_service_token';
 const deliveries = new Map();
+const rejectedCodes = new Map();
 let mode = 'ok', requests = 0, redirected = 0;
 const server = https.createServer({ key: await readFile('/fixture/tls/key.pem'), cert: await readFile('/fixture/tls/cert.pem') }, async (req, res) => {
   if (req.url === '/redirect-target') { redirected++; res.writeHead(200); res.end('{}'); return; }
@@ -13,6 +16,8 @@ const server = https.createServer({ key: await readFile('/fixture/tls/key.pem'),
     assert.equal(req.url, '/api/woowtechbot/signin-mail');
     assert.equal(req.method, 'POST');
     assert.equal(req.headers.authorization, `Bearer ${fixtureToken}`);
+    assert.equal(req.headers['cf-access-client-id'], fixtureAccessId);
+    assert.equal(req.headers['cf-access-client-secret'], fixtureAccessSecret);
     assert.match(req.headers['content-type'], /^application\/json/);
     const chunks = []; for await (const chunk of req) chunks.push(chunk);
     const bytes = Buffer.concat(chunks);
@@ -22,6 +27,11 @@ const server = https.createServer({ key: await readFile('/fixture/tls/key.pem'),
     assert.match(body.code, /^\d{8}$/);
     assert.deepEqual(Object.keys(body).sort(), ['code', 'host', 'to']);
     requests++;
+    if (mode === 'html' || mode === 'false') {
+      rejectedCodes.set(body.to, body.code);
+      res.writeHead(200, { 'content-type': mode === 'html' ? 'text/html' : 'application/json' });
+      res.end(mode === 'html' ? '<html>Access sign-in required</html>' : '{"ok":false}'); return;
+    }
     if (mode === 'redirect') { res.writeHead(307, { location: 'https://localhost:8444/redirect-target' }); res.end(); return; }
     if (mode !== 'ok') { res.writeHead(Number(mode)); res.end('{"ok":false}'); return; }
     deliveries.set(body.to, body.code);
@@ -42,7 +52,7 @@ async function api(path, body, cookie, owner = false) {
 const checks = {};
 try {
   if (phase === 'trusted') {
-    const accounts = ['ok', 'busy', 'badkey', 'redirect', 'unavailable', 'pending'].map(name => `${name}@fixture.example.invalid`);
+    const accounts = ['ok', 'busy', 'badkey', 'redirect', 'unavailable', 'html', 'false', 'pending'].map(name => `${name}@fixture.example.invalid`);
     assert.equal((await api('/api/config', { signIn: { admins: accounts, members: [] } }, null, true)).status, 200);
     assert.equal((await api('/api/auth/email/start', { email: 'unlisted@fixture.example.invalid' })).status, 403);
     assert.equal(requests, 0); checks.allowlistBeforeRelay = true;
@@ -52,6 +62,13 @@ try {
       checks[name] = true;
     }
     assert.equal(redirected, 0); checks.redirectNeverFollowed = true;
+    for (const name of ['html', 'false']) {
+      mode = name; const email = `${name}@fixture.example.invalid`;
+      assert.equal((await api('/api/auth/email/start', { email })).status, 502, `false_success_${name}`);
+      assert.equal((await api('/api/auth/email/verify', { email, code: rejectedCodes.get(email) })).status, 401);
+    }
+    checks.htmlAndFalseSuccessRejected = true;
+    checks.threeIndependentCredentialHeaders = true;
     mode = 'ok';
     const email = accounts[0];
     assert.equal((await api('/api/auth/email/start', { email })).status, 200);
@@ -65,7 +82,9 @@ try {
     assert.equal((await api('/api/auth/email/verify', { email, code })).status, 401); checks.oneUseCode = true;
     assert.equal((await api('/api/auth/session', undefined, signedIn.cookie)).value.kind, 'session');
     const config = await api('/api/config', undefined, signedIn.cookie);
-    assert.equal(config.status, 200); assert(!config.bytes.includes(fixtureToken)); checks.tokenNotInConfigApi = true;
+    assert.equal(config.status, 200);
+    for (const secret of [fixtureToken, fixtureAccessId, fixtureAccessSecret]) assert(!config.bytes.includes(secret));
+    checks.tokenNotInConfigApi = true;
     const pendingEmail = accounts.at(-1);
     assert.equal((await api('/api/auth/email/start', { email: pendingEmail })).status, 200);
     await writeFile('/fixture/state.json', JSON.stringify({ cookie: signedIn.cookie, pendingEmail, pendingCode: deliveries.get(pendingEmail) }), { mode: 0o600 });

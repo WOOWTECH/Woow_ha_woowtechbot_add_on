@@ -37,4 +37,9 @@ Derived from OpenMausBot v0.1.169, commit b832de78c43c8d76e92d6f50fb1a8d33be3644
   even though those schema fields are optional. This packaging correction does
   not change the image runtime or require SMTP to use browser pairing.
 
+- 0.1.7-rc.8 adds separate Cloudflare Access Service Auth credentials for the
+  company sign-in relay. Successful delivery requires a bounded JSON confirmation;
+  redirects, HTML login pages and unconfirmed responses cannot activate an OTP.
+  No Cloudflare policy, SMTP account or sender is provisioned by this image.
+
 This source snapshot is a candidate; its full image has not completed release acceptance.

@@ -4,17 +4,23 @@
 
 既有 0.1.4 在 HA 隔離測試實例完成工具 36/36、真實模型對話／工具／瀏覽器、長輸出與 Supervisor 部分備份還原。這些證據屬於原測試映像，不自動延伸到此新包裝的候選。
 
-截至 2026-11-21，完整 rc.7 已完成下方新增的真實 HA 驗收。仍須驗證：
+截至 2026-11-21，原安裝已更新到完整 rc.7，HA 真實側欄、主機重啟及限定並行負載完成。Mailcow 客戶端正在準備 rc.8；候選程式與機器認證支援不代表真正寄出。
 
-- 原 0.1.4 安裝的就地更新、正式 GHCR 映像與 HA 商店發布；本次完整映像安裝是獨立驗收實例。
-- 獨立 bot Cloudflare 網址；既有 HA 外部網址進入側邊欄已通過。
-- 原生手機 App 的配對、畫面與閒置重連。
-- Claude Code／Codex 登入、重啟後登入保存。
-- 整台 HA 的備份還原與主機重啟；本次已驗 Supervisor 的完整外掛資料還原。
-- 最大並行工作量；本次已在 1 CPU／2 GiB 隔離限制下跑完整工具並監測 HA Core。
-- Mailcow 實際信箱送達與驗證碼登入。
+仍須完成：獨立 bot Cloudflare 網址、原生手機 App、Claude Code／Codex 官方登入後的恢復、Mailcow 真正送達與代碼登入，以及 GHCR／商店正式分發。MCP 等使用者提供資訊，Odoo bot 隔離已排除。既有完整外掛 Supervisor 備份還原已通過，不以整台正式 HA 的破壞性還原作為此外掛的必要測試。
 
-單元測試、模擬 Supervisor、精簡入口映像均不得算成上述完整驗收。
+單元測試、模擬 Supervisor、精簡入口映像均不得算成完整商用驗收。
+
+## 2026-11-21 原安裝升級、主機重啟與實機負載
+
+原 `local_woowtechbot` 已由 0.1.4 升到 0.1.7-rc.7，開啟 HA 側欄與自動啟動。來源 runtime eb8b24f、manifest 2aca7a5；完整映像 config digest 為 `89a43b54a43e9bb2855cc05566fe14fb24e29b280a59b615918d48037c50e52c`。更新前建立冷備份 `940611ad`，原 `da2b5cf1` 與舊版映像保留；原 bot 與身分資料保持一致。
+
+原安裝經實際 HA 帳密登入，在既有 Cloudflare HA 網址完成配對、17 頁導覽、SSE、PNG、CSV、影音 Range、browser WebSocket 與刷新、撤銷。真正 HA 主機重啟後，boot ID 改變、外掛自動啟動，合成 bot、聊天室訊息、附件內容與既有配對 session 均保留。兩套原本執行中的 OpenDesign 開機時遇到 Paseo 初始化錯誤，以 Supervisor start 恢復相同版本；最後所有原先執行中的外掛皆恢復，無 OOM。
+
+完整 `/api/config` 雜湊比對未通過：在觀察主機恢復期間另執行過 provider 設定／清除，這項測量受干擾，保留失敗紀錄並不宣稱設定完整保存已通過。原安裝沒有真實 Claude／Codex 登入檔；不以合成憑證冒充帳號登入恢復。
+
+重啟後從實際 CF HA 側欄傳送合成紅圖，真實 Haiku 在 5.75 秒回答 red，且回覆經 SSE 到達。隨後文件轉 PDF、pandas／DuckDB 資料處理、OCR 與四條 SSE 並行約 38.6 秒全部通過；272 次應用健康請求成功、38 次 HA Core 探針全部 200，Core 最慢 49.31ms、主機最低可用 RAM 約 6.39GiB，無 OOM 或其他外掛狀態回歸。這是限定工作量，不能當成最大容量或長時間負載測試。
+
+本輪測試 bot、聊天室、附件、臨時檔與自己的登入都已清理，限額模型 key 已移除。精確結果及測量限制見 [原安裝驗收證據](validation/installed-ha-upgrade-20261121.json)。
 
 ## 2026-11-21 完整 rc.7 在真實 HA 與 Cloudflare 的驗收
 

@@ -36,7 +36,7 @@ for phase in trusted restart untrusted wrong-hostname; do
     python3 - "$work/options.json" "$phase" <<'PY'
 import json,sys
 host='127.0.0.1' if sys.argv[2]=='wrong-hostname' else 'localhost'
-with open(sys.argv[1],'w') as f: json.dump({'public_url':'','ingress_origin':'https://ha.example.invalid','llm_gw_enabled':False,'first_admin_email':'seed@fixture.example.invalid','signin_relay_url':f'https://{host}:8444/api/woowtechbot/signin-mail','signin_relay_token':'wtb1.11111111-1111-4111-8111-111111111111.'+'A'*43},f)
+with open(sys.argv[1],'w') as f: json.dump({'public_url':'','ingress_origin':'https://ha.example.invalid','llm_gw_enabled':False,'first_admin_email':'seed@fixture.example.invalid','signin_relay_url':f'https://{host}:8444/api/woowtechbot/signin-mail','signin_relay_token':'wtbha1.11111111-1111-4111-8111-111111111111.'+'A'*43,'signin_access_client_id':'fixture-ha.access','signin_access_client_secret':'cfast_synthetic_fixture_only_not_a_real_service_token'},f)
 PY
     chmod 600 "$work/options.json"
     ca=(); if [[ "$phase" != untrusted ]]; then ca=(-e NODE_EXTRA_CA_CERTS=/fixture/tls/cert.pem); fi
