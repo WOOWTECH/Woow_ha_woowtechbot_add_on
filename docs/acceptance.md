@@ -4,9 +4,9 @@
 
 既有 0.1.4 在 HA 隔離測試實例完成工具 36/36、真實模型對話／工具／瀏覽器、長輸出與 Supervisor 部分備份還原。這些證據屬於原測試映像，不自動延伸到此新包裝的候選。
 
-截至 2026-11-21，原安裝已更新到完整 `0.1.7-rc.9`。固定映像、GitHub release、真實 HA 側欄、獨立 Cloudflare 網址、Published Apps、公司 Mailcow 收件匣驗證碼登入、Supervisor 局部備份還原、整台 HA 主機重啟及 rc.9 限定並行負載均已驗證。原安裝維持 healthy、boot auto，資料與原 bot 身分未變。`0.1.7-rc.10` 的 Odoo MCP 唯讀閘道已通過原始碼與真實端點驗證，尚未完成映像發布及原安裝升級。
+截至 2026-11-21，原安裝已更新到 `0.1.7-rc.10`。rc.9 的固定映像、GitHub release、真實 HA 側欄、獨立 Cloudflare 網址、Published Apps、公司 Mailcow 收件匣驗證碼登入、Supervisor 局部備份還原、整台 HA 主機重啟及限定並行負載均已驗證。rc.10 已發布並安裝，資料與 bot 身分保持相同；啟用兩個 MCP 選項時抓到隔離子程序缺少 PATH 的啟動缺陷，因此已清空兩個新選項並恢復 healthy。`0.1.7-rc.11` 是此缺陷的最小 hotfix 候選。
 
-仍須外部條件才能完成：原生手機 App 實機掃碼與閒置重連、Claude Code／Codex 官方登入後的恢復，以及 GitHub／GHCR 是否改公開的產品決策。Mailcow 真實收件匣、管理員 session、登出與單次代碼不可重用均已完成；MCP 候選則仍須走映像發布與真實 HA 升級驗收。
+仍須外部條件才能完成：原生手機 App 實機掃碼與閒置重連、Claude Code／Codex 官方登入後的恢復，以及 GitHub／GHCR 是否改公開的產品決策。Mailcow 真實收件匣、管理員 session、登出與單次代碼不可重用均已完成；MCP 則仍須完成 rc.11 映像發布與真實 HA 複驗。
 
 單元測試、模擬 Supervisor、精簡入口映像均不得算成完整商用驗收。
 
@@ -31,6 +31,10 @@ rc.10 新增兩個選填 HA password 欄位，分別接受 Apporo 與 woow_prod 
 兩個使用者提供的真實端點均完成 initialize、session、tools/list、唯讀 health 與公司資料查詢。上游各自公開 41 個工具，且 health 自述允許寫入、直接寫入與未知方法，因此不能直接交給 bot；rc.10 本機閘道只發布 20 個明列的讀取／診斷工具。對兩個真實端點的驗證結果皆為：工具數 20、危險工具不可見、寫入工具在本機拒絕、唯讀查詢成功、日誌無私密網址。直接端點測試後已從應用設定移除，未執行任何 Odoo 寫入。
 
 完整原始碼檢查為既有 Node 106／106、前端 8／8、Python 10／10，加上新設定／同步／Supervisor 23／23 及唯讀閘道 1／1，零失敗、零 skip；secret 掃描與 `git diff --check` 亦通過。這些是候選證據，不取代外部 builder 映像驗證、GitHub 發布、真實 HA 安裝／重啟／設定保存及兩端點安裝後重測。
+
+rc.10 後續已發布並升級原 `local_woowtechbot`。升級前建立只含 rc.9 外掛的 partial backup `50b5853e`；升級後 image config digest 為 `sha256:83b5a35fc272aac1808ec64cd9a5cfb2a9815c18eb07d84ad9c91988a6f817fc`，資料格式、應用設定與 bot 身分雜湊均未變，側欄及獨立網址維持可用。填入兩端點後，閘道程序尚未對外連線即因最小化環境沒有 PATH 而無法找到 `/usr/local/bin/node`；容器 exit 1、無 OOM，日誌沒有私密網址。清空兩欄後 rc.10 恢復 healthy、boot auto、外部健康 200。
+
+rc.11 只把隔離閘道的啟動命令改為 `process.execPath`，不把 PATH 或其他父程序環境帶回子程序。映像正反對照證明：`env -i ... node` exit 127，而 `/usr/local/bin/node` exit 0；回歸測試在子程序環境仍無 PATH 時斷言絕對執行路徑。固定上游隔離 worktree 的完整來源檢查為 release input 5／5、設定／同步／Supervisor 23／23、唯讀閘道 1／1、既有 Node 106／106、前端 8／8、Python 10／10，零失敗、零 skip。
 
 ## 2026-11-21 rc.9 PaaS 功能對齊候選
 

@@ -52,7 +52,10 @@ function startMcpGateways(index = 0) {
   if (stopping) return;
   if (index >= odooMcp.gateways.length) { startApp(); return; }
   const definition = odooMcp.gateways[index];
-  const child = spawn('node', ['/opt/omb-addon/odoo-mcp-readonly.mjs'], {
+  // The gateway intentionally receives a minimal environment without PATH so
+  // it cannot inherit unrelated add-on credentials. Use the already-running
+  // Node executable by absolute path instead of relying on command lookup.
+  const child = spawn(process.execPath, ['/opt/omb-addon/odoo-mcp-readonly.mjs'], {
     stdio: 'inherit', uid: Number(mcpUid), gid: Number(mcpGid), env: {
       NODE_ENV: 'production', UPSTREAM_MCP_URL: definition.upstream, PORT: String(definition.port),
       EXPECTED_HOST: definition.host, SERVER_LABEL: definition.label,
