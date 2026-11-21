@@ -4,11 +4,25 @@
 
 既有 0.1.4 在 HA 隔離測試實例完成工具 36/36、真實模型對話／工具／瀏覽器、長輸出與 Supervisor 部分備份還原。這些證據屬於原測試映像，不自動延伸到此新包裝的候選。
 
-截至 2026-11-21，原安裝已更新到完整 rc.8，HA 真實側欄及模型圖片對話複驗完成；主機重啟及限定並行負載在 rc.7 完成。rc.8 已部署寄信機器認證與回應檢查修正，但不代表已真正寄出。rc.9 已完成外部 builder 的完整候選驗收，尚未發布或安裝到真實 HA。
+截至 2026-11-21，原安裝已更新到完整 `0.1.7-rc.9`。固定映像、GitHub release、真實 HA 側欄、獨立 Cloudflare 網址、Published Apps、公司 Mailcow 代寄、Supervisor 局部備份還原、整台 HA 主機重啟及 rc.9 限定並行負載均已驗證。原安裝維持 healthy、boot auto，資料與原 bot 身分未變。
 
-仍須完成：原生手機 App、Claude Code／Codex 官方登入後的恢復、Mailcow 真正送達與代碼登入，以及 GHCR／商店正式分發。MCP 等使用者提供資訊，Odoo bot 隔離已排除。既有完整外掛 Supervisor 備份還原已通過，不以整台正式 HA 的破壞性還原作為此外掛的必要測試。
+仍須外部條件才能完成：原生手機 App 實機掃碼與閒置重連、Claude Code／Codex 官方登入後的恢復、收件匣實際收到 Mailcow 郵件後的單次代碼登入，以及 GitHub／GHCR 是否改公開的產品決策。MCP 等使用者提供資訊，Odoo bot 隔離已排除。公司端已回報 `sent`，代表 Mailcow SMTP 接受，不把它誤寫成收件匣已送達。
 
 單元測試、模擬 Supervisor、精簡入口映像均不得算成完整商用驗收。
+
+## 2026-11-21 rc.9 原安裝商用驗收
+
+`0.1.7-rc.9` 已由外部 builder 建置並發布 GitHub release；HA 實際運行的 image config digest 為 `sha256:79e815ba8b0f7048b22f311976987678e0262da0eaf9c9dca089bc531bdd9c3f`，OCI index digest 為 `sha256:d3593d386beb3c23b7afa0a0a8a30d3322a330bc55d777db23d50a3cb705a72e`。原 `local_woowtechbot` 已升到 rc.9，側邊欄、boot auto、外部 `https://woowtechbot-ha.woowtech.io` 都啟用；公開健康端點回 200。
+
+真實 HA 帳號登入後，側邊欄管理頁完成管理員身分核對、瀏覽器與手機配對 payload、QR／deep link、重產與取消、舊碼拒絕、剪貼簿、真實表單登入與 session 撤銷。手機部分只驗協定與 QR，沒有把瀏覽器模擬當成原生 App 已通過。Published Apps 經 HA Ingress 及獨立 CF 網址驗證 HTML／Office MIME、CSP opaque sandbox、GET／HEAD 邊界、外掛重啟保存及刪除後 404；測試內容已清除。
+
+HA 已設定專用公司端權杖，不搬用 SMTP 密碼。真實 email start 回 200，woow_prod 代寄紀錄結果為 `sent`，證明 HA → 公開 Odoo relay → Odoo → Mailcow SMTP 已接受；收件匣送達與八碼單次登入仍需收件者確認，兩者分開記錄。
+
+Supervisor 建立只含此外掛的 70,737,920-byte partial backup `86c770ab`。備份後刻意改動測試標記，再還原；還原後 SHA-256 精確回到備份值，資料格式、bot 身分、管理員與 relay 設定及外部健康均不變，測試標記已刪。其後整台 HA 主機實際重啟：woowtechbot 由 Supervisor 自動啟動，重啟前 33 個 running 外掛最後全部自行回到 started，沒有人工補啟動；rc.9 維持 healthy、零 OOM、零容器重啟。
+
+重啟後在原安裝同時跑 DOCX→PDF、Pandas／DuckDB、繁中 OCR、4 條 SSE 與 275 次應用健康請求，35.6 秒全數通過。外掛記憶體峰值 771,437,363 bytes，主機最低可用記憶體 6,925,164,544 bytes；HA 與公開網址全程 200，測試 session 與暫存檔都已清除。這是受限工作量，不宣稱最大容量或長時間壓力測試。
+
+完整機器可讀結果見 [rc.9 原安裝驗收證據](validation/installed-ha-rc9-20261121.json)。目前 GitHub repo 與 GHCR package 都是 private；是否公開需另行明確決定。
 
 ## 2026-11-21 rc.9 PaaS 功能對齊候選
 
