@@ -76,7 +76,9 @@ Derived from OpenMausBot v0.1.169, commit b832de78c43c8d76e92d6f50fb1a8d33be3644
   rc.10 installation acceptance. The gateway deliberately receives no inherited
   `PATH`; it now starts with Node's absolute `process.execPath`, so the
   credential-minimized child remains isolated and can start reliably when Node
-  is installed under `/usr/local/bin`.
+  is installed under `/usr/local/bin`. Complete-image verification now starts
+  both isolated gateways with synthetic endpoints and no external network, then
+  confirms both loopback health checks and managed OpenMausBot entries.
 
 This source snapshot and its full external-builder image have completed candidate
 checks, but not publication or real-HA release acceptance.

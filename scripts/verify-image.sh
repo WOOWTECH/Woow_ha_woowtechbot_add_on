@@ -19,7 +19,7 @@ runtime=$(mktemp -d "${TMPDIR:-/tmp}/woowtechbot-runtime.XXXXXX")
 name="woowtechbot-verify-${runtime##*.}"
 cleanup() { docker rm -f "$name" >/dev/null 2>&1 || :; rm -rf "$runtime"; }
 trap cleanup EXIT
-printf '%s\n' '{"public_url":"","ingress_origin":"https://ha.example.invalid","llm_gw_enabled":false}' > "$runtime/options.json"
+printf '%s\n' '{"public_url":"","ingress_origin":"https://ha.example.invalid","llm_gw_enabled":false,"apporo_odoo_mcp_url":"https://apun-mcp-odoo.woowtech.io/private_fixture_a/mcp","woow_prod_odoo_mcp_url":"https://woowtech-mcp-odoo.woowtech.io/private_fixture_b/mcp"}' > "$runtime/options.json"
 # The data directory is ephemeral and contains no user's state or logins.
 docker run -d --name "$name" --network none --cpus 2 --memory 4g \
   --tmpfs /data:uid=1001,gid=1001,mode=700,size=256m \
@@ -37,6 +37,21 @@ for(let n=0;n<120;n++) {
   await setTimeout(250);
 }
 assert(healthy,'server did not become healthy');
+for (const port of [8093,8094]) {
+  const gateway=await fetch(`http://127.0.0.1:${port}/healthz`);
+  assert.equal(gateway.status,200,`isolated MCP gateway ${port} did not start`);
+}
+const managed=await (await fetch(base+'/api/mcp/servers')).json();
+const expected=new Map([
+  ['ha_apporo_odoo_ro','http://127.0.0.1:8093/mcp'],
+  ['ha_woow_prod_odoo_ro','http://127.0.0.1:8094/mcp'],
+]);
+for (const server of managed.servers.filter(server=>expected.has(server.name))) {
+  assert.equal(server.url,expected.get(server.name));
+  assert.equal(server.enabled,true);
+  expected.delete(server.name);
+}
+assert.equal(expected.size,0,'managed MCP entries were not installed');
 const edition=await (await fetch(base+'/api/edition')).json();
 assert.equal(edition.edition,'oss');
 const unpaired=await fetch('http://127.0.0.1:8080/api/config');
