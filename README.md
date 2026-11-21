@@ -2,7 +2,7 @@
 
 基於 OpenMausBot 開源專案，將 AI 團隊、Claude Code／Codex／OpenAI 相容模型、瀏覽器與文件工具封裝為獨立的 HAOS add-on。
 
-目前是開發候選 `0.1.7-rc.8`。這個程式庫集中此前已做的 HA 實作；正式 GHCR 映像與 HA 商店發布尚未完成，不能把此候選當成已通過完整商用驗收的版本。原 HA 安裝已從 `0.1.4` 更新至完整 `0.1.7-rc.7`，開啟側欄並完成主機重啟；來源仍是測試 registry。rc.8 的寄信修正需以後續映像驗收紀錄為準。
+目前是開發候選 `0.1.7-rc.8`，已透過外部預建映像更新原 HA 安裝，開啟側欄與自動啟動。rc.8 的實際 HA 登入、17 頁導覽、附件／串流及真實模型圖片對話已通過；主機重啟與限定並行負載在前一版 rc.7 完成。來源仍是測試 registry；正式 GHCR 映像與 HA 商店發布尚未完成，不能把此候選當成已通過完整商用驗收的版本。
 
 本外掛不依賴 PaaS chart、Odoo 平台或 Odoo MCP。一般 MCP 設定能力由 OpenMausBot 提供；不預設任何 MCP 端點。MCP 整合由使用者提供資訊後另行實測。
 
@@ -14,7 +14,7 @@
 
 填入 email 不代表已啟用寄信。`signin_relay_url` 和密碼欄位 `signin_relay_token` 可接公司 Mailcow 代寄服務，採用既有登入信契約；網址須為 HTTPS 並以 `/api/woowtechbot/signin-mail` 結尾。若該精確路徑另受 Cloudflare Access Service Auth 保護，可成對填入 `signin_access_client_id`／`signin_access_client_secret`；只填一項、未完整設定 relay、含 CR/LF 或超出合理長度都會在啟動時拒絕。格式接受 Cloudflare 新舊可用的 header-safe credential，不限定 64 位十六進位。
 
-Cloudflare 兩個 header 與 `Authorization: Bearer <signin_relay_token>` 分開；Service Auth 只通過邊界，Odoo 專用權杖仍由 origin 驗證，兩者不可互換。client 不跟隨 redirect，避免把任一憑證送到登入頁或其他 origin。寄件名稱、地址和內容由公司代寄端固定，HA 不保存公司的 SMTP 密碼。三個秘密會隨 HA 選項與備份保存，請保護備份；它們不會出現在應用設定 API，也不注入 bot 的子程序環境變數。尚須核發綁定本台 HA 的寄信權杖、限定 path 的 CF Service Token 及主機資料，不能借用其他 PaaS 服務的權杖。目前測試只使用本機 HTTP／fetch 替身；實際 Cloudflare Access 與 Mailcow 送達仍未驗收。未配置寄信時會提供配對，不會改用上游帳號服務代寄。
+Cloudflare 兩個 header 與 `Authorization: Bearer <signin_relay_token>` 分開；Service Auth 只通過邊界，Odoo 專用權杖仍由 origin 驗證，兩者不可互換。client 不跟隨 redirect，避免把任一憑證送到登入頁或其他 origin；只有 JSON 的 `ok: true` 才算成功，登入 HTML 或假成功回應均拒絕。寄件名稱、地址和內容由公司代寄端固定，HA 不保存公司的 SMTP 密碼。三個秘密會隨 HA 選項與備份保存，請保護備份；它們不會出現在應用設定 API，也不注入 bot 的子程序環境變數。尚須核發綁定本台 HA 的寄信權杖、限定 path 的 CF Service Token 及主機資料，不能借用其他 PaaS 服務的權杖。完整 rc.8 已通過真實應用連本機 HTTPS 郵件替身的四階段測試；實際 Cloudflare Access 與 Mailcow 送達仍未驗收。未配置寄信時會提供配對，不會改用上游帳號服務代寄。
 
 模型帳號由使用者在應用中設定。需要修正相容服務的預設短輸出上限時，可開啟 `llm_gw_enabled`，填寫 `llm_gw_upstream` origin，在應用的模型設定選用 `http://127.0.0.1:8092/v1`，並依模型調整 `llm_gw_max_tokens`。金鑰在應用中設定，不填在閘道網址。
 
