@@ -50,8 +50,19 @@ def main():
             password = ''
             page.locator('input[name="password"]').press('Enter')
             page.locator('ha-sidebar').wait_for(state='visible')
-            tokens = page.evaluate("JSON.parse(localStorage.getItem('hassTokens'))")
-            refresh = tokens['refresh_token']
+            stage = 'session_tokens'
+            tokens = page.evaluate("""() => {
+              for (const storage of [window.localStorage, window.sessionStorage]) {
+                const raw = storage.getItem('hassTokens');
+                if (raw) return JSON.parse(raw);
+              }
+              const data = document.querySelector('home-assistant')?.hass?.auth?.data;
+              return data ? {access_token: data.access_token,
+                refresh_token: data.refresh_token} : {};
+            }""")
+            refresh = tokens.get('refresh_token')
+            if not refresh:
+                raise RuntimeError('HA browser refresh token was not available for cleanup')
             stage = 'iframe_auth_contract'
             evidence['checks']['auth_contract'] = page.evaluate("""() => {
               const hass=document.querySelector('home-assistant')?.hass;
@@ -75,6 +86,11 @@ def main():
         except Exception as error:
             evidence['failure_type'] = type(error).__name__
             evidence['failure_stage'] = stage
+            evidence['failure_url'] = page.url
+            try:
+                evidence['failure_page'] = page.locator('body').inner_text()[:500]
+            except Exception:
+                pass
         finally:
             password = ''
             if refresh:
