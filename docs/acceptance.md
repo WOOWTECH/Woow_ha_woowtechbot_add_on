@@ -14,7 +14,7 @@
 
 `0.1.7-rc.9` 已由外部 builder 建置並發布 GitHub release；HA 實際運行的 image config digest 為 `sha256:79e815ba8b0f7048b22f311976987678e0262da0eaf9c9dca089bc531bdd9c3f`，OCI index digest 為 `sha256:d3593d386beb3c23b7afa0a0a8a30d3322a330bc55d777db23d50a3cb705a72e`。原 `local_woowtechbot` 已升到 rc.9，側邊欄、boot auto、外部 `https://woowtechbot-ha.woowtech.io` 都啟用；公開健康端點回 200。
 
-真實 HA 帳號登入後，側邊欄管理頁完成管理員身分核對、瀏覽器與手機配對 payload、QR／deep link、重產與取消、舊碼拒絕、剪貼簿、真實表單登入與 session 撤銷。手機部分只驗協定與 QR，沒有把瀏覽器模擬當成原生 App 已通過。Published Apps 經 HA Ingress 及獨立 CF 網址驗證 HTML／Office MIME、CSP opaque sandbox、GET／HEAD 邊界、外掛重啟保存及刪除後 404；測試內容已清除。
+真實 HA 帳號登入後，側邊欄管理頁完成管理員身分核對、瀏覽器與手機配對 payload、QR／deep link、重產與取消、舊碼拒絕、剪貼簿、真實表單登入與 session 撤銷。另建立真實 `system-users` 暫時帳號，確認普通使用者看不到外掛側邊欄且在 Ingress 前即被拒絕；測試 session 與帳號均已刪除。手機部分只驗協定與 QR，沒有把瀏覽器模擬當成原生 App 已通過。Published Apps 經 HA Ingress 及獨立 CF 網址驗證 HTML／Office MIME、CSP opaque sandbox、GET／HEAD 邊界、外掛重啟保存及刪除後 404；測試內容已清除。
 
 HA 已設定專用公司端權杖，不搬用 SMTP 密碼。真實 email start 回 200，woow_prod 代寄紀錄結果為 `sent`，證明 HA → 公開 Odoo relay → Odoo → Mailcow SMTP 已接受；收件匣送達與八碼單次登入仍需收件者確認，兩者分開記錄。
 

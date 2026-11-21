@@ -49,10 +49,16 @@
     "test_app_session_revoked": true,
     "test_ha_refresh_sessions_revoked": true,
     "post_host_reboot_ha_login": true,
+    "real_non_admin_login": true,
+    "non_admin_sidebar_hidden": true,
+    "non_admin_denied_before_ingress": true,
+    "temporary_non_admin_session_revoked": true,
+    "temporary_non_admin_user_deleted": true,
     "evidence": {
       "ha-admin-rc9-20261121.json": "8a4962cfad0bd3e9a0a25a73a44c9eaceb7217be4f1a6e2d5b7540a9ab8b69a6",
       "ha-admin-rc9-post-host-reboot-20261121.json": "9f20469502007ec78c51d56477141b64affd512d3664d2bbf6a3853bcde1813e",
       "ha-pairing-rc9-20261121.json": "9610d5b32593cba7d77515999b03cab60694e82f0e394d48aa76491e74914ece",
+      "ha-non-admin-rc9-20261121.json": "1b51c32bfa1bffa7cf393664d9c88cbb684251113fc9533fbab9c63496c0f24d",
       "ha-published-apps-rc9-pre-restart-20261121.json": "8247ab893c2038aabeb128da4f19b12966e784ff696e8523f4d3d02b21759eac",
       "ha-published-apps-rc9-post-restart-20261121.json": "57220bb99b5f6cc54512194381b3db62bdfc5f997af7f5799eab130e53d2ea65"
     }
@@ -173,6 +179,8 @@
     "pending_pairing_codes_removed_or_consumed": true,
     "test_app_sessions_revoked": true,
     "test_ha_refresh_sessions_revoked": true,
+    "temporary_non_admin_session_revoked": true,
+    "temporary_non_admin_user_deleted": true,
     "live_load_files_removed": true,
     "live_load_session_revoked": true,
     "user_bot_count_unchanged": true
@@ -181,7 +189,6 @@
     "native OpenMausBot phone app scan, idle reconnect and operation on a physical phone",
     "final inbox receipt and one-time-code login; user must confirm receipt or provide the code during its validity window",
     "real Claude Code and Codex subscription login recovery on rc.9; no live credential files were available",
-    "non-admin real HA account",
     "maximum-capacity or long-duration load testing",
     "public GitHub repository and public GHCR distribution; both are currently private and require an explicit visibility decision",
     "MCP integration, which the user deferred until MCP information is provided"

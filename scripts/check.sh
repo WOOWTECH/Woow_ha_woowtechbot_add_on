@@ -16,7 +16,7 @@ node --test addon/test-ingress-path.cjs addon/test-gateway.mjs addon/test-admin-
 node --experimental-strip-types --test frontend/test-runtime.mjs
 python3 -m unittest discover -s patches -p 'test_*.py'
 python3 -m py_compile scripts/prepare-source.py
-python3 -m py_compile scripts/check-ha-admin-live.py scripts/test-ha-pairing-live.py
+python3 -m py_compile scripts/check-ha-admin-live.py scripts/test-ha-pairing-live.py scripts/test-ha-non-admin-live.py
 bash -n scripts/build.sh
 bash -n scripts/verify-image.sh
 bash -n scripts/test-candidate-browser.sh
