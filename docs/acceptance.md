@@ -10,6 +10,10 @@
 
 單元測試、模擬 Supervisor、精簡入口映像均不得算成完整商用驗收。
 
+## 2026-11-22 rc.13 Android MCP 續測
+
+使用者重新提供 Mika 後，原生 App 已從既存連線切到真 HA，未知回覆讀回、原生 UI 真收發、Settings 背景返回及 HA 通知未讀轉已讀均有實機與伺服器交叉證據。Android Chrome 的發布頁 module／相對 JSON、計算、草稿 reload／新分頁保存通過；這不是原生 App 內嵌網頁或 Android 系統通知點擊的證據。完整範圍與未驗項見[rc.13 Android 實機續測](rc13-android-mika-live-acceptance.md)，不回填為先前 rc.11／rc.12 的重測。
+
 ## 2026-11-22 rc.12 Codex 真實登入、重啟與冷還原
 
 原安裝維持 rc.12 同一映像。使用者完成官方裝置登入後，Codex CLI 0.170.0 使用 `gpt-6-luna` 的四階段真實回覆通過；另以應用中的專用 bot 驗證重啟前、Supervisor 重啟後及 partial cold restore 後回覆精確 nonce。沒有複製其他主機的憑證，也沒有用登入狀態取代模型驗收。

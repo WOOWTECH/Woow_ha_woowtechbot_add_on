@@ -49,4 +49,4 @@ python3 scripts/test-installed-published-origin-live.py \
 
 首次驗收腳本曾把 HA query 的等價編碼當成失敗，已改為比較解碼後的有序參數，另保留 bot CF 的逐字轉址檢查。暫存 project 在重啟後消失時，上游契約會清空 published-app 的 bot 身分；清理改用本輪記錄的精確 app ID，並核對 title、工具回傳 URL 及原有 ID 集合，未依空身分刪除其他作品。
 
-原生 Android 的 HA 連線選擇、發布頁手機操作、QR／通知點擊／行動網路，以及 rc.13 整機重啟與完整災難還原，沒有在本輪重測。GitHub／GHCR 保持私有，仍不標成完整商用驗收。
+本輪未測原生 Android。其後使用者重新提供 MCP，已補上 HA 原生連線選擇、聊天、背景返回，以及 Android Chrome 發布頁的 module／JSON／計算與草稿 reload／新分頁保存，見[手機實機續測](rc13-android-mika-live-acceptance.md)。QR／通知點擊／行動網路，以及 rc.13 整機重啟與完整災難還原仍未測。GitHub／GHCR 保持私有，仍不標成完整商用驗收。
