@@ -1,6 +1,6 @@
 # HA 首次登入與手機配對
 
-`0.1.7-rc.4` 起已實作管理設定、瀏覽器配對、手機 App 配對三頁，參考使用者指定的 [PaaS 預覽](https://omnigent.woowtech.io/c/5945246d0d0a468fae32fb1105f574ec?file=work%2Fwoowtechbot-paas-20261119%2Fpreview%2Fwoowtechbot-pairing-preview.html&message=codex_01a1f814-ca20-7b82-a4ec-6a6e7512baab)。此為 HA 獨立功能，不依賴 PaaS 發布。真實 HA、公司 Mailcow 收件匣與一次性驗證碼登入都已完成；原生手機 App 仍待實機驗收，詳見 [驗收範圍](acceptance.md)。
+`0.1.7-rc.4` 起已實作管理設定、瀏覽器配對、手機 App 配對三頁，參考使用者指定的 [PaaS 預覽](https://omnigent.woowtech.io/c/5945246d0d0a468fae32fb1105f574ec?file=work%2Fwoowtechbot-paas-20261119%2Fpreview%2Fwoowtechbot-pairing-preview.html&message=codex_01a1f814-ca20-7b82-a4ec-6a6e7512baab)。此為 HA 獨立功能，不依賴 PaaS 發布。真實 HA、公司 Mailcow 收件匣與一次性驗證碼登入都已完成；原生手機 App 的已驗證項目與剩餘範圍見下方「手機連線」，整體範圍見 [驗收範圍](acceptance.md)。
 
 ## 第一次使用
 
@@ -16,7 +16,17 @@
 
 先設定 `public_url` 為手機可達的 woowtechbot 獨立入口，例如可信區網或 VPN 中的 `http://主機:18799`，或有 TLS 的反向代理網址。不能使用 HA Ingress 的臨時子路徑。
 
-手機頁在本機編碼 `openmausbot://pair?...` 專用 QR 與 deep link，供 MausBot 原生 App 連線；沒有把配對憑證交給第三方 QR 服務。未設定獨立入口時，手機配對按鈕會停用。原生 App 的真實掃碼、閒置重連及手機畫面仍待實機驗收。
+手機頁在本機編碼 `openmausbot://pair?...` 專用 QR 與 deep link，並提供唯讀的「伺服器網址」與 12 字元「配對碼」、各自的複製按鈕；沒有把配對憑證交給第三方 QR 服務。網址只取 HA 外掛已設定的 `public_url`，前端要求完整 HTTP(S) origin，不接受相對網址、非根路徑、查詢或錨點，不採用 invite 內的地址。配對碼沿用同一次手機配對，移除顯示用連字號與空白、轉為大寫後，必須符合固定上游的 12 字元 alphabet（`23456789ABCDEFGHJKLMNPQRSTUVWXYZ`）；異常資料會拒絕並清除，不顯示或複製。不另外產生瀏覽器配對。未設定獨立入口時，手機配對按鈕會停用。
+
+MausBot 2.0 手動配對步驟：
+
+1. 在 HA 手機頁按「產生手機配對」。
+2. 在 App 的伺服器地址欄（提示 `cloud.example.com`），填入 HA 手機頁的「伺服器網址」。使用 woowtechbot 的獨立入口，不是 HA Ingress 網址，也不是 `openmausbot://pair?...`。
+3. 將同一手機頁的 12 字元配對碼填入 App 的配對碼欄，再按「連線」（Connect）。
+
+QR、deep link 與手動欄位共用同一次配對，只能兌換一次。到期、取消、服務回報已耗用或失去 HA 驗證時，前端會清空網址及配對碼，停用複製按鈕並清除 QR／deep link；頁面離開時也會清除。取消只撤銷待用配對，不會登出已登入裝置。切換為手動輸入不必重新產生配對碼。欄位不寫入日誌或瀏覽器儲存；已由使用者複製的系統剪貼簿內容不會由頁面自動清除。
+
+2026-11-22 主線已在 Pixel Tablet／Android 16（SDK 36），使用官方 [Google Play MausBot](https://play.google.com/store/apps/details?id=com.openmausbot.companion) 2.0.0（20000，`com.openmausbot.companion`，安裝來源 `com.android.vending`）實測：原始 invite 無法啟用「連線」，且未顯示格式錯誤；將 HTTPS 伺服器網址填入伺服器地址欄（提示 `cloud.example.com`），並在配對碼欄填入同一次 12 字元碼即成功，原生聊天回覆正確測試 nonce，返回再開仍保留登入。這項觀察不能證明 App 已變更 link 協定或確認解析失敗根因。這次尚未驗證真實 QR 掃碼與 deep-link 啟動；背景、鎖屏及手機生命週期另由主線驗收。本次新增的 HA 手動欄位仍須整合部署後驗收；本機合成 UI／portal 測試不算手機實機通過。
 
 瀏覽器「開啟並配對」留在 HA iframe；複製連結優先使用已設定的獨立入口。沒有獨立入口時，複製出的 HA 連結仍需要在另一個瀏覽器先登入同一台 HA，亦可改用配對碼。
 

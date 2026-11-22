@@ -24,7 +24,7 @@ node --test addon/test-mail-settings.cjs addon/test-hosting-settings.cjs addon/t
 node --test addon/test-odoo-mcp-readonly.mjs
 node addon/test-hosting-relay.mjs
 node addon/test-proxy.cjs
-node --test addon/test-ingress-path.cjs addon/test-gateway.mjs addon/test-admin-email.cjs addon/test-ha-admin.cjs addon/test-pairing-portal.cjs addon/test-pairing-transport.cjs frontend/test-transform.mjs
+node --test addon/test-ingress-path.cjs addon/test-gateway.mjs addon/test-admin-email.cjs addon/test-ha-admin.cjs addon/test-pairing-portal.cjs addon/test-pairing-ui.cjs addon/test-pairing-transport.cjs frontend/test-transform.mjs
 node --experimental-strip-types --test frontend/test-runtime.mjs
 python3 -m unittest discover -s patches -p 'test_*.py'
 python3 -m py_compile scripts/prepare-source.py

@@ -99,6 +99,7 @@ main, section, .card, .secret, .notice { min-width: 0; display: flex; flex-direc
 .connection .button { flex-shrink: 0; }
 .secret { padding-top: var(--space-2); }
 .pairing-code { width: 100%; min-width: 0; min-height: 56px; padding: var(--space-4); border: 1px solid var(--line); border-radius: var(--radius); background: var(--ww-gray); color: var(--text-primary); font-family: var(--font-title); font-size: clamp(18px, 3vw, 24px); font-weight: 500; font-variant-numeric: tabular-nums; letter-spacing: .04em; }
+.pairing-address { font-size: 16px; letter-spacing: normal; }
 .expiry { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-5); font-size: 14px; }
 .countdown { font-variant-numeric: tabular-nums; color: var(--ww-black); font-weight: 500; }
 .pairing-actions { padding-top: var(--space-4); border-top: 1px solid var(--line); }
