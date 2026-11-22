@@ -29,6 +29,7 @@ node --experimental-strip-types --test frontend/test-runtime.mjs
 python3 -m unittest discover -s patches -p 'test_*.py'
 python3 -m py_compile scripts/prepare-source.py
 python3 -m py_compile scripts/check-ha-admin-live.py scripts/test-ha-pairing-live.py scripts/test-ha-non-admin-live.py
+python3 -m py_compile scripts/pr7_pairing_ui_overlay.py scripts/test_pr7_phone_manual_live.py scripts/test_pr7_phone_manual_active_live.py scripts/test_pr7_phone_manual_expiry_live.py
 bash -n scripts/build.sh
 bash -n scripts/verify-image.sh
 bash -n scripts/test-candidate-browser.sh

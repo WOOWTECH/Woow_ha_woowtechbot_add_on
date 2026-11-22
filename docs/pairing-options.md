@@ -30,6 +30,8 @@ QR、deep link 與手動欄位共用同一次配對，只能兌換一次。到�
 
 瀏覽器「開啟並配對」留在 HA iframe；複製連結優先使用已設定的獨立入口。沒有獨立入口時，複製出的 HA 連結仍需要在另一個瀏覽器先登入同一台 HA，亦可改用配對碼。
 
+11/22 後續已用隔離 HA 管理員，在真後端驗證新欄位的產碼、真正剪貼簿、取消後舊碼拒絕、兌換後清除與手機尺寸；PR #7 已合併，實機映像仍為 rc.11。詳見[配對頁真 HA 整合](pairing-ui-live-acceptance.md)。Android 的通知與背景連線設定另外見[通知指南](android-notifications.md)，不需要填寄信欄位。
+
 ## 管理員授權
 
 Ingress 只接收 Supervisor 位址的流量，並驗證設定的 Host／Origin／Ingress prefix。取碼 API 另要求同源請求、自訂操作標頭及目前 HA 使用者的短效 access token；後端連到固定 `ingress_origin` 的 Core WebSocket，以 `auth/current_user.is_admin` 判斷，每次請求重新查驗。
