@@ -104,3 +104,10 @@ starting another model turn. These are acceptance-only changes.
 The private rc.11 GHCR image was also downloaded into a fresh OCI layout;
 all 30 layers and the config passed descriptor-size and full SHA-256 checks.
 This authenticated download does not establish anonymous/public distribution.
+
+- 0.1.7-rc.12 carries the tested manual phone pairing fields and adds
+  `Cache-Control: no-store, no-transform` to successful published HTML GET/HEAD
+  responses. This asks edge services not to inject script into opaque-origin
+  sandbox pages; the sandbox, method restrictions and non-HTML/error cache
+  policy remain unchanged. Real CF Web GUI / PaaS Security Access acceptance
+  is recorded separately from local HTTP regression and image verification.
