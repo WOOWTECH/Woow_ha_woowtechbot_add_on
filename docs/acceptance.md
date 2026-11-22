@@ -6,9 +6,17 @@
 
 截至 2026-11-21，原安裝已更新到 `0.1.7-rc.11`。rc.9 的固定映像、GitHub release、真實 HA 側欄、獨立 Cloudflare 網址、Published Apps、公司 Mailcow 收件匣驗證碼登入、Supervisor 局部備份還原、整台 HA 主機重啟及限定並行負載均已驗證。rc.10 已發布並安裝，資料與 bot 身分保持相同；啟用兩個 MCP 選項時抓到隔離子程序缺少 PATH 的啟動缺陷。rc.11 完成最小修正、完整映像與真端點候選驗證後，已發布並升級原安裝；兩個端點、重啟與 Supervisor 冷還原均已通過。
 
-11/22 已補完 Claude 真實訂閱恢復及公開 CF 手機協定續接。仍須外部條件才能完成：原生手機 App 實機掃碼與閒置重連、Codex 額度恢復或本人選擇另一個可用帳號後的實測，以及 GitHub／GHCR 分發決策後的商店安裝／升級／回復。Mailcow 真實收件匣、管理員 session、登出與單次代碼不可重用均已完成；兩個選填 Odoo MCP 的 rc.11 實機安裝、重啟及還原驗收也已完成。
+11/22 已補完 Claude 真實訂閱恢復及公開 CF 手機協定續接。仍須外部條件才能完成：原生手機 App 實機掃碼與閒置重連、Codex 額度恢復或本人選擇另一個可用帳號後的實測，以及 GitHub／GHCR 公開範圍定案後的對應分發驗收。隔離私有商店安裝／升級／還原已在下方補驗。Mailcow 真實收件匣、管理員 session、登出與單次代碼不可重用均已完成；兩個選填 Odoo MCP 的 rc.11 實機安裝、重啟及還原驗收也已完成。
 
 單元測試、模擬 Supervisor、精簡入口映像均不得算成完整商用驗收。
+
+## 2026-11-22 後續獨立補驗
+
+這輪不改 rc.11 runtime。私有 GHCR 的 30 個映像層已完整下載至全新 OCI 目錄，約 2.7 GB，所有大小及 SHA-256 符合，config digest 與實機一致；仍未更改或驗收公開匿名分發。公開 CF SSE 在關閉連線期間經可信 loopback 建立、改名、刪除專用 bot，重連後真正補回 4 筆事件；8 項游標／順序／邊界檢查通過。專用 session 撤銷、pairing 與 bot 清理均由公開拒絕及 loopback 雙重確認。原生手機畫面與生命週期仍未測。
+
+在 woowtech HA 加入臨時私有測試 Git 商店，Supervisor 明確回 `build=false`，以既有完整映像安裝獨立 `ca3d5966_woowtechbot`（rc.10、manual、無對外 port、無帳號／MCP／relay）。建立 marker 與冷備份 `4d733918` 後更新同一商店至 rc.11，健康及 marker 均保留。刻意改 marker，再經 Supervisor restore job `734a7f0c448e474ca38979754bf40eab` 還原，工作完成且零 errors，版本／映像回 rc.10、marker 回到備份值。這是實際 Supervisor 流程，使用內網 Git 與現有本機 registry；公開 GitHub／GHCR 存取、任意跨版本相容與原安裝不同 ID 搬遷不在本次通過範圍。
+
+臨時商店、外掛、備份與 HTTP 容器均移除；四個既有回復點全保留。原 `local_woowtechbot` 仍是 rc.11、healthy、auto、Ingress 啟用、零 OOM／RestartCount，容器自 11/22 07:16 台北起未變。唯讀 Codex quota 查詢確認週額度 0%，回報重置 11/28 12:41:58 台北；5 小時視窗未知，沒有重跑模型。完整結果見 [獨立補驗證據](validation/independent-ha-acceptance-20261122.json)。
 
 ## 2026-11-22 rc.11 訂閱恢復與公開手機協定
 

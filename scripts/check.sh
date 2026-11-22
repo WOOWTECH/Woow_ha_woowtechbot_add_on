@@ -9,6 +9,9 @@ python3 scripts/test-release-inputs.py
 python3 -B scripts/check-distribution.py --self-test
 python3 -B scripts/check-distribution.py
 node --test scripts/test-engine-auth-recovery.test.mjs scripts/test-phone-reconnect-live.test.mjs scripts/test-installed-engine-application.test.cjs
+node --test scripts/test-phone-event-replay.test.mjs scripts/check-codex-quota.test.cjs
+node --check scripts/test-phone-event-replay.mjs
+node --check scripts/check-codex-quota.cjs
 node --check scripts/test-installed-engine-application.cjs
 python3 -m py_compile scripts/prepare-store-distribution.py
 node --check addon/launcher.cjs

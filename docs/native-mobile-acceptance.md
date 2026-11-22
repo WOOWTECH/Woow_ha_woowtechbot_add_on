@@ -105,3 +105,50 @@ git diff --check
 fixture 使用獨立的 loopback HTTP server 與純合成 session，無法連公開 HA。覆蓋正常重連、錯誤端點／identity、匿名繞過、非 bearer、過期／漂移 session、缺 hello／ping、壞 cursor／JSON、提前關閉、resume 不成立、header 被忽略、假 logout、撤銷後 SSE 仍可讀、gateway 拒絕不能代替撤銷證據、配對／logout 回應遺失、獨立 recovery、取消清理及 argv／輸入脫敏。測試結果僅驗證驗收程式本身，不能抵銷上方實機缺口。
 
 2026-11-22 既有本機結果：Node `v22.23.4`，合成自測 **29／29 通過、0 failure、0 skip**；語法與新增檔案 whitespace 檢查通過。合成測試已納入 CI；真實公開 HA 協定結果另列於上方，不以 fixture 冒充實機。
+
+## 受控 missed-event replay：父代理編排契約
+
+新增 [scripts/test-phone-event-replay.mjs](../scripts/test-phone-event-replay.mjs) 與獨立的 [合成測試](../scripts/test-phone-event-replay.test.mjs)。這是另一個 probe，不重跑已通過的 idle／空事件 resume。父代理已於 11/22 在原 rc.11 的公開 CF 網址執行 live replay；worker 只負責收訊程式與合成測試。
+
+固定上游的 `server/index.ts:4503` 與 `server/host/bot-frames.ts` 會將建立／改名轉成 `kind: bot`，刪除轉成 `kind: bot.deleted`；`broadcast` 對這些 frame 寫入 SSE `id` 與 payload `seq` 並保留 replay。最小方案只需一個全新 bot，不需 room、訊息、turn、routine 或模型呼叫。`server/routes/bots-create.ts` 接受自訂新 `id` 時會使用 `seedMessages: false`；這點很重要，因為一般建立流程的 setup greeting 可能由 `setup-suggestions.ts` 觸發模型側工作。
+
+父代理先產生全新 `ha-phone-replay-<UUID>` 作為 marker、bot ID 與專用 session label，透過可信 HA loopback 配置本次專用 admin bearer。`server/bot-visibility.ts` 會按目前可見性過濾 member replay；在同一離線窗口已刪掉的 bot 可能不再可見，所以此方案在發出控制指令前就要求 admin scope。不能沿用既有使用者 session。token 與 HA identity 從 stdin 或 `PHONE_EVENT_REPLAY_INPUT_JSON` 提供，不放 argv，不複製其他主機憑證。
+
+stdin 使用逐行 JSON（NDJSON），第一行 config 範例如下，尖括號需由父代理替換，勿將真實輸入保存成一般證據檔：
+
+```json
+{"mode":"live","sessionToken":"omb_sess_<43個base64url字元>","expectedEnvironmentId":"<可信HA獨立取得的值>","marker":"ha-phone-replay-<UUID>"}
+```
+
+父代理以 Node child process 的 pipe 保持 stdin 開啟，讀取 stdout 每一行。receiver 只 GET `/api/auth/session` 與 `/api/events?screens=off&frames=thread`，live origin 固定為上述公開 HTTPS。它核對專用 label／admin／HA identity，讀初始 hello 游標，destroy 串流並等到本地 close 後，才輸出以下控制訊息；實際訊息會包含完整的 `create` 與 `rename` body：
+
+```json
+{"type":"control","protocol":"woowtechbot.phone-event-replay.control.v1","phase":"disconnected","marker":"ha-phone-replay-<UUID>","botId":"ha-phone-replay-<UUID>"}
+```
+
+父代理收到此訊息後，才透過既有授權的 HA 可信 loopback 依序操作：
+
+1. `POST /api/bots`，body 使用 control 的 `create`：`id` 等於 marker、名稱為 `<marker>-created`、`useDefaults: false`，settings 為 `helperModel: false`、`computer: off`、`approvalMode: ask`、`mcpServers: []`、`browser: false`、`composio: false`。需確認 HTTP 201 與回傳 ID／名稱精確相符；衝突時停止，不改既有 bot。必要時可指定已核准的 modelSelection 作為靜態設定，不送模型請求。
+2. 僅對剛建立的同一 ID `PATCH /api/bots/<marker>`，body 使用 control 的 `rename`，只有 `name: <marker>-renamed`；確認回應相符。
+3. 核對仍是本次 ID／marker，再 `DELETE /api/bots/<marker>`，並從可信 HA 查詢確認該 ID 不存在。不觸碰其他 ID，不列出／記錄原 bot 內容。
+4. 向同一 receiver stdin 送一行以下 ack；這是父代理的控制操作聲明，實際漏接事件仍須由 receiver 驗證。
+
+```json
+{"type":"mutations_complete","protocol":"woowtechbot.phone-event-replay.control.v1","marker":"ha-phone-replay-<UUID>","created":true,"renamed":true,"deleted":true,"botAbsentConfirmed":true,"noModelRequested":true}
+```
+
+若任一操作失敗，不可送成功 ack；父代理應中止 receiver，並在自己的 finally 檢查／刪除本次 bot、撤銷本次專用 session，保留脫敏失敗結果。receiver 不建立資源、不寫 HA、不呼叫 logout 或任意 session DELETE；所有結果固定列 `sessionCleanup: PARENT_REQUIRED`，父代理須另證明撤銷。控制等待預設 120 秒、SSE 等待 40 秒、單次 HTTP 15 秒，可用 `controlTimeoutMs`、`eventTimeoutMs`、`requestTimeoutMs` 設定，上限均為 300 秒。不要在交換期間重啟服務、切換 audience 或改 CF；buffer 遺失時應失敗，不降級為空 resume 通過。
+
+receiver 使用保存的 `Last-Event-ID` 重連後，必須取得 `resumed: true`，且真正重播自己 marker 的 created、renamed、deleted。每一個自己的事件都須具備有效 event id、payload seq 相同、同一 stream id、`savedSeq < eventSeq <= reconnectHelloSeq`、觀察到的 ID 唯一且順序正確，最後再取得 ping 作為本次串流的 drain 證據。建立流程可能合法產生數個相同 created 名稱、不同 event id 的 `bot` frame，故接受這些連續同狀態 frame；不接受同 event id 重複。這些條件可排除只有 hello、錯 bot ID、錯 marker、漏事件或重連後才出現的 live 事件。
+
+上游沒有 bot ID 的 server-side SSE filter，wire 上仍會收到共用事件。receiver 的選取式 JSON parser 只解碼 routing kind／ID；只有自己的 ID 才解碼 name、busy、seq。其他 bot 的名稱、訊息、憑證與巢狀內容只掃過 JSON 結構，立即捨棄，不保存／輸出內容。結果只列自己的 transition、event id、seq、隨機 marker 與檢查布林，沒有完整 frame、token、session／environment id 或遠端原始錯誤。
+
+stdout 為 control 加最後 `type: result` 的 NDJSON；`result` 固定 **`protocol_only`**，另由 `status: PASS|FAIL` 判定、失敗時 exit 1。合成 fixture 明列 `mode: synthetic`、`evidenceClass: synthetic/protocol-fixture`；只有父代理真正執行公開 HA 才是 live 證據。`nativeMobileAcceptance` 一律 **`NOT_TESTED`**。即使受控 replay 通過，也只證明這個有限窗口內自己的事件補送；不代表原生 App 顯示／儲存、手機生命週期、無界 exactly-once 或獨立模型用量稽核已通過。
+
+本次新 probe 的本機合成自測 **35／35 通過、0 failure、0 skip**，含 stdin NDJSON 編排、受控事件、非 admin 提前拒絕、錯 marker、遺失／重複／錯序事件、超出重連邊界的 live 事件、私密內容捨棄與取消／逾時；語法及 whitespace 檢查通過。未重跑既有 idle 測試，未連 HA、呼叫真模型、commit 或 push。
+
+### 2026-11-22 公開 HA 執行結果
+
+真正關閉串流後，父代理經原 HA loopback 建立、改名、刪除本次 UUID bot，未發送 turn。斷線窗口 2,151 ms；保存游標 80，重連 hello 邊界 85，收到自己的事件 81、82（建立）、83（改名）、85（刪除）。四筆均在保存游標之後、重連邊界之內，ID 唯一且順序正確，最後收到 ping。序號 84 不屬於本 probe 的觀察範圍，不把全域跳號當成漏訊息。
+
+結果為 `status: PASS`／`result: protocol_only`。8 項 replay 檢查通過；公開 logout 後舊 token 的 session 與 SSE 都回 401，可信 loopback 再確認測試 bot、session、pairing 已移除，原本 1 個 bot 身分保持一致。這證明此有限斷線窗口的 server-side 事件補送，沒有證明手機鎖屏／切網路、原生 App 畫面或離線聊天訊息顯示。脫敏完整結果在 [獨立補驗證據](validation/independent-ha-acceptance-20261122.json)。

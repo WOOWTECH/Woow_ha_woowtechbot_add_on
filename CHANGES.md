@@ -94,3 +94,13 @@ remains pending; the existing Codex login is valid but model calls hit the
 account usage limit. GitHub and GHCR remain private pending a distribution
 decision. These acceptance tooling and documentation changes do not alter the
 rc.11 runtime image.
+
+Further 2026-11-22 acceptance verified actual missed bot-event replay across
+the public CF endpoint, and a separate private Supervisor store installation,
+rc.10-to-rc.11 update, and cold restore back to rc.10. Temporary resources were
+removed; the original rc.11 service and its backups were preserved. A bounded
+read-only Codex quota probe confirmed an exhausted weekly window without
+starting another model turn. These are acceptance-only changes.
+The private rc.11 GHCR image was also downloaded into a fresh OCI layout;
+all 30 layers and the config passed descriptor-size and full SHA-256 checks.
+This authenticated download does not establish anonymous/public distribution.

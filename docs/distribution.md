@@ -1,13 +1,13 @@
 # HA 商店與映像分發
 
-基準 `a0119dc818159a54113f24c3e1a31f7f3b31289a`／`0.1.7-rc.11`。本次保持 visibility，不發布、不建置、不修改 HA／CF／帳號。
+基準 `a0119dc818159a54113f24c3e1a31f7f3b31289a`／`0.1.7-rc.11`。維持 visibility，不發布、不建置、不變更原 HA 安裝／CF／帳號；11/22 後續在同一 HA 使用獨立臨時外掛補驗 Supervisor 商店流程。
 
-**已確認 repo 與 GHCR package 存在且均為 private，rc.11 已發布的 digest 與原安裝驗收紀錄一致。** 若選擇公開匿名分發，目前的 private 存取政策必須先由使用者決定；維持 private 也是可選交付方式。尚缺的是乾淨客戶端拉取與實際商店流程的驗收證據。
+**已確認 repo 與 GHCR package 存在且均為 private，rc.11 已發布的 digest 與原安裝驗收紀錄一致。** 若選擇公開匿名分發，目前的 private 存取政策必須先由使用者決定；維持 private 也是可選交付方式。實際私有商店流程與經授權的 GHCR 全新 OCI 完整下載已在 11/22 補驗；公開分發及原安裝跨 ID 遷移仍須分別驗收。
 
 | 分類 | 具體事實與影響 |
 | --- | --- |
 | 公開匿名分發的存取條件 | 現況 private，不能宣稱已提供公開匿名 repo／package 存取。由使用者選定 public／private 範圍，這不是本次可自行變更的設定。 |
-| 未完成的預建映像驗收 | 乾淨客戶端完整 GHCR 拉取、Supervisor 加入商店、商店安裝／更新／rollback 尚未完成。package 存在性與 rc.11 發布 digest 已確認，不列為缺口。 |
+| 未完成的預建映像驗收 | 隔離 Supervisor 的私有商店加入／安裝／更新／冷還原已通過（內網 Git＋既有 registry）。公開 GitHub／GHCR 的客戶端取得路徑仍待決定後驗收，不能以內網測試代替。 |
 | 既有 local 安裝遷移 | 商店 ID 為 `<repository_hash>_woowtechbot`，與 `local_woowtechbot` 不同；需另驗遷移及回復，不能承諾加入 repo 後自動原地更新。這不阻擋商店全新安裝。 |
 | 原碼重建觀察 | `toolchain/vendor/` 未提供，共 141 個鎖定素材；沒有素材發行檔。只影響取得材料後從原碼重建，不構成已發布預建映像的安裝 blocker。 |
 | lock 重新產生觀察 | `lock-wheels.py` 引用缺少的 `toolchain/locks/sandbox-pip-installed.txt`；既有 `requirements-hashed.txt` 已提供。這是重新產生 lock 的缺口。 |
@@ -38,7 +38,7 @@ tag 與目前 main 的差異只在 `CHANGES.md`、`README.md`、`docs/acceptance
 
 ## 最小本地檢查結果與內容觀察
 
-Supervisor 使用 `**/config.*` 探索，排除 hidden／rootfs，並加上 repository slug 前綴。因此根目錄 `repository.yaml`／`config.yaml` 可探索，並非結構 blocker；尚未聲稱本次在 Supervisor 新增商店。來源：[Supervisor store/data.py](https://github.com/home-assistant/supervisor/blob/main/supervisor/store/data.py)、[官方配置參考](https://contributors.home-assistant.io/apps/reference/configuration/)。
+Supervisor 使用 `**/config.*` 探索，排除 hidden／rootfs，並加上 repository slug 前綴。因此根目錄 `repository.yaml`／`config.yaml` 可探索，並非結構 blocker；11/22 後續已在 Supervisor 實際新增獨立測試商店，明確回 `build=false`。來源：[Supervisor store/data.py](https://github.com/home-assistant/supervisor/blob/main/supervisor/store/data.py)、[官方配置參考](https://contributors.home-assistant.io/apps/reference/configuration/)。
 
 - config／source lock 版本一致、amd64，image 使用無 tag 的 `{arch}` 模板，Supervisor 以 version 加 tag。現況仍為 `experimental`／rc，是否正式發布由主線決定。
 - LICENSE／NOTICE 與 enterprise 排除、`oss-server` build guard 存在；屬靜態控制，未重做映像驗證。三款 UI 字型 SHA-256 符合 lock，OFL 存在。
@@ -62,9 +62,31 @@ Supervisor 使用 `**/config.*` 探索，排除 hidden／rootfs，並加上 repo
 
 建議保留開發倉庫 private，另外建立只含上述檔案的公開商店並公開必要 GHCR 套件；也可選擇維持私有交付，或在檢查歷史內容後公開整個來源倉庫。公開既有 GHCR package 會同時影響其既有 rc 版本，需以這個完整範圍決定。新商店名稱及公開範圍尚待使用者選定，草稿中的預定網址不是已發布服務。
 
-草稿使用相同 rc.11 全功能映像，不在 HA 建置。真正的商店探索、乾淨拉取、安裝／升級／還原，以及既有 local ID 搬遷，仍依下列實驗驗收後才可宣稱通過。
+草稿使用相同 rc.11 全功能映像，不在 HA 建置。隔離商店探索、安裝／升級／還原已完成下列實驗；公開分發與既有 local ID 搬遷仍各自保持未完成。
 
-## 受控實驗路徑（本次未執行）
+## 2026-11-22 實際私有商店演練
+
+在磁碟可用 652 GB 的 woowtech HA 上，使用獨立 `ca3d5966_woowtechbot`，沒有動 `local_woowtechbot`。試驗商店只有 10 個 metadata／說明／授權檔，預建映像使用已存在的內網 registry rc.10／rc.11 tag，沒有覆寫任何既有 tag。兩版 config digest 分別是 `83b5a35f…`、`0fd5f99c…`，完整值及步驟在 [機器證據](validation/independent-ha-acceptance-20261122.json)。
+
+Supervisor Git 探索使用 shallow clone，必須提供 smart HTTP；測試 HTTP 容器只在 HA 內網接受 fetch，無 host port。這是臨時測試傳輸，不是公開商店。外掛 manual、無對外 port、MCP／relay／登入憑證全空。
+
+1. 商店探測回 available、build=false，安裝 rc.10 後 healthy，寫入自有 marker。
+2. Supervisor cold partial backup `4d733918`，job `ace1b2e5c27d4f29ad104aa613a2365e` done、零 errors；備份只含本次外掛。
+3. 同一 Git 商店更新 metadata 到 rc.11，Supervisor 偵測 update_available，update job `f391df78989c439ea87a624aff558bbb` 之後實際版本／image ID 換成 rc.11，marker 不變、healthy。
+4. 改掉測試 marker，透過備份 restore job `734a7f0c448e474ca38979754bf40eab` 完成還原，done、零 errors；版本、image ID 及 marker 都回 rc.10 備份狀態。
+5. 移除本次測試外掛、repo、備份及 HTTP 容器；API／Docker 複查皆不存在。四個既有回復點保留，原 rc.11 的 runtime ID／啟動時間未變、healthy、auto、Ingress、零 OOM／RestartCount。
+
+這補上了實際 Supervisor lifecycle，不證明公開匿名取得、任意跨資料格式降版，或 `local_woowtechbot` 跨 ID 的資料搬遷。 本次 Supervisor 為 2026.11.0、healthy=true；其 supported=false／unsupported=software 也原樣記錄，未調整或繞過主機支援檢查。
+
+## 2026-11-22 私有 GHCR 完整取得
+
+使用現有已授權 GitHub 身分取得僅供該 package pull 的短效 registry bearer，從全新 OCI 目錄完整下載 rc.11 的 linux/amd64 映像；沒有使用 HA 或 Docker 的既有 blob cache，沒有保存新的 PAT／registry token。大層改用 Range 續傳後，30 個 layer 加 config 全部按 descriptor 大小及完整 SHA-256 驗證，連同 index／manifest 共 **2,701,763,564 bytes**。
+
+OCI index 為 `sha256:d841baa5e422848b8821eb3c89e37101ddb6d18206b2f54db49a60fed924de4a`，linux/amd64 manifest 為 `sha256:62ce09fbd72f8e39672179603342b42339349688a2f7981ab13b660becd7de7a`，config 為 `sha256:0fd5f99c1365b47a2047a9908b8eda6ca4bfa2fe27bd690595b7b09a1b33916f`，與原 HA 實際運行映像一致。結果寫成標準 OCI layout；本步沒有執行映像，執行證據來自前述已驗實機。
+
+這完成了有權限的私有 package 完整取得，並未測匿名取得、公開商店或新的客戶帳號授權；repo／package 仍維持 private。每層 digest、位元數與完成時間見 [機器證據](validation/independent-ha-acceptance-20261122.json)。
+
+## 公開路徑與跨 ID 遷移仍需補驗
 
 1. 使用獨立、可丟棄的 amd64 HAOS／Supervisor 及合成 marker 資料；不操作現有 HA、使用者 bot／帳號、Odoo 或私密服務設定。
 2. 沿用已發布的基線 A 與 digest 證據；由發版負責人選定同一商店來源及不可變的下一版本 B。不覆寫 rc.11 bytes，也不要求為了驗證預建映像安裝先重建工具 bundle。
@@ -74,6 +96,6 @@ Supervisor 使用 `**/config.*` 探索，排除 hidden／rootfs，並加上 repo
 6. 保留可重新拉取的 A 與 A 備份，經受支援的 Supervisor 備份還原程序回復 A；核對版本、映像、marker。只切 tag 或使用舊映像讀 B 資料不算完整 rollback。
 7. 另以合成 local 安裝驗證 `local_woowtechbot` → 商店 ID 的遷移及回復；不能假設不同 ID 的備份可以直接互換，不對原安裝進行操作。
 
-本機 registry 的既有驗收與上述真 GHCR／商店驗收分開記錄。結果須附實際 job／digest／marker，未執行填 `not_run`；合成 fixture 不能算手機實機或真訂閱通過。已通過的 MCP／重啟／冷備份不重做。
+內網商店 lifecycle、真正 GHCR 取得及公開分發各自分開記錄。結果須附實際 job／digest／marker，未執行填 `not_run`；合成 fixture 不能算手機實機或真訂閱通過。已通過的 MCP／重啟／冷備份不重做。
 
 本地執行：`python3 -B scripts/check-distribution.py --self-test`（18 個合成檢查）及 `python3 -B scripts/check-distribution.py`。本地靜態檢查成功為 exit 0；bundle／lock 重新產生／授權盤點列為 observation，不以此判定預建映像安裝失敗。失敗 exit 1，必要輸入無效 exit 2，錯誤不回印原始內容。檢查器只支援目前簡單 scalar／`[amd64]` 格式，不取代完整 Supervisor schema。

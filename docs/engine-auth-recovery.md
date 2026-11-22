@@ -83,3 +83,9 @@ git diff --check
 fixture 測試不連網、不登入、不呼叫真模型；測試用不可讀的合成憑證檔、缺檔與站外 symlink、帳號／token／endpoint canary、錯誤分類、單引擎成功、錯誤 phase 與合成證據拒絕。自測中的成功封包是 parser 測試，報告的 synthetic evidence 永遠不能宣稱真模型或恢復驗收通過。
 
 CLI parser／脫敏回歸 17 項與應用 helper 清理回歸 8 項通過；CI 會驗證這些合成情境，不連真實 HA 或模型。
+
+## 不呼叫模型的 Codex 額度檢查
+
+`scripts/check-codex-quota.cjs` 只在 `/data` 擁有者 `maus` 與既有外掛內執行，固定 GET `127.0.0.1:8799/api/plan-usage?refresh=1`。它使用已安裝上游的唯讀 usage 功能，不讀取／複製登入檔、不切帳號、不啟動模型 turn；應用端會刷新已配置 providers 的額度，腳本僅輸出 default Codex 的白名單欄位。未知視窗、缺少／重複帳號列及原始錯誤一律保守回 unknown，不輸出身分、方案、token 或錯誤原文。
+
+11/22 08:17 台北實機回 `query_ok=true`、`availability=limited`，週額度已用 100%、剩餘 0%，回報 reset 為 **2026-11-28 12:41:58 台北**。5 小時視窗未知。這是額度查詢成功，並非模型可用或恢復驗收；回報時間也不保證屆時其他限制已解除。沒有因這次查詢重跑真模型。新增 8 個合成 fixture 通過，專門核對輸出遮密與保守判定；與實機證據分開記錄。

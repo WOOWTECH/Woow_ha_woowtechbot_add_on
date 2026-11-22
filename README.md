@@ -2,7 +2,7 @@
 
 基於 OpenMausBot 開源專案，將 AI 團隊、Claude Code／Codex／OpenAI 相容模型、瀏覽器與文件工具封裝為獨立的 HAOS add-on。
 
-目前實機版本是 `0.1.7-rc.11`。rc.9 已把 PaaS 驗證過的自架 Published Apps、安全文件附件下載、OpenAI 相容模型輸出上限，以及隱私／受管更新行為帶入 HA 外掛；真實 HA 側邊欄、獨立 Cloudflare 網址、Published Apps、公司 Mailcow 收件匣驗證碼登入、Supervisor 局部還原、整台 HA 主機重啟及受限並行負載均已通過。rc.10 加入兩個選填 Odoo MCP 唯讀閘道，實機驗收抓到最小化子程序沒有 PATH、相對 `node` 無法啟動的缺陷；rc.11 改用絕對 Node 執行路徑後，已發布、升級原安裝並以兩個真實端點完成工具清單、唯讀查詢、寫入攔截、Supervisor 重啟及冷備份還原。GitHub repo 與 GHCR 目前仍是 private；公開商店分發需另作產品決定。11/22 已補完 Claude 真實訂閱的 CLI／應用對話重啟及冷還原恢復，公開 CF 手機協定閒置／斷線續接也通過。仍缺原生手機實機、Codex（目前帳號額度用盡）的同等恢復驗收，以及商店分發方式決定後的安裝／升級驗收，見[最新驗收證據](docs/validation/remaining-ha-acceptance-20261122.json)。
+目前實機版本是 `0.1.7-rc.11`。rc.9 已把 PaaS 驗證過的自架 Published Apps、安全文件附件下載、OpenAI 相容模型輸出上限，以及隱私／受管更新行為帶入 HA 外掛；真實 HA 側邊欄、獨立 Cloudflare 網址、Published Apps、公司 Mailcow 收件匣驗證碼登入、Supervisor 局部還原、整台 HA 主機重啟及受限並行負載均已通過。rc.10 加入兩個選填 Odoo MCP 唯讀閘道，實機驗收抓到最小化子程序沒有 PATH、相對 `node` 無法啟動的缺陷；rc.11 改用絕對 Node 執行路徑後，已發布、升級原安裝並以兩個真實端點完成工具清單、唯讀查詢、寫入攔截、Supervisor 重啟及冷備份還原。GitHub repo 與 GHCR 目前仍是 private；公開商店分發需另作產品決定。11/22 已補完 Claude 真實訂閱的 CLI／應用對話重啟及冷還原恢復，公開 CF 手機協定閒置／斷線續接也通過。仍缺原生手機實機、Codex（目前帳號額度用盡）的同等恢復驗收，以及商店公開範圍定案後的分發驗收。11/22 後續也完成真實 CF 斷線事件補送及隔離商店 rc.10→rc.11→備份還原，以及私有 GHCR 全新 OCI 完整下載；原生手機、公開分發與 Codex 真模型仍未冒充通過，見[後續補驗證據](docs/validation/independent-ha-acceptance-20261122.json)。
 
 本外掛不依賴 PaaS chart 或 Odoo 平台。一般 MCP 設定能力由 OpenMausBot 提供；不預設任何端點。rc.11 可選填 Apporo 與 woow_prod 的專用 MCP 私密網址，外掛只把兩個 `127.0.0.1` 唯讀入口交給 OpenMausBot，原始網址留在不同 Linux 身分的閘道程序，寫入工具與未列入允許清單的方法會在對外連線前拒絕。
 
