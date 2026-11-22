@@ -6,9 +6,37 @@
 
 截至 2026-11-21，原安裝已更新到 `0.1.7-rc.11`。rc.9 的固定映像、GitHub release、真實 HA 側欄、獨立 Cloudflare 網址、Published Apps、公司 Mailcow 收件匣驗證碼登入、Supervisor 局部備份還原、整台 HA 主機重啟及限定並行負載均已驗證。rc.10 已發布並安裝，資料與 bot 身分保持相同；啟用兩個 MCP 選項時抓到隔離子程序缺少 PATH 的啟動缺陷。rc.11 完成最小修正、完整映像與真端點候選驗證後，已發布並升級原安裝；兩個端點、重啟與 Supervisor 冷還原均已通過。
 
-仍須外部條件才能完成：原生手機 App 實機掃碼與閒置重連、Claude Code／Codex 官方登入後的恢復，以及 GitHub／GHCR 是否改公開的產品決策。Mailcow 真實收件匣、管理員 session、登出與單次代碼不可重用均已完成；兩個選填 Odoo MCP 的 rc.11 實機安裝、重啟及還原驗收也已完成。
+11/22 已補完 Claude 真實訂閱恢復、公開 CF 協定續接、隔離私有商店流程與原生 Android 部分實測。原生 QR／deep-link、通知、行動網路切換及鎖定後自動回到原對話尚未完成；Codex 額度恢復或本人選擇可用帳號後仍須補驗，GitHub／GHCR 公開範圍定案後也需對應分發驗收。Mailcow 真正投遞與一次性登入、選填 Odoo MCP 的 rc.11 安裝／重啟／還原已完成，不再列為未驗項。
 
 單元測試、模擬 Supervisor、精簡入口映像均不得算成完整商用驗收。
+
+## 2026-11-22 原生 Android 實機
+
+由使用者授權的 Mika 操作 Pixel Tablet／Android 16，官方 Google Play MausBot 2.0.0（20000）連到原 rc.11 的獨立 CF 入口。網址＋12 字元碼配對、真實 Claude Haiku 聊天、58.15 秒背景返回、28 bytes 附件上傳與原生開啟均通過；HA API／實際檔案 SHA-256 獨立對照。
+
+Mika 內建解鎖可用，但有 `unsupported_keyguard` 後需喚醒／重試的情況。自然鎖定期間產生原對話回覆，解鎖後登入仍在，手動選回原對話即讀到回覆並可再收發；沒有證明自動返回原對話或背景全程連線。短暫 Wi-Fi 關閉兩秒後重新啟用，系統連通性恢復 `VALIDATED`，App 直接開回原對話且再收發成功。未讀取 SSID，不能宣稱已比對同一個 AP；平板沒有行動網路，不能算 Wi-Fi→行動網路切換。
+
+貼上 invite 未能啟用連線按鈕；已用同一配對的地址與碼完成實機連線，新增 HA 手動欄位另在 [PR #7](https://github.com/WOOWTECH/Woow_ha_woowtechbot_add_on/pull/7)，不改本輪 runtime。QR 相機、deep-link、通知及候選部署未驗。安裝與配對留給使用者，測試資源依證據檔逐項清理。詳見 [Android 實機證據](validation/native-android-acceptance-20261122.json)及[範圍與限制](native-mobile-acceptance.md)。
+
+## 2026-11-22 後續獨立補驗
+
+這輪不改 rc.11 runtime。私有 GHCR 的 30 個映像層已完整下載至全新 OCI 目錄，約 2.7 GB，所有大小及 SHA-256 符合，config digest 與實機一致；仍未更改或驗收公開匿名分發。公開 CF SSE 在關閉連線期間經可信 loopback 建立、改名、刪除專用 bot，重連後真正補回 4 筆事件；8 項游標／順序／邊界檢查通過。專用 session 撤銷、pairing 與 bot 清理均由公開拒絕及 loopback 雙重確認。此段補驗當時尚未操作原生裝置；後續實機結果見上節。
+
+在 woowtech HA 加入臨時私有測試 Git 商店，Supervisor 明確回 `build=false`，以既有完整映像安裝獨立 `ca3d5966_woowtechbot`（rc.10、manual、無對外 port、無帳號／MCP／relay）。建立 marker 與冷備份 `4d733918` 後更新同一商店至 rc.11，健康及 marker 均保留。刻意改 marker，再經 Supervisor restore job `734a7f0c448e474ca38979754bf40eab` 還原，工作完成且零 errors，版本／映像回 rc.10、marker 回到備份值。這是實際 Supervisor 流程，使用內網 Git 與現有本機 registry；公開 GitHub／GHCR 存取、任意跨版本相容與原安裝不同 ID 搬遷不在本次通過範圍。
+
+臨時商店、外掛、備份與 HTTP 容器均移除；四個既有回復點全保留。原 `local_woowtechbot` 仍是 rc.11、healthy、auto、Ingress 啟用、零 OOM／RestartCount，容器自 11/22 07:16 台北起未變。唯讀 Codex quota 查詢確認週額度 0%，回報重置 11/28 12:41:58 台北；5 小時視窗未知，沒有重跑模型。完整結果見 [獨立補驗證據](validation/independent-ha-acceptance-20261122.json)。
+
+## 2026-11-22 rc.11 訂閱恢復與公開手機協定
+
+在原 `local_woowtechbot` 完成真實 Claude 訂閱的四個 CLI 階段：重啟前／後、還原前／後皆回覆精確隨機 nonce，沒有工具行為。Supervisor 確實重啟並冷還原此外掛，容器識別均有改變；兩個 after 階段再建立專用臨時 bot，透過應用 Claude Haiku 完成真實對話，測後刪除自己的 bot，唯一既有 bot 身分保持相同。這次沒有從其他主機複製登入資料，也沒有刻意登出。備份 `9baeecbc` 與還原 job `beac3145ec6b424c981be12609fdc212` 的對應已保留。
+
+Codex 的 ChatGPT 登入狀態 exit 0，真實模型請求卻回 `usage_limit_reached`、exit 1，沒有認證失效證據。因此 Codex 的模型可用性及重啟／還原驗收保持未完成，未重複呼叫耗盡額度的帳號。
+
+從主機外跨 `https://woowtechbot-ha.woowtech.io` 執行原生配對協定：65 秒閒置收到 4 次心跳，主動斷線 45 秒且零請求，之後同一 bearer／session 恢復；header／query 游標續接、錯誤 stream 需快照、登出後 session 與 SSE 都拒絕，共 11 個檢查通過。測試 session 已確認撤銷。這是 `PASS_PROTOCOL_ONLY`；該次協定測試當時未發現可控制的真機，不代表後續原生驗收；本段不回填 App 掃碼、鎖屏／喚醒或網路切換結果。
+
+驗收 helper 首次因同步子程序阻塞與過期 HTTP 連線而在清理時失敗，留下自己的臨時 bot；已逐一核對名稱後清除，改非同步子程序與短連線後實跑通過。此為驗收工具修正，沒有改動 rc.11 映像。最終健康、boot auto、bot 1、測試 bot 0、受管 MCP 2，無 OOM。
+
+[機器可讀證據](validation/remaining-ha-acceptance-20261122.json)、[模型恢復方法](engine-auth-recovery.md)、[手機測試界線](native-mobile-acceptance.md)及[分發草稿](distribution.md)均分別記錄。repo／GHCR 仍是 private；本機商店草稿只有 10 個設定、說明與授權檔，使用同一完整預建映像，尚未建立遠端倉庫或改公開。單元／fixture 測試只驗證這些驗收程式，不能替代上述實機結果。
 
 ## 2026-11-21 rc.9 原安裝商用驗收
 

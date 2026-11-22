@@ -2,7 +2,11 @@
 
 基於 OpenMausBot 開源專案，將 AI 團隊、Claude Code／Codex／OpenAI 相容模型、瀏覽器與文件工具封裝為獨立的 HAOS add-on。
 
-目前實機版本是 `0.1.7-rc.11`。rc.9 已把 PaaS 驗證過的自架 Published Apps、安全文件附件下載、OpenAI 相容模型輸出上限，以及隱私／受管更新行為帶入 HA 外掛；真實 HA 側邊欄、獨立 Cloudflare 網址、Published Apps、公司 Mailcow 收件匣驗證碼登入、Supervisor 局部還原、整台 HA 主機重啟及受限並行負載均已通過。rc.10 加入兩個選填 Odoo MCP 唯讀閘道，實機驗收抓到最小化子程序沒有 PATH、相對 `node` 無法啟動的缺陷；rc.11 改用絕對 Node 執行路徑後，已發布、升級原安裝並以兩個真實端點完成工具清單、唯讀查詢、寫入攔截、Supervisor 重啟及冷備份還原。GitHub repo 與 GHCR 目前仍是 private；公開商店分發需另作產品決定。原生手機與真實 Claude Code／Codex 訂閱登入恢復仍未完成，不把已完成的 HA／MCP 驗收延伸成這些外部條件也已通過。
+目前實機版本是 `0.1.7-rc.11`。PaaS 已驗證的 Published Apps、安全文件附件下載、OpenAI 相容模型輸出上限、隱私與受管更新行為已帶入 HA 外掛。真實 HA 側邊欄、獨立 Cloudflare 網址、公司 Mailcow 收件匣驗證碼登入、Supervisor 局部還原、HA 主機重啟、受限並行負載，以及選填 Odoo MCP 唯讀查詢／攔截／還原均已有實機證據。11/22 也完成 Claude 真實訂閱的重啟與冷還原、CF 斷線事件補送、隔離私有商店 rc.10→rc.11→還原，以及私有 GHCR 完整 OCI 下載，見[後續補驗](docs/validation/independent-ha-acceptance-20261122.json)。
+
+11/22 透過使用者提供的 Mika，在 **Pixel Tablet／Android 16** 安裝官方 MausBot **2.0.0**，完成原生地址＋碼配對、真實聊天、背景返回、附件上傳／開啟、自然鎖定後登入保存及原對話讀回、短暫 Wi-Fi 中斷後收發。MCP 內建解鎖成功，也觀察到首次回傳 `unsupported_keyguard` 的情況。貼上配對連結未通過；HA 手動欄位修正 [PR #7](https://github.com/WOOWTECH/Woow_ha_woowtechbot_add_on/pull/7) 尚未部署。詳細限制與證據見[原生 Android 驗收](docs/native-mobile-acceptance.md)。
+
+仍未標成完整商用驗收：原生 QR／deep-link、通知與行動網路切換未測，鎖定後自動回到原對話未證實；Codex 帳號週額度耗盡，同等模型恢復待補驗。GitHub／GHCR 仍為 private，公開分發範圍尚待產品決定。
 
 本外掛不依賴 PaaS chart 或 Odoo 平台。一般 MCP 設定能力由 OpenMausBot 提供；不預設任何端點。rc.11 可選填 Apporo 與 woow_prod 的專用 MCP 私密網址，外掛只把兩個 `127.0.0.1` 唯讀入口交給 OpenMausBot，原始網址留在不同 Linux 身分的閘道程序，寫入工具與未列入允許清單的方法會在對外連線前拒絕。
 
@@ -22,7 +26,7 @@ Cloudflare 兩個 header 與 `Authorization: Bearer <signin_relay_token>` 分開
 
 模型帳號由使用者在應用中設定。`llm_gw_max_tokens` 會直接套用到 OpenAI 相容驅動（Chat Completions 與 Responses fallback），預設 32000；仍需請求正規化時可另開啟 `llm_gw_enabled`、填寫 `llm_gw_upstream` origin，並在應用的模型設定選用 `http://127.0.0.1:8092/v1`。金鑰在應用中設定，不填在閘道網址。
 
-`/data` 保存應用資料與登入狀態。Supervisor 採冷備份；還原和降版仍須依版本的實測範圍操作。原 rc.9 安裝已建立只含此外掛的 partial backup，刻意改動測試標記後還原，資料、bot、管理員與 relay 設定均精確保留；其後整台 HA 主機重啟，外掛由 boot auto 自行恢復。rc.11 另建立含兩個 MCP 選項的 partial backup，清空選項並修改標記後實際還原；標記、資料格式、bot 身分、兩個隔離閘道與唯讀查詢均恢復。重啟後受限並行文件／資料／OCR／SSE 負載亦通過。獨立網址由 CF Web GUI 的 PaaS 連結提供；原生手機與 Claude Code／Codex 訂閱登入恢復仍待驗，詳見 [驗收範圍](docs/acceptance.md)。
+`/data` 保存應用資料與登入狀態。Supervisor 採冷備份；還原和降版仍須依版本的實測範圍操作。原 rc.9 安裝已建立只含此外掛的 partial backup，刻意改動測試標記後還原，資料、bot、管理員與 relay 設定均精確保留；其後整台 HA 主機重啟，外掛由 boot auto 自行恢復。rc.11 另建立含兩個 MCP 選項的 partial backup，清空選項並修改標記後實際還原；標記、資料格式、bot 身分、兩個隔離閘道與唯讀查詢均恢復。重啟後受限並行文件／資料／OCR／SSE 負載亦通過。獨立網址由 CF Web GUI 的 PaaS 連結提供；Claude 真實訂閱已通過重啟與冷還原；原生手機實機、受額度限制的 Codex 與商店分發仍待完成，詳見 [驗收範圍](docs/acceptance.md)及[分發狀態](docs/distribution.md)。
 
 ## 外部建置
 
