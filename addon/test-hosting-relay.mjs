@@ -57,23 +57,24 @@ try {
     if (response.status !== 200) throw new Error(`upload failed ${file.path}: ${response.status}`);
   }
   response = await fetch(`${base}/published/${answer.app.url.split("/").at(-2)}/`);
-  if (response.status !== 404) throw new Error("private app was public");
+  if (response.status !== 404 || response.headers.get("cache-control") !== "no-store") throw new Error("private app was public or its cache policy changed");
   response = await call("PATCH", "/apps/app-test", { visibility: "public" }); answer = await response.json();
   response = await fetch(answer.app.url.replace("https://bot.example.test", base));
   const csp = response.headers.get("content-security-policy") || "";
-  if (response.status !== 200 || response.headers.get("cache-control") !== "no-store" || !csp.includes("sandbox allow-scripts") || csp.includes("allow-same-origin") || !(await response.text()).includes("woowtechbot app")) throw new Error("published app unavailable, stale-cacheable or not isolated");
+  if (response.status !== 200 || response.headers.get("cache-control") !== "no-store, no-transform" || !csp.includes("sandbox allow-scripts") || csp.includes("allow-same-origin") || !(await response.text()).includes("woowtechbot app")) throw new Error("published app unavailable, transformable, stale-cacheable or not isolated");
   const site = answer.app.url.replace("https://bot.example.test", base);
   response = await fetch(site, { method: "HEAD" });
   if (response.status !== 200 || (await response.arrayBuffer()).byteLength !== 0 || response.headers.get("content-length") !== String(html.length)) throw new Error("HEAD contract failed");
+  if (response.headers.get("cache-control") !== "no-store, no-transform" || response.headers.get("content-security-policy") !== csp) throw new Error("HEAD lost the HTML cache policy or sandbox");
   response = await fetch(site, { method: "POST", body: "no" });
-  if (response.status !== 405 || response.headers.get("allow") !== "GET, HEAD") throw new Error("published app accepted a mutation method");
+  if (response.status !== 405 || response.headers.get("allow") !== "GET, HEAD" || response.headers.get("cache-control") !== "no-store") throw new Error("published app accepted a mutation method or its error cache policy changed");
   for (const [name, expected] of [
     ["report.docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"],
     ["report.xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"],
     ["report.pptx", "application/vnd.openxmlformats-officedocument.presentationml.presentation"],
   ]) {
     response = await fetch(`${site}${name}`);
-    if (response.status !== 200 || response.headers.get("content-type") !== expected) throw new Error(`wrong content type for ${name}`);
+    if (response.status !== 200 || response.headers.get("content-type") !== expected || response.headers.get("cache-control") !== "no-store") throw new Error(`wrong content type or cache policy for ${name}`);
   }
   response = await fetch(`${api}/apps/app-test`, { method: "PATCH", headers: { authorization: `Bearer ${token}`, "content-type": "application/json" }, body: "{" });
   if (response.status !== 400 || (await response.json()).error !== "invalid_json") throw new Error("malformed PATCH was not rejected cleanly");

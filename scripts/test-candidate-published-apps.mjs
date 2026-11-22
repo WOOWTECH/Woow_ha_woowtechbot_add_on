@@ -127,7 +127,7 @@ if (mode === "publish") {
   let response = await edgeRequest(base, route, headers);
   assert.equal(response.status, 200);
   assert.match(response.headers["content-type"] || "", /^text\/html\b/);
-  assert.equal(response.headers["cache-control"], "no-store");
+  assert.equal(response.headers["cache-control"], "no-store, no-transform");
   assert.match(response.headers["content-security-policy"] || "", /\bsandbox allow-scripts\b/);
   assert.doesNotMatch(response.headers["content-security-policy"] || "", /\ballow-same-origin\b/);
   assert.match(response.body.toString(), /Published Apps rc\.9/);
