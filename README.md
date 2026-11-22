@@ -2,9 +2,9 @@
 
 基於 OpenMausBot 開源專案，將 AI 團隊、Claude Code／Codex／OpenAI 相容模型、瀏覽器與文件工具封裝為獨立的 HAOS add-on。
 
-`0.1.7-rc.13` 候選補齊登入／配對 API 的 `no-store`，並新增選填的 `published_url`：發布頁改由獨立網址與唯讀 8081 入口提供，可使用 JavaScript module、JSON 與瀏覽器草稿儲存，同時隔離 HA／bot 管理站。下列 rc.12 仍是候選部署前的實機基線；新版本實測另行記錄，不將隔離測試當安裝版通過。配置與回復步驟見[獨立發布網址](docs/published-origin.md)。
+目前實機版本是 **`0.1.7-rc.13`**。真正 CF 網址與 HA 側邊欄的配對、Cookie 登入／登出及拒絕回應均已確認 `no-store`，原 bot／session、模型登入、應用設定與三個 CF 通道保留；升級後 Claude／Codex 的 CLI 與應用真回覆通過，升級前冷備份 `75fe94ff` 保留。見 [rc.13 實機驗收與限制](docs/rc13-parity-live-acceptance.md)。
 
-目前實機版本是 `0.1.7-rc.12`。已沿 CF Web GUI **1.1.3**＋PaaS Security Access **67** 的既有路由完成升級實測：公開網頁與真正 HA 側邊欄讀到完全相同的 HTML，計算操作正常、兩個網頁零 JS 例外；手機手動配對欄位亦已用安裝版實測。原應用設定、資料格式與三個 CF 通道設定雜湊不變，升級前冷備份 `00bd8131` 保留。見 [rc.12 真 HA／CF 對照驗收](docs/rc12-cf-live-acceptance.md)。
+rc.13 另新增選填 `published_url`，以獨立網址及唯讀 8081 入口補齊 module、JSON 與瀏覽器草稿保存，完整映像及隔離 Chromium 已通過。實機尚待第二條路由額度決定，未啟用新網址，不把隔離結果當作安裝版通過。配置與回復步驟見[獨立發布網址](docs/published-origin.md)。rc.12 的 CF 發布頁與手機手動欄位屬先前實機基線，見 [rc.12 驗收](docs/rc12-cf-live-acceptance.md)。
 
 PaaS 已驗證的 Published Apps、安全文件附件下載、OpenAI 相容模型輸出上限、隱私與受管更新行為已帶入 HA 外掛。先前版本的真實 HA 側邊欄、獨立 Cloudflare 網址、公司 Mailcow 收件匣驗證碼登入、Supervisor 局部還原、HA 主機重啟、受限並行負載，以及選填 Odoo MCP 唯讀查詢／攔截／還原均有實機證據。11/22 也完成 rc.11 的 Claude 真實訂閱重啟與冷還原、CF 斷線事件補送、隔離私有商店 rc.10→rc.11→還原，以及私有 GHCR 完整 OCI 下載，見[後續補驗](docs/validation/independent-ha-acceptance-20261122.json)；不把舊版結果冒充 rc.12 重測。
 
@@ -16,7 +16,7 @@ PaaS 已驗證的 Published Apps、安全文件附件下載、OpenAI 相容模�
 
 同日使用者在 HA 內完成 Codex 官方裝置登入後，`gpt-6-luna` 的 CLI 四階段、應用重啟前／後及 Supervisor 冷還原後真回覆均通過，新備份 `9dbdbf9d` 保留，原 bot／session／設定不變。見 [rc.12 Codex 實機驗收](docs/rc12-codex-live-acceptance.md)。
 
-仍未標成完整商用驗收：原生 QR／deep-link、通知點擊／問題選項、FCM 遠端推播與行動網路切換未完成，鎖定後自動回到原對話未證實。再次實際呼叫 Mika 解鎖工具仍回 `attempt_blocked`，需裝置端重設解鎖設定；最近一次 Mika task 自身模型也回報額度用完。GitHub／GHCR 仍為 private，公開分發範圍尚待產品決定。
+仍未標成完整商用驗收：原生 QR／deep-link、通知點擊／問題選項、FCM 遠端推播與行動網路切換未完成，鎖定後自動回到原對話未證實。早先 Mika 解鎖／模型額度的阻礙另有歷史紀錄；使用者再次解鎖後，11/22 最新 MCP 預檢已確認裝置在線、解鎖，原生 UI 任務仍待遠端排程結果。GitHub／GHCR 仍為 private，公開分發範圍尚待產品決定。
 
 同日以 rc.11 完成 5 個隔離測試對話的 30 輪真實 Claude Haiku 商用情境，另加 3 輪修正；首次輸出契約 28／30，修正後全部功能產物可驗。找到數值型別、固定樣板及 Excel PDF 字型問題，亦發現 CF 公開頁的一個 JS 例外。該 HTML `no-transform` 修正其後已隨 rc.12 部署，獨立補驗確認 CF 沒有注入 challenge script，兩個入口皆零網頁例外。見 [30 輪原始驗收](docs/commercial30-acceptance.md)、[rc.12 補驗](docs/rc12-cf-live-acceptance.md)及[交付規則](docs/commercial-delivery-checklist.md)；各輪測試資源均已清理。
 
@@ -26,7 +26,7 @@ PaaS 已驗證的 Published Apps、安全文件附件下載、OpenAI 相容模�
 
 `ingress_origin` 填入 HA 的完整 origin，例如 `https://ha.example.com`，不含路徑或結尾斜線；首次從 HA 側邊欄開啟會進入管理員配對頁，取得應用登入狀態後則直接開啟 woowtechbot。`public_url` 是手機 App 可連線的獨立入口，不能填 HA Ingress 的臨時路徑。HTTP 入口限可信區網或 VPN。
 
-`public_url` 使用 HTTPS 時，rc.9 會啟用 Published Apps：bot 可用原生 `publish_app` 發表靜態頁面，成品及索引保存在 `/data/.woowtechbot-hosting`，可由獨立網址的 `/published/…` 開啟，也可經 HA Ingress 相同路徑顯示；冷備份會一併保存。發表 API 只聽 `127.0.0.1`，每次啟動產生強隨機權杖，外部入口只代理已公開的成品。狀態與檔案採序列化、原子寫入及孤兒回收；公開內容只接受 GET／HEAD，主動內容以不含 `allow-same-origin` 的 CSP sandbox 隔離，不能沿用 woowtechbot 登入 session。沒有獨立網址或只使用 HTTP 時不啟用發表，避免產生不安全或無法分享的成品網址。PDF、Word、Excel、PowerPoint、文字及壓縮附件可由對話安全下載；HTML、可執行檔與未知格式仍拒絕。
+`public_url` 使用 HTTPS 時，rc.9 會啟用 Published Apps：bot 可用原生 `publish_app` 發表靜態頁面，成品及索引保存在 `/data/.woowtechbot-hosting`，可由獨立網址的 `/published/…` 開啟，也可經 HA Ingress 相同路徑顯示；冷備份會一併保存。發表 API 只聽 `127.0.0.1`，每次啟動產生強隨機權杖，外部入口只代理已公開的成品。狀態與檔案採序列化、原子寫入及孤兒回收；公開內容只接受 GET／HEAD；預設同網址模式以不含 `allow-same-origin` 的 CSP sandbox 隔離，rc.13 選填獨立發布網址時才允許作品自己的來源，兩種模式都不能沿用 woowtechbot 登入 session。沒有獨立網址或只使用 HTTP 時不啟用發表，避免產生不安全或無法分享的成品網址。PDF、Word、Excel、PowerPoint、文字及壓縮附件可由對話安全下載；HTML、可執行檔與未知格式仍拒絕。
 
 獨立網址可透過 Cloudflared Web GUI 的 PaaS 連結功能建立；已驗證 `1.1.3` 的裝置授權、服務選擇、路由預覽及連結。詳見 [HA 與 PaaS 對外連線](docs/ha-paas-access.md)。
 

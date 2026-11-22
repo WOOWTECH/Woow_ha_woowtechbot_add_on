@@ -27,9 +27,10 @@ function applicationOptions(argv) {
   }
   model ??= 'claude-haiku-5-5';
   if (engine === 'claude' && model !== 'claude-haiku-5-5') throw new Error('unsupported Claude test model');
-  // Codex cannot disable native tools; selecting native:* excludes MCP while
-  // preserving the driver's required native category. The turn must use none.
-  return { phase, engine, model, allow: engine === 'codex' ? ['native:*'] : [] };
+  // Both pinned adapters reject narrowing native tools through toolScope.
+  // Keep their native category while excluding MCP; the observed turn must
+  // still contain exactly one nonce reply and no tool events.
+  return { phase, engine, model, allow: ['native:*'] };
 }
 
 function applicationThread(result, id) {

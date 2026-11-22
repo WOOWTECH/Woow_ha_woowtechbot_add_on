@@ -21,7 +21,7 @@ const temporary = { id: 'temporary', name };
 
 test('synthetic: default Claude check and explicit Codex selection remain distinct', () => {
   assert.deepEqual(applicationOptions(['before-restart']),
-    { phase: 'before-restart', engine: 'claude', model: 'claude-haiku-5-5', allow: [] });
+    { phase: 'before-restart', engine: 'claude', model: 'claude-haiku-5-5', allow: ['native:*'] });
   assert.deepEqual(applicationOptions(['after-restore', '--engine', 'codex', '--model', 'gpt-6-luna']),
     { phase: 'after-restore', engine: 'codex', model: 'gpt-6-luna', allow: ['native:*'] });
 });
