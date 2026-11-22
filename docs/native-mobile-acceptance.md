@@ -4,7 +4,9 @@
 
 ## 最新續測狀態
 
-同日 rc.12 後續驗收，依使用者要求實際呼叫內建 `mika_unlock_device`，回覆 `credential_configured=true` 但 `attempt_blocked=true`、裝置仍鎖定，沒有放行解鎖。工具明定先前失敗後需在裝置端重新設定，未連續重試。最近一次 Mika task 另回報自身模型額度不足；這與 HA 內已完成的 [Codex 登入恢復](rc12-codex-live-acceptance.md)是不同登入。本輪沒有新增原生 App 通過項，下列 rc.11 實測結果保持原始版本與範圍。
+同日使用者重新提供 MCP 後，裝置已解鎖、ready。在 **rc.13** 真實安裝版，Mika 已從既存連線選到 `woowtechbot-ha.woowtech.io`，讀回 HA 專用未知回覆，原生 UI 傳訊得到一則精確模型回覆；Settings 背景路徑返回後無須手動選回對話、重配對或手動重連。Android Chrome 的獨立發布頁也完成 module、相對 JSON、計算及草稿 reload／新分頁保存。見[rc.13 Android 續測與證據](rc13-android-mika-live-acceptance.md)。
+
+稍早 rc.12 的 `mika_unlock_device` 曾回 `credential_configured=true`、`attempt_blocked=true`、仍鎖定；另有 Mika 自身模型額度不足。這些歷史失敗沒有改判，與 HA 內已完成的 [Codex 登入恢復](rc12-codex-live-acceptance.md)亦不同。本輪未呼叫 unlock，也未重做下列 rc.11 的附件、自然鎖定或 Wi-Fi 中斷測試。
 
 ## 實體 Android 基礎驗收
 

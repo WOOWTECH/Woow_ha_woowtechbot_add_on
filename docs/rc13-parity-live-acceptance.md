@@ -49,4 +49,6 @@ Claude 應用測試首次失敗是舊測試工具要求 `toolScope.allow=[]`；�
 
 使用者核准後，Security Access 67 已升為三組月繳 TWD 600、用量 2／3，`published_url` 已設為 `https://woowtechbot-apps.woowtech.io`。真實 CF、HA 側邊欄、module／JSON、管理站隔離、瀏覽器程序重啟與外掛重啟保存均已通過，完整結果與清理見[獨立發布網址實機驗收](rc13-published-origin-live-acceptance.md)。此處需要的能力是獨立瀏覽器來源，不要求 PaaS；其他部署可使用自己的反向代理。
 
-Android MCP 已完成 initialize／tools/list，裝置在線、解鎖、ready，一次 wake 命令亦成功，未呼叫 unlock。真正 accessibility tree 確認原生 package `com.openmausbot.companion` 與 Connected；Connection 面板實際 Address 是舊的 `openmausbot.woowtech.io`。另見兩個已保存連線，但未核對出其 hostname。專用 HA 合成 bot 的文字未在該舊來源讀回，不能因此判定 HA 沒有建立 bot。後續只讀連線選擇診斷持續 `waiting_on_phone`，有界等待後已取消本輪自有 task；未將它當作 HA 原生通過，未新增／刪除既有配對或連線。新發布網址的原生手機操作、原生 QR／通知點擊／行動網路、rc.13 整機重啟與完整災難還原仍未測；GitHub／GHCR 保持私有，公開分發須另有產品決定。
+稍早 Android task 因停留舊 `openmausbot.woowtech.io`、`waiting_on_phone` 而取消的紀錄保留。使用者重新提供 MCP 後，已實際從既存連線選到 `woowtechbot-ha.woowtech.io`、Connected，讀回 HA 專用未知回覆，完成原生 UI 真實收發與 Settings 背景返回；Android Chrome 的獨立發布頁 module、相對 JSON、計算及草稿 reload／新分頁保存亦已通過。見[rc.13 Android 實機續測](rc13-android-mika-live-acceptance.md)，不能把早先失敗當作目前仍未連到 HA。
+
+原生 QR／通知點擊／行動網路、rc.13 整機重啟與完整災難還原仍未測；GitHub／GHCR 保持私有，公開分發須另有產品決定。
