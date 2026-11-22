@@ -49,4 +49,4 @@ Claude 應用測試首次失敗是舊測試工具要求 `toolScope.allow=[]`；�
 
 實機 `published_url` 仍未設定，沿用舊 opaque sandbox。現有 PaaS Security Access 67 額度為 1／1；新增獨立 hostname 需要額度。目前最低可用三組月繳為 TWD 600，現用一組月繳 TWD 200，已詢問使用者是否接受增加 TWD 400／月，未自行更改訂閱或繞過配額。此處需要的能力是獨立瀏覽器來源，不要求 PaaS；其他部署可使用自己的反向代理。
 
-Android MCP 已完成 initialize／tools/list，裝置在線、解鎖、ready，未再呼叫解鎖。原生 App UI 任務尚待遠端 task 排程，會另存真正操作結果，不能把預檢當 UI 通過。新發布網址的真實 CF／Ingress／原生手機 module、JSON、草稿驗收、原生 QR／通知點擊／行動網路、rc.13 整機重啟與完整災難還原仍未測；GitHub／GHCR 保持私有，公開分發須另有產品決定。
+Android MCP 已完成 initialize／tools/list，裝置在線、解鎖、ready，一次 wake 命令亦成功，未呼叫 unlock。真正 accessibility tree 確認原生 package `com.openmausbot.companion` 與 Connected；Connection 面板實際 Address 是舊的 `openmausbot.woowtech.io`。另見兩個已保存連線，但未核對出其 hostname。專用 HA 合成 bot 的文字未在該舊來源讀回，不能因此判定 HA 沒有建立 bot。後續只讀連線選擇診斷持續 `waiting_on_phone`，有界等待後已取消本輪自有 task；未將它當作 HA 原生通過，未新增／刪除既有配對或連線。新發布網址的真實 CF／Ingress／原生手機 module、JSON、草稿驗收、原生 QR／通知點擊／行動網路、rc.13 整機重啟與完整災難還原仍未測；GitHub／GHCR 保持私有，公開分發須另有產品決定。

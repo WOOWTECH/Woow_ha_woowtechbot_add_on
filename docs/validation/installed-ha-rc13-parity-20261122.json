@@ -274,7 +274,7 @@
   "not_tested_or_pending": [
     "separate published CF hostname requires an available second Security Access route; plan change pending user approval",
     "installed module/JSON/storage tests require that independent published hostname",
-    "native Android task UI acceptance pending remote task progress",
+    "native Android is connected to the older sandbox; HA connection selection and synthetic reply readback remain unverified; a bounded waiting_on_phone diagnostic was cancelled",
     "rc13 full-host restart and disaster restore not repeated",
     "public distribution remains a user product decision"
   ],
@@ -288,14 +288,35 @@
       "session_ids": true,
       "file_hashes": true
     },
-    "own_recovery_temp_removed": true
+    "own_recovery_temp_removed": true,
+    "verified_again_after_phone_fixture_cleanup": true
   },
   "android_preflight": {
     "mcp_connected": true,
+    "negotiated_protocol": "2025-11-25",
     "device_online": true,
     "device_locked": false,
     "device_ready": true,
-    "native_ui_observed": false,
-    "remote_task_queue_pending": true
+    "one_wake_command_succeeded": true,
+    "unlock_called_this_round": false,
+    "native_package_from_accessibility": "com.openmausbot.companion",
+    "native_connected_label_seen": true,
+    "selected_server_hostname": "openmausbot.woowtech.io",
+    "ha_connection_verified": false,
+    "owned_fixture_reply_readback_verified": false,
+    "home_return_verified": false,
+    "saved_alternative_connections_seen": 2,
+    "alternative_hostnames_not_verified": true,
+    "bounded_connection_diagnostic_final_state": "cancelled",
+    "bounded_connection_diagnostic_previous_state": "waiting_on_phone",
+    "phone_ui_full_acceptance_complete": false
+  },
+  "android_fixture_cleanup": {
+    "own_bot_removed": true,
+    "own_tmp_removed": true,
+    "original_bots_preserved": true,
+    "original_sessions_preserved": true,
+    "bot_count": 1,
+    "session_count": 2
   }
 }
