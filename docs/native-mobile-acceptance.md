@@ -2,6 +2,10 @@
 
 2026-11-22 使用者提供 Mika MCP 後，已取得實體 Android 裝置並完成下列原生驗收。這台設備是 **Pixel Tablet／Android 16（SDK 36）**，不是手機模擬器；裝置操作與畫面由使用者授權的 Mika 回報，另從 HA API 與實際附件檔案獨立核對。本機 ADB 先前沒有設備的結果，不再代表目前沒有可操作裝置。
 
+## 最新續測狀態
+
+同日 rc.12 後續驗收，依使用者要求實際呼叫內建 `mika_unlock_device`，回覆 `credential_configured=true` 但 `attempt_blocked=true`、裝置仍鎖定，沒有放行解鎖。工具明定先前失敗後需在裝置端重新設定，未連續重試。最近一次 Mika task 另回報自身模型額度不足；這與 HA 內已完成的 [Codex 登入恢復](rc12-codex-live-acceptance.md)是不同登入。本輪沒有新增原生 App 通過項，下列 rc.11 實測結果保持原始版本與範圍。
+
 ## 實體 Android 基礎驗收
 
 官方 [Google Play](https://play.google.com/store/apps/details?id=com.openmausbot.companion) 安裝的 `com.openmausbot.companion` 為 **2.0.0（20000）**，系統 installer 為 `com.android.vending`。使用原 `local_woowtechbot 0.1.7-rc.11` 與獨立 CF 入口；原容器未重啟、既有 bot 未變更。

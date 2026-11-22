@@ -1,10 +1,10 @@
 # Claude Code / Codex 訂閱登入恢復驗收
 
-本文件與腳本針對 `0.1.7-rc.11`，固定上游 `b832de78c43c8d76e92d6f50fb1a8d33be364480`、Claude Code `2.1.327`、Codex `0.170.0`，版本依據為 [source.lock.json](../source.lock.json)。2026-11-22 已完成 Claude 真訂閱的四階段 CLI 驗收，以及實際 Supervisor restart、partial cold restore 後的應用回覆驗收。實際結果與測試程式的合成自測分開記錄。
+本文件涵蓋 `0.1.7-rc.11` 的 Claude 與 `0.1.7-rc.12` 的 Codex，固定上游 `b832de78c43c8d76e92d6f50fb1a8d33be364480`、Claude Code `2.1.327`、Codex `0.170.0`，版本依據為 [source.lock.json](../source.lock.json)。實際結果與測試程式的合成自測分開記錄。
 
-**Claude 登入恢復已完成；Codex 尚未完成。** Codex CLI 顯示 ChatGPT 登入，但真模型呼叫已確認 `usage_limit_reached`、沒有 401，仍待使用者決定等待額度恢復或自行登入另一個已授權帳號。不能把登入狀態或憑證存在當成 Codex 可用性通過，也不能把 Claude 成功視為雙引擎完成。
+**Claude 與 Codex 各自的真實登入恢復均已完成。** Codex 先前遇到 `usage_limit_reached`；11/22 使用者在 HA 內完成新的官方裝置登入後，真實 `gpt-6-luna` CLI 四階段，以及應用重啟前、重啟後、冷還原後回覆通過。新冷備份 `9dbdbf9d` 及 Supervisor 工作、保留檢查見 [rc.12 Codex 實機紀錄](rc12-codex-live-acceptance.md)與[機器證據](validation/installed-ha-codex-rc12-20261122.json)。Claude 的下列歷史結果仍屬 rc.11，沒有同時重測兩個引擎。
 
-## 已取得的實機證據
+## rc.11 Claude 歷史實機證據
 
 各階段原始脫敏 JSON 位於工作樹的 `.test-engine-auth/`；可追溯的彙整及 Supervisor 操作證據已保存於[剩餘 HA 商用驗收紀錄](validation/remaining-ha-acceptance-20261122.json)。
 
@@ -49,7 +49,7 @@ node /tmp/test-engine-auth-recovery.mjs --phase after-restart --engine claude --
 
 還原驗收另用 `before-restore` 與 `after-restore`，baseline 必須來自對應的 before phase，且對應父代理實際還原的備份。重啟前證據不能替代還原前證據。父代理仍須保存 Supervisor 操作、備份／還原對應及時間的外部證據；腳本的 `supervisor_action_verified` 一律為 `false`。
 
-`--engine` 可用 `claude`、`codex` 或 `both`，預設 `both`。Claude 已獨立完成本次驗收；以下命令保留供日後需要時使用。Codex 待使用者決定且額度問題處理完成後再測。省略 `--live` 只蒐集 metadata 與登入狀態，退出碼為 1，不算驗收通過。
+`--engine` 可用 `claude`、`codex` 或 `both`，預設 `both`。Codex 本次使用 `--engine codex --codex-model gpt-6-luna`，搭配對應的四階段 baseline。省略 `--live` 只蒐集 metadata 與登入狀態，退出碼為 1，不算驗收通過。
 
 每個選定引擎最多執行一次 `--version`、一次登入狀態及一次模型呼叫，不自動重試、不切換帳號或 provider。版本與狀態各限 5 秒、8 秒；模型預設 20 秒，可用 `--timeout-ms` 調整至 1–30 秒；每次輸出上限 256 KiB。Claude 固定 `haiku`；Codex 使用官方預設模型、低推理強度，也可用 `--codex-model` 指定本人有權使用的官方 `gpt-...` 模型。
 
@@ -88,4 +88,4 @@ CLI parser／脫敏回歸 17 項與應用 helper 清理回歸 8 項通過；CI �
 
 `scripts/check-codex-quota.cjs` 只在 `/data` 擁有者 `maus` 與既有外掛內執行，固定 GET `127.0.0.1:8799/api/plan-usage?refresh=1`。它使用已安裝上游的唯讀 usage 功能，不讀取／複製登入檔、不切帳號、不啟動模型 turn；應用端會刷新已配置 providers 的額度，腳本僅輸出 default Codex 的白名單欄位。未知視窗、缺少／重複帳號列及原始錯誤一律保守回 unknown，不輸出身分、方案、token 或錯誤原文。
 
-11/22 08:17 台北實機回 `query_ok=true`、`availability=limited`，週額度已用 100%、剩餘 0%，回報 reset 為 **2026-11-28 12:41:58 台北**。5 小時視窗未知。這是額度查詢成功，並非模型可用或恢復驗收；回報時間也不保證屆時其他限制已解除。沒有因這次查詢重跑真模型。新增 8 個合成 fixture 通過，專門核對輸出遮密與保守判定；與實機證據分開記錄。
+11/22 08:17 台北的舊登入實機回 `query_ok=true`、`availability=limited`，週額度已用 100%、剩餘 0%，回報 reset 為 **2026-11-28 12:41:58 台北**。5 小時視窗未知。這是當時的額度查詢，並非模型驗收，也不代表下午新登入的目前狀態；新登入已有上述真實模型證據。新增 8 個合成 fixture 專門核對輸出遮密與保守判定，與實機證據分開記錄。
