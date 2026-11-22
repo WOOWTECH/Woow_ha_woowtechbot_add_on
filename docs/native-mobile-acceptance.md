@@ -4,6 +4,8 @@
 
 ## 最新續測狀態
 
+11/22～23 原生附件專項另有[格式與上傳驗收](rc13-android-attachment-acceptance.md)：八格式本機下載大小／盲 SHA-512 全相符；PDF、DOCX、XLSX、PNG、WAV、MP4 經 DocumentsUI → HA → 真模型驗證。CSV 原生選檔拒絕、ZIP 與拍照的各項結果獨立列出，後端 HTTP 測試不計為手機選檔通過。
+
 同日使用者重新提供 MCP 後，裝置已解鎖、ready。在 **rc.13** 真實安裝版，Mika 已從既存連線選到 `woowtechbot-ha.woowtech.io`，讀回 HA 專用未知回覆，原生 UI 傳訊得到一則精確模型回覆；Settings 背景路徑返回後無須手動選回對話、重配對或手動重連。Android Chrome 的獨立發布頁也完成 module、相對 JSON、計算及草稿 reload／新分頁保存。見[rc.13 Android 續測與證據](rc13-android-mika-live-acceptance.md)。
 
 稍早 rc.12 的 `mika_unlock_device` 曾回 `credential_configured=true`、`attempt_blocked=true`、仍鎖定；另有 Mika 自身模型額度不足。這些歷史失敗沒有改判，與 HA 內已完成的 [Codex 登入恢復](rc12-codex-live-acceptance.md)亦不同。本輪未呼叫 unlock，也未重做下列 rc.11 的附件、自然鎖定或 Wi-Fi 中斷測試。

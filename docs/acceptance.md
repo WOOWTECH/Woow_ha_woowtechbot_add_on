@@ -10,6 +10,10 @@
 
 單元測試、模擬 Supervisor、精簡入口映像均不得算成完整商用驗收。
 
+## 2026-11-22～23 rc.13 原生附件格式與上傳
+
+八種合成附件已由原生 App 下載／分享保存到本機，大小與未先公開的 SHA-512 全相符。PDF、DOCX、XLSX、PNG、WAV、MP4 另經真正 Android DocumentsUI 上傳，HA 新副本雜湊與真模型讀取結果通過；Excel 以既有 Sheets 配合單檔選擇可讀實際儲存格，但直接點附件的開啟關聯仍未釐清。CSV 原生選檔提示不支援，未送出，不能以 HA HTTP 上傳成功代替；ZIP 單獨上傳及拍照狀態見[本輪附件驗收](rc13-android-attachment-acceptance.md)與[機器證據](validation/installed-ha-rc13-attachments-20261122.json)。不回填成其他手機功能或完整商用驗收通過。
+
 ## 2026-11-22 rc.13 Android MCP 續測
 
 使用者重新提供 Mika 後，原生 App 已從既存連線切到真 HA，未知回覆讀回、原生 UI 真收發、Settings 背景返回及 HA 通知未讀轉已讀均有實機與伺服器交叉證據。Android Chrome 的發布頁 module／相對 JSON、計算、草稿 reload／新分頁保存通過；這不是原生 App 內嵌網頁或 Android 系統通知點擊的證據。完整範圍與未驗項見[rc.13 Android 實機續測](rc13-android-mika-live-acceptance.md)，不回填為先前 rc.11／rc.12 的重測。
