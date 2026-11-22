@@ -12,7 +12,9 @@ PaaS 已驗證的 Published Apps、安全文件附件下載、OpenAI 相容模�
 
 手機手動欄位在候選靜態檔＋真 HA 後端通過產碼、真 clipboard、取消、兌換、約 600 秒自然到期及手機尺寸驗收，見[配對頁實測](docs/pairing-ui-live-acceptance.md)。rc.12 安裝後再以真實網路取得的三個前端檔案 SHA-256 核對，產碼、剪貼簿、取消／舊碼拒絕、兌換／清空及 320／360／390 px 通過；這次沒有重等 TTL 或操作原生手機。
 
-仍未標成完整商用驗收：原生 QR／deep-link、通知點擊／問題選項、FCM 遠端推播與行動網路切換未完成，鎖定後自動回到原對話未證實；HA 外掛的 Codex 真實模型與恢復尚待補驗，先前曾遇週額度耗盡。本工作階段換登入帳號不等於 HA 外掛帳號已更換。GitHub／GHCR 仍為 private，公開分發範圍尚待產品決定。
+同日使用者在 HA 內完成 Codex 官方裝置登入後，`gpt-6-luna` 的 CLI 四階段、應用重啟前／後及 Supervisor 冷還原後真回覆均通過，新備份 `9dbdbf9d` 保留，原 bot／session／設定不變。見 [rc.12 Codex 實機驗收](docs/rc12-codex-live-acceptance.md)。
+
+仍未標成完整商用驗收：原生 QR／deep-link、通知點擊／問題選項、FCM 遠端推播與行動網路切換未完成，鎖定後自動回到原對話未證實。再次實際呼叫 Mika 解鎖工具仍回 `attempt_blocked`，需裝置端重設解鎖設定；最近一次 Mika task 自身模型也回報額度用完。GitHub／GHCR 仍為 private，公開分發範圍尚待產品決定。
 
 同日以 rc.11 完成 5 個隔離測試對話的 30 輪真實 Claude Haiku 商用情境，另加 3 輪修正；首次輸出契約 28／30，修正後全部功能產物可驗。找到數值型別、固定樣板及 Excel PDF 字型問題，亦發現 CF 公開頁的一個 JS 例外。該 HTML `no-transform` 修正其後已隨 rc.12 部署，獨立補驗確認 CF 沒有注入 challenge script，兩個入口皆零網頁例外。見 [30 輪原始驗收](docs/commercial30-acceptance.md)、[rc.12 補驗](docs/rc12-cf-live-acceptance.md)及[交付規則](docs/commercial-delivery-checklist.md)；各輪測試資源均已清理。
 
@@ -34,7 +36,7 @@ Cloudflare 兩個 header 與 `Authorization: Bearer <signin_relay_token>` 分開
 
 模型帳號由使用者在應用中設定。`llm_gw_max_tokens` 會直接套用到 OpenAI 相容驅動（Chat Completions 與 Responses fallback），預設 32000；仍需請求正規化時可另開啟 `llm_gw_enabled`、填寫 `llm_gw_upstream` origin，並在應用的模型設定選用 `http://127.0.0.1:8092/v1`。金鑰在應用中設定，不填在閘道網址。
 
-`/data` 保存應用資料與登入狀態。Supervisor 採冷備份；還原和降版仍須依版本的實測範圍操作。原 rc.9 安裝已建立只含此外掛的 partial backup，刻意改動測試標記後還原，資料、bot、管理員與 relay 設定均精確保留；其後整台 HA 主機重啟，外掛由 boot auto 自行恢復。rc.11 另建立含兩個 MCP 選項的 partial backup，清空選項並修改標記後實際還原；標記、資料格式、bot 身分、兩個隔離閘道與唯讀查詢均恢復。重啟後受限並行文件／資料／OCR／SSE 負載亦通過。獨立網址由 CF Web GUI 的 PaaS 連結提供；Claude 真實訂閱已通過重啟與冷還原；原生手機實機、受額度限制的 Codex 與商店分發仍待完成，詳見 [驗收範圍](docs/acceptance.md)及[分發狀態](docs/distribution.md)。
+`/data` 保存應用資料與登入狀態。Supervisor 採冷備份；還原和降版仍須依版本的實測範圍操作。原 rc.9 安裝已建立只含此外掛的 partial backup，刻意改動測試標記後還原，資料、bot、管理員與 relay 設定均精確保留；其後整台 HA 主機重啟，外掛由 boot auto 自行恢復。rc.11 另建立含兩個 MCP 選項的 partial backup，清空選項並修改標記後實際還原；標記、資料格式、bot 身分、兩個隔離閘道與唯讀查詢均恢復。重啟後受限並行文件／資料／OCR／SSE 負載亦通過。rc.12 再完成包含新 Codex 登入的 partial cold restore。獨立網址由 CF Web GUI 的 PaaS 連結提供；Claude、Codex 各自的真實訂閱恢復已有證據，原生手機剩餘項目與商店分發仍待完成，詳見 [驗收範圍](docs/acceptance.md)及[分發狀態](docs/distribution.md)。
 
 ## 外部建置
 

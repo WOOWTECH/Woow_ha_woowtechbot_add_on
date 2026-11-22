@@ -71,4 +71,4 @@ CF 瀏覽器不帶 session。HA 入口先完成真實管理員登入、點真正
 
 專用 Published App 刪後為 404；自己的 bot、目錄、待用 pairing、測試 app session、臨時 HA admin／登入及 clipboard 均清理。原 bot 1、原 session 2 保留，其他公開頁保留，三個 CF 通道仍 started。所有實機原始敏感資料僅在忽略的 private 目錄，提交的證據以白名單去除秘密。
 
-本輪沒有重做 Mailcow 收件匣、Odoo、整台主機重啟、rc.12 Supervisor 還原、長時併發容量或原生手機。原生 QR／deep-link、通知點選／問題卡、行動網路、HA Codex 真實模型恢復、公開 repo／GHCR 分發仍分開驗收。此 session 換了 ChatGPT 登入，不會自動更換 HA 外掛的 Codex 訂閱。
+本輪 CF 補驗沒有重做 Mailcow 收件匣、Odoo、整台主機重啟、rc.12 Supervisor 還原、長時併發容量或原生手機。其後使用者在 HA 內完成 Codex 裝置登入，rc.12 真實模型、重啟及冷還原已另行通過，見 [Codex 補驗](rc12-codex-live-acceptance.md)。原生 QR／deep-link、通知點選／問題卡、行動網路與公開 repo／GHCR 分發仍分開驗收；本工作 session 的登入不替代 HA 外掛登入。

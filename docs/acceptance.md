@@ -6,9 +6,17 @@
 
 截至 2026-11-21，原安裝已更新到 `0.1.7-rc.11`。rc.9 的固定映像、GitHub release、真實 HA 側欄、獨立 Cloudflare 網址、Published Apps、公司 Mailcow 收件匣驗證碼登入、Supervisor 局部備份還原、整台 HA 主機重啟及限定並行負載均已驗證。rc.10 已發布並安裝，資料與 bot 身分保持相同；啟用兩個 MCP 選項時抓到隔離子程序缺少 PATH 的啟動缺陷。rc.11 完成最小修正、完整映像與真端點候選驗證後，已發布並升級原安裝；兩個端點、重啟與 Supervisor 冷還原均已通過。
 
-11/22 已補完 Claude 真實訂閱恢復、公開 CF 協定續接、隔離私有商店流程與原生 Android 部分實測。通知已有 Always-on 背景回覆提醒與鎖定事件讀回證據，詳見下節；通知點擊、問題選項、FCM、原生 QR／deep-link、行動網路切換及鎖定後自動回到原對話尚未完成。Codex 額度恢復或本人選擇可用帳號後仍須補驗，GitHub／GHCR 公開範圍定案後也需對應分發驗收。Mailcow 真正投遞與一次性登入、選填 Odoo MCP 的 rc.11 安裝／重啟／還原已完成，不再列為未驗項。
+11/22 已補完 Claude 真實訂閱恢復、公開 CF 協定續接、隔離私有商店流程與原生 Android 部分實測；其後使用者完成 HA 內 Codex 裝置登入，rc.12 的 Codex 真實模型與重啟／冷還原亦已通過。通知點擊、問題選項、FCM、原生 QR／deep-link、行動網路切換及鎖定後自動回到原對話尚未完成。GitHub／GHCR 公開範圍定案後也需對應分發驗收。Mailcow 真正投遞與一次性登入、選填 Odoo MCP 的 rc.11 安裝／重啟／還原已完成，不再列為未驗項。
 
 單元測試、模擬 Supervisor、精簡入口映像均不得算成完整商用驗收。
+
+## 2026-11-22 rc.12 Codex 真實登入、重啟與冷還原
+
+原安裝維持 rc.12 同一映像。使用者完成官方裝置登入後，Codex CLI 0.170.0 使用 `gpt-6-luna` 的四階段真實回覆通過；另以應用中的專用 bot 驗證重啟前、Supervisor 重啟後及 partial cold restore 後回覆精確 nonce。沒有複製其他主機的憑證，也沒有用登入狀態取代模型驗收。
+
+新備份 `9dbdbf9d` 含新登入，73,072,640 bytes；建立／還原工作均 done、零 errors。刻意改動的 marker 恢復，原 bot 1、session 2、應用及外掛設定、三個 CF 通道 options 保留，最後 healthy、auto、Ingress、零 OOM／RestartCount。自己的測試資源已清理，新備份與既有回復點保留。
+
+驗收腳本首次用了 Codex 不支援的空原生工具選擇，並讀錯 task thread／成功狀態；修正後實跑通過，失敗沒有刪除或改判。獨立審查後另加完整訊息頁守線，還原後真正執行。92 組冷備份／還原監測有 9 次 bot 502，不稱無中斷。Mika 解鎖實際回 `attempt_blocked`，其最近模型任務另報額度不足，本輪沒有新增原生 App 通過項。詳見 [Codex 實機結果與限制](rc12-codex-live-acceptance.md)及[機器證據](validation/installed-ha-codex-rc12-20261122.json)。
 
 ## 2026-11-22 rc.12 真 HA／CF Web GUI／PaaS
 
