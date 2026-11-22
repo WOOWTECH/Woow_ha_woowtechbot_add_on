@@ -31,6 +31,7 @@ python3 -m py_compile scripts/prepare-source.py
 python3 -m py_compile scripts/check-ha-admin-live.py scripts/test-ha-pairing-live.py scripts/test-ha-non-admin-live.py
 python3 -m py_compile scripts/pr7_pairing_ui_overlay.py scripts/test_pr7_phone_manual_live.py scripts/test_pr7_phone_manual_active_live.py scripts/test_pr7_phone_manual_expiry_live.py
 python3 -m py_compile scripts/run-commercial30-ha.py scripts/commercial30_validate.py scripts/commercial30_delivery.py
+python3 -m py_compile scripts/test-installed-pairing-live.py scripts/test-installed-published-apps-live.py
 python3 -B scripts/test-commercial30-harness.py
 bash -n scripts/build.sh
 bash -n scripts/verify-image.sh

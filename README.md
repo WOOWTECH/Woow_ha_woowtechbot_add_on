@@ -2,17 +2,19 @@
 
 基於 OpenMausBot 開源專案，將 AI 團隊、Claude Code／Codex／OpenAI 相容模型、瀏覽器與文件工具封裝為獨立的 HAOS add-on。
 
-目前實機版本是 `0.1.7-rc.11`。PaaS 已驗證的 Published Apps、安全文件附件下載、OpenAI 相容模型輸出上限、隱私與受管更新行為已帶入 HA 外掛。真實 HA 側邊欄、獨立 Cloudflare 網址、公司 Mailcow 收件匣驗證碼登入、Supervisor 局部還原、HA 主機重啟、受限並行負載，以及選填 Odoo MCP 唯讀查詢／攔截／還原均已有實機證據。11/22 也完成 Claude 真實訂閱的重啟與冷還原、CF 斷線事件補送、隔離私有商店 rc.10→rc.11→還原，以及私有 GHCR 完整 OCI 下載，見[後續補驗](docs/validation/independent-ha-acceptance-20261122.json)。
+目前實機版本是 `0.1.7-rc.12`。已沿 CF Web GUI **1.1.3**＋PaaS Security Access **67** 的既有路由完成升級實測：公開網頁與真正 HA 側邊欄讀到完全相同的 HTML，計算操作正常、兩個網頁零 JS 例外；手機手動配對欄位亦已用安裝版實測。原應用設定、資料格式與三個 CF 通道設定雜湊不變，升級前冷備份 `00bd8131` 保留。見 [rc.12 真 HA／CF 對照驗收](docs/rc12-cf-live-acceptance.md)。
 
-11/22 透過使用者提供的 Mika，在 **Pixel Tablet／Android 16** 安裝官方 MausBot **2.0.0**，完成原生地址＋碼配對、真實聊天、背景返回、附件上傳／開啟、自然鎖定後登入保存及原對話讀回、短暫 Wi-Fi 中斷後收發。MCP 內建解鎖成功，也觀察到首次回傳 `unsupported_keyguard` 的情況。貼上配對連結未通過；HA 手動欄位修正 [PR #7](https://github.com/WOOWTECH/Woow_ha_woowtechbot_add_on/pull/7) 尚未部署。詳細限制與證據見[原生 Android 驗收](docs/native-mobile-acceptance.md)。
+PaaS 已驗證的 Published Apps、安全文件附件下載、OpenAI 相容模型輸出上限、隱私與受管更新行為已帶入 HA 外掛。先前版本的真實 HA 側邊欄、獨立 Cloudflare 網址、公司 Mailcow 收件匣驗證碼登入、Supervisor 局部還原、HA 主機重啟、受限並行負載，以及選填 Odoo MCP 唯讀查詢／攔截／還原均有實機證據。11/22 也完成 rc.11 的 Claude 真實訂閱重啟與冷還原、CF 斷線事件補送、隔離私有商店 rc.10→rc.11→還原，以及私有 GHCR 完整 OCI 下載，見[後續補驗](docs/validation/independent-ha-acceptance-20261122.json)；不把舊版結果冒充 rc.12 重測。
+
+11/22 透過使用者提供的 Mika，在 **Pixel Tablet／Android 16** 安裝官方 MausBot **2.0.0**，完成原生地址＋碼配對、真實聊天、背景返回、附件上傳／開啟、自然鎖定後登入保存及原對話讀回、短暫 Wi-Fi 中斷後收發。MCP 內建解鎖成功，也觀察到首次回傳 `unsupported_keyguard` 的情況。貼上配對連結未通過；[PR #7](https://github.com/WOOWTECH/Woow_ha_woowtechbot_add_on/pull/7) 的 HA 手動欄位已隨 rc.12 部署並在 Chromium 驗證，尚未由原生手機重測新欄位。詳細限制與證據見[原生 Android 驗收](docs/native-mobile-acceptance.md)。
 
 同日補測已開啟 Android 通知與「保持連線」，確認背景 77 秒後的真實回覆系統通知，以及鎖定期間產生的回覆在開 App 前可見通知、返回原對話讀回且未重複。通知點擊尚受 Mika 操作能力限制；後續問題通知的手機選項實測遇到 `unlock_failed / attempt_blocked`，已停止解鎖重試，等待正常手動解鎖。詳見[通知設定與實測](docs/android-notifications.md)。
 
-PR #6 與 [PR #7](https://github.com/WOOWTECH/Woow_ha_woowtechbot_add_on/pull/7) 已合併。手機手動欄位已以候選靜態檔＋真 HA 後端通過產碼、真 clipboard、取消、兌換、約 600 秒自然到期及手機尺寸驗收，見[配對頁實測](docs/pairing-ui-live-acceptance.md)；此合併尚未部署新映像，HA 仍為 rc.11。
+手機手動欄位在候選靜態檔＋真 HA 後端通過產碼、真 clipboard、取消、兌換、約 600 秒自然到期及手機尺寸驗收，見[配對頁實測](docs/pairing-ui-live-acceptance.md)。rc.12 安裝後再以真實網路取得的三個前端檔案 SHA-256 核對，產碼、剪貼簿、取消／舊碼拒絕、兌換／清空及 320／360／390 px 通過；這次沒有重等 TTL 或操作原生手機。
 
-仍未標成完整商用驗收：原生 QR／deep-link、通知點擊／問題選項、FCM 遠端推播與行動網路切換未完成，鎖定後自動回到原對話未證實；Codex 帳號週額度耗盡，同等模型恢復待補驗。GitHub／GHCR 仍為 private，公開分發範圍尚待產品決定。
+仍未標成完整商用驗收：原生 QR／deep-link、通知點擊／問題選項、FCM 遠端推播與行動網路切換未完成，鎖定後自動回到原對話未證實；HA 外掛的 Codex 真實模型與恢復尚待補驗，先前曾遇週額度耗盡。本工作階段換登入帳號不等於 HA 外掛帳號已更換。GitHub／GHCR 仍為 private，公開分發範圍尚待產品決定。
 
-同日完成 5 個隔離測試對話的 30 輪真實 Claude Haiku 商用情境，另加 3 輪修正；首次輸出契約 28／30，修正後全部功能產物可驗。找到數值型別、固定樣板及 Excel PDF 字型問題，亦發現 CF 公開頁的一個 JS 例外；HTML `no-transform` 候選修正尚未部署，不能算零錯誤。見 [30 輪驗收與限制](docs/commercial30-acceptance.md)及[交付規則](docs/commercial-delivery-checklist.md)。原 runtime 仍是 rc.11，自己的 bot／公開頁／附件／登入已清理。
+同日以 rc.11 完成 5 個隔離測試對話的 30 輪真實 Claude Haiku 商用情境，另加 3 輪修正；首次輸出契約 28／30，修正後全部功能產物可驗。找到數值型別、固定樣板及 Excel PDF 字型問題，亦發現 CF 公開頁的一個 JS 例外。該 HTML `no-transform` 修正其後已隨 rc.12 部署，獨立補驗確認 CF 沒有注入 challenge script，兩個入口皆零網頁例外。見 [30 輪原始驗收](docs/commercial30-acceptance.md)、[rc.12 補驗](docs/rc12-cf-live-acceptance.md)及[交付規則](docs/commercial-delivery-checklist.md)；各輪測試資源均已清理。
 
 本外掛不依賴 PaaS chart 或 Odoo 平台。一般 MCP 設定能力由 OpenMausBot 提供；不預設任何端點。rc.11 可選填 Apporo 與 woow_prod 的專用 MCP 私密網址，外掛只把兩個 `127.0.0.1` 唯讀入口交給 OpenMausBot，原始網址留在不同 Linux 身分的閘道程序，寫入工具與未列入允許清單的方法會在對外連線前拒絕。
 
@@ -41,7 +43,7 @@ Cloudflare 兩個 header 與 `Authorization: Bearer <signin_relay_token>` 分開
 1. `python3 scripts/prepare-source.py --repo /path/to/OpenMausBot` 從固定 commit 匯出 OSS，排除 `enterprise/`，保留 LICENSE、NOTICE，套用品牌與 Ingress 修改。
 2. 將已鎖定的工具素材放入 `toolchain/vendor/`，其內容必須與 `toolchain/locks/SHA256SUMS` 完全一致。素材不放進 Git；目前尚未提供可公開下載的素材發行檔。
 3. `bash scripts/build.sh` 在外部 Docker 依序建立 OSS、完整工具鏈與外掛映像。此腳本不推送映像或發布商店。
-4. `bash scripts/verify-image.sh woowtechbot-candidate:0.1.7-rc.11` 在隔離容器執行完整工具、相容性與啟動檢查；不連模型、郵件或 MCP。建置前及映像驗證會檢查 HA manifest、source lock 與兩個映像版本標籤一致。
+4. `bash scripts/verify-image.sh woowtechbot-candidate:0.1.7-rc.12` 在隔離容器執行完整工具、相容性與啟動檢查；不連模型、郵件或 MCP。建置前及映像驗證會檢查 HA manifest、source lock 與兩個映像版本標籤一致。
 
 `scripts/test-candidate-browser.sh IMAGE OUTPUT_DIR` 和 `scripts/test-candidate-lifecycle.sh IMAGE OUTPUT_DIR` 補驗頁面／瀏覽器串流及資料重啟／冷還原，需先設定 `EXPECTED_IMAGE_ID` 為已記錄的完整 image id。只在外部 builder 執行，使用全新合成資料並自行清除；前者使用模擬 Supervisor 傳輸，兩者均不代表 HA 實機驗收。
 

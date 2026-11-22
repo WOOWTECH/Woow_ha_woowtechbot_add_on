@@ -17,3 +17,11 @@ woowtechbot 執行在 HA 主機。Cloudflared Web GUI 維持對外通道，PaaS 
 2026-11-21 使用 Cloudflared Web GUI `1.1.3`，從真實 HA 登入頁、側邊欄及 CF GUI 執行授權、選擇、預覽、確認、連結與重新啟動。PaaS 回讀顯示 binding claimed、connector 數量 1、無衝突，外部 HTTP probe 回 200。原來的 `1.0.3` 實例另更新至 `1.1.3` 並保留設定與備份；所有映像均為預建映像。
 
 此配置使用公開 CF 路由及 woowtechbot 配對登入，沒有另啟用 Cloudflare Access 的互動式登入頁。未配對的 `/api/auth/session` 與 `/api/bots` 回 403；健康端點回 200。寄信 API 的 CF Service Auth 是公司端的另一項設定，不能以此通道連通結果推論 Mailcow 已能寄信。
+
+## rc.12 安裝版對照（2026-11-22）
+
+沿同一條實際連結完成 rc.11→rc.12 升級：CF Web GUI 仍是最新已發行的 1.1.3，Security Access 67 回讀 claimed、單一 connector、無衝突、通道 running。路由仍指向 `http://local-woowtechbot:8080`，沒有解除／重綁服務；三個既有 CF add-on 的 options SHA-256 全部未變。
+
+公開模式應看 `service_ready=true`。`access_ready=false` 表示沒有啟用 Cloudflare Access 登入保護；本例 `public_routes` 包含 bot hostname、review ready 且 issues 空，不是服務斷線。應用本身仍要求配對／session。不要為了讓 access_ready 變 true，任意加上會攔住手機 bearer 的互動登入頁。
+
+模型實際發布的同一份 HTML，經匿名 CF 與真正 HA Ingress 都以 SHA-256 核對原檔，GET／HEAD 保留 no-store、no-transform 及不含 allow-same-origin 的 sandbox。兩個瀏覽器入口計算皆正確、零網頁 JS 例外。配對管理頁也使用已安裝檔案完成真剪貼簿與兌換，不再是靜態替換。詳細[實機證據與限制](rc12-cf-live-acceptance.md)。

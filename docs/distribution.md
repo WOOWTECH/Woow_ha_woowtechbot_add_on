@@ -1,5 +1,7 @@
 # HA 商店與映像分發
 
+最新私有預建版本為 rc.12，原 HA 已升級；[release 與不可變 digest](validation/installed-ha-rc12-cf-20261122.json)及[真 CF／HA 對照](rc12-cf-live-acceptance.md)另列。未更改 repo／GHCR visibility，rc.12 沒有重做公開商店或跨 ID 遷移。以下 rc.11 的完整下載／隔離商店紀錄仍保留原版本範圍。
+
 基準 `a0119dc818159a54113f24c3e1a31f7f3b31289a`／`0.1.7-rc.11`。維持 visibility，不發布、不建置、不變更原 HA 安裝／CF／帳號；11/22 後續在同一 HA 使用獨立臨時外掛補驗 Supervisor 商店流程。
 
 **已確認 repo 與 GHCR package 存在且均為 private，rc.11 已發布的 digest 與原安裝驗收紀錄一致。** 若選擇公開匿名分發，目前的 private 存取政策必須先由使用者決定；維持 private 也是可選交付方式。實際私有商店流程與經授權的 GHCR 全新 OCI 完整下載已在 11/22 補驗；公開分發及原安裝跨 ID 遷移仍須分別驗收。

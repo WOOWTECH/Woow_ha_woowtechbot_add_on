@@ -10,6 +10,16 @@
 
 單元測試、模擬 Supervisor、精簡入口映像均不得算成完整商用驗收。
 
+## 2026-11-22 rc.12 真 HA／CF Web GUI／PaaS
+
+原安裝已升級至 `0.1.7-rc.12`，來源 `511eaf8ecaff0605cc92d1416b87424fd19bde60`，實機 config digest `sha256:9cb3bbde125c24bbd504c8505fd85f29935bb1c5a4374c7f0bf4af9bcf3cd00e`。外部完整映像工具 36／36，原外掛升級前備份 `00bd8131` 保留；沒有在 HA 建置。真 CF Web GUI 1.1.3 由 HA 側邊欄回讀 PaaS Security Access 67，claimed、單一 connector、running、service_ready=true、公開 probe 200。公開路由不啟用 CF Access 登入，所以 access_ready=false 符合設定。
+
+實際模型產製並發布專用計算網頁後，匿名 CF 瀏覽器及真正 HA 側邊欄均完成 241.00／240.00／0.30 三組計算，兩個網頁零 JS 例外；GET／HEAD 有 no-transform、HTML SHA-256 完全相同、無 challenge script、opaque sandbox 保留。安裝版配對頁三個真網路檔案雜湊相符，真剪貼簿、取消／拒絕舊碼、兌換／清空與三種手機寬度通過。
+
+升級監測 HA 119／119 次為 200；bot 有兩次 502，更新後健康、零 OOM／RestartCount。原設定、資料格式、bot／session 及三個 CF 通道設定均保留；專用網頁、bot、目錄、pending、臨時 HA admin／登入與 clipboard 均清理。兩次測試工具誤判及配對測試的 HA frontend 例外原樣列出，不宣稱整個 HA frontend 零例外。本輪沒有重做 rc.12 還原或原生手機。
+
+見 [完整範圍與失敗紀錄](rc12-cf-live-acceptance.md)及[機器可讀證據](validation/installed-ha-rc12-cf-20261122.json)。以下各節仍是原版本的歷史結果，不回填成 rc.12 重測。
+
 ## 2026-11-22 30 輪真實商用情境
 
 在原 rc.11 完成 5 個測試對話的 30 輪真實 Claude Haiku，涵蓋報價／Office／PDF／OCR／資料庫／影音／HTML／附件／問題卡，另外 3 輪修正型別、字型與固定文字。首次輸出契約 28／30，修正後功能產物均有獨立證據；CF 公開頁仍有一個瀏覽器例外，新 `no-transform` 候選只通過本機真 HTTP 回歸，尚未部署。52 組 HA／bot 健康採樣全為 200，沒有 OOM／重啟，自己的測試資源均清理。詳見 [30 輪結果、問題與邊界](commercial30-acceptance.md)及[機器證據](validation/commercial30-ha-20261122.json)。此輪 API 回答問題卡不算原生手機通知點選，也不取代其他未完成驗收。

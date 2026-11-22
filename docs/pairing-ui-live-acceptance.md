@@ -1,5 +1,7 @@
 # 手機手動配對欄位：真 HA 整合驗收
 
+rc.12 已在原 HA 安裝。2026-11-22 的獨立補驗完全不替換回應，直接核對實際載入的 app.js、style.css、index.html SHA-256，並通過真剪貼簿、取消舊碼、畫面碼兌換、輪詢清空及三種手機尺寸；完整結果見 [rc.12 安裝驗收](rc12-cf-live-acceptance.md)。該次沒有重等自然 TTL，也不代表原生 App 操作已通過。以下保留候選 overlay 的原始歷史範圍。
+
 2026-11-22，候選 `069cbbe00a5e93c5d993074662167cf2f324c73b` 的三個前端檔案，在 Chromium 153.0.8010.12 連接真實 woowtech HA、原 `local_woowtechbot 0.1.7-rc.11` 後端完成驗收。[PR #7](https://github.com/WOOWTECH/Woow_ha_woowtechbot_add_on/pull/7) 已合併為 `be23daf8ced2acdf69260ad9859ad8427e504f7f`，[合併後 CI](https://github.com/WOOWTECH/Woow_ha_woowtechbot_add_on/actions/runs/44976437576) 成功。
 
 ## 實際測試範圍

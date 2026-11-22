@@ -111,3 +111,11 @@ This authenticated download does not establish anonymous/public distribution.
   sandbox pages; the sandbox, method restrictions and non-HTML/error cache
   policy remain unchanged. Real CF Web GUI / PaaS Security Access acceptance
   is recorded separately from local HTTP regression and image verification.
+
+The rc.12 image was installed on the original HA add-on after cold backup
+00bd8131. Real CF Web GUI 1.1.3 and PaaS Security Access 67 retained their
+existing binding and route. Anonymous CF and real HA Ingress returned the
+exact published HTML bytes and passed three interactive calculations with no
+page exceptions. Installed pairing assets matched source hashes and passed
+clipboard, cancellation, redemption, clearing and mobile-width checks. This
+does not replace native phone, rc.12 restore or public-distribution acceptance.
