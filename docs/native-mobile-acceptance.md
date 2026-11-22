@@ -1,8 +1,29 @@
 # 原生手機閒置重連驗收
 
-2026-11-22 的設備枚舉結果：本機 `adb devices` 為空；既有授權設備工具 `mcp__rea__list_adb_devices({})` 亦回報 `devices: []`，ADB 版本為 `34.0.4-debian`。REA 證據識別為 `ev_918901348f6e963a9355f45cf00567b44b161a08a18dbc0c9e9dbb31a53ef1af`。沒有候選設備可確認授權，因此未呼叫 `inspect_adb_device`、啟動 App、控制手機或擷取私人畫面。未發現可用的 iOS 設備枚舉工具；這不表示已排查其他主機或所有手機。
+2026-11-22 使用者提供 Mika MCP 後，已取得實體 Android 裝置並完成下列原生驗收。這台設備是 **Pixel Tablet／Android 16（SDK 36）**，不是手機模擬器；裝置操作與畫面由使用者授權的 Mika 回報，另從 HA API 與實際附件檔案獨立核對。本機 ADB 先前沒有設備的結果，不再代表目前沒有可操作裝置。
 
-**原生 App 實機驗收仍受阻：需要明確授權的 Android／iPhone、原生 App 及實際操作者，完成掃碼、閒置／鎖屏後喚醒與網路斷線恢復。** 本輪沒有原生手機實機通過結果；沒有用瀏覽器裝置模擬、mock 或合成 fixture 代替。
+## 實體 Android 基礎驗收
+
+官方 [Google Play](https://play.google.com/store/apps/details?id=com.openmausbot.companion) 安裝的 `com.openmausbot.companion` 為 **2.0.0（20000）**，系統 installer 為 `com.android.vending`。使用原 `local_woowtechbot 0.1.7-rc.11` 與獨立 CF 入口；原容器未重啟、既有 bot 未變更。
+
+| 項目 | 實際結果 |
+| --- | --- |
+| Mika 遠端解鎖 | 內建 `mika_unlock_device` 成功回 `unlocked`、`device_locked: false`、`ready: true`。也觀察到 `unsupported_keyguard`，在喚醒及稍後重試後成功；尚不能保證每次首次呼叫成功。沒有讀取、猜測或更改裝置密碼。 |
+| 原生配對 | HTTPS 伺服器地址＋12 字元碼成功，HA 新增一個 `client` session。沒有 email、上游雲端登入或瀏覽器替代。 |
+| 貼上配對連結 | 未通過：文字填入後「連線」仍未啟用，沒有明確錯誤。根因未確認；不把備用地址／碼成功計為此路徑成功。 |
+| 真實聊天 | 原生 App 傳送一次指定識別字，Claude Haiku 回覆精確相同內容；HA 記錄間隔 5,856 ms，裝置端觀測窗口 19 秒。返回列表再開同一對話後仍可見。 |
+| 背景返回 | 開啟 Android Settings，實測背景 58.15 秒，再返回原生 App；不需重配對，舊訊息仍在，新訊息再獲精確回覆。沒有監測背景全程連線，不能宣稱全程不中斷。 |
+| 附件上傳／開啟 | 由平板 Downloads 選本次 28 bytes UTF-8 檔上傳，HA 檔案 SHA-256 符合預期，收到精確回覆；從原生訊息卡開啟 Android 一次性文字檢視，內容正確。未使用私人文件或整個儲存空間權限。 |
+| 自然鎖定後恢復 | 沒有改動鎖屏設定，觀察到實際 keyguard 鎖定；在第一次嘗試解鎖前，鎖定觀察區間為 212.219 秒。HA 在鎖定期間向原測試對話產生指定回覆。解鎖返回後不需重配對或手動重連；手動切回原對話後，首次觀察即能讀到回覆，不需整理。再次從 App 傳訊，1,241 ms 收到精確回覆。 |
+| 短暫 Wi-Fi 中斷 | 先用延遲 marker 證明背景命令能跨工具呼叫存活，再設恢復守衛與退出 trap。實際讀到 Wi-Fi 關閉，等待兩秒後重新啟用；最終 Wi-Fi 開啟且系統連通性 `VALIDATED`。原生 App 無須重配對、手動重連或整理，直接顯示原測試對話，968 ms 收到精確回覆。自有守衛／marker／紀錄已清理。 |
+
+鎖定測試最初的 CLI 指令額外建立另一條測試對話；該次結果排除，之後明確指定原對話重做。App 先開到另一條測試對話，所以本輪不能證明解鎖後會自動回到原對話；也沒有分辨訊息在背景同步或開啟對話時取得。Mika 沒有可用的 Home／Power 操作，因此背景測試改開 Android Settings，鎖定測試等待原設定自然生效，沒有變更裝置安全設定。
+
+Wi-Fi 守衛啟用命令雖回 0，但立即狀態讀值仍為 0；實際恢復依據是後續啟用及最終系統連通性，不以守衛 exit 0 宣稱網路恢復。沒有讀取 SSID，因此未獨立比對前後是否同一個網路。這台平板沒有偵測到行動網路功能，本輪不能驗證 Wi-Fi／行動網路切換。
+
+本輪未授予通知權限；相機掃描 QR、deep-link 啟動與通知仍未驗證。HA 配對頁手動欄位修正為 [PR #7](https://github.com/WOOWTECH/Woow_ha_woowtechbot_add_on/pull/7)，尚未部署，合成 UI 測試不等於該候選的真實 HA 驗收。詳見 [Android 實機證據](validation/native-android-acceptance-20261122.json)。
+
+以下保留本日稍早的協定測試：當時本機 `adb devices` 與 REA `list_adb_devices` 都是空清單（REA 證據 `ev_918901348f6e963a9355f45cf00567b44b161a08a18dbc0c9e9dbb31a53ef1af`），當時尚無原生裝置結果。這些協定測試的 `nativeMobileAcceptance: NOT_TESTED` 不回填或改稱實機測試。
 
 本文件與程式處理手機 session／SSE。受測環境為 `local_woowtechbot 0.1.7-rc.11`，已跨公開 Cloudflare（CF）入口完成真實 HA 的 protocol/server-side 驗收。Claude／Codex 登入及恢復結果見[模型驗收](engine-auth-recovery.md)。
 
