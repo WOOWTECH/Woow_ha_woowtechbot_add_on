@@ -12,7 +12,7 @@
 
 ## 2026-11-22～23 rc.13 原生附件格式與上傳
 
-八種合成附件已由原生 App 下載／分享保存到本機，大小與未先公開的 SHA-512 全相符。PDF、DOCX、XLSX、PNG、WAV、MP4 另經真正 Android DocumentsUI 上傳，HA 新副本雜湊與真模型讀取結果通過；Excel 以既有 Sheets 配合單檔選擇可讀實際儲存格，但直接點附件的開啟關聯仍未釐清。CSV 原生選檔提示不支援，未送出，不能以 HA HTTP 上傳成功代替；ZIP 單獨上傳及拍照狀態見[本輪附件驗收](rc13-android-attachment-acceptance.md)與[機器證據](validation/installed-ha-rc13-attachments-20261122.json)。不回填成其他手機功能或完整商用驗收通過。
+八種合成附件已由原生 App 下載／分享保存到本機，大小與未先公開的 SHA-512 全相符。PDF、DOCX、XLSX、PNG、WAV、MP4、ZIP 另經真正 Android DocumentsUI 上傳，HA 新副本雜湊與真模型讀取結果通過；Excel 以既有 Sheets 配合單檔選擇可讀實際儲存格，但直接點附件的開啟關聯仍未釐清。CSV 原生選檔提示不支援，未送出，不能以 HA HTTP 上傳成功代替；模型加工後的 CSV 原生保存／開啟與真相機暗圖上傳／Pillow 處理通過；明亮物件／文字實拍尚未驗收，範圍見[本輪附件驗收](rc13-android-attachment-acceptance.md)與[機器證據](validation/installed-ha-rc13-attachments-20261122.json)。不回填成其他手機功能或完整商用驗收通過。
 
 ## 2026-11-22 rc.13 Android MCP 續測
 

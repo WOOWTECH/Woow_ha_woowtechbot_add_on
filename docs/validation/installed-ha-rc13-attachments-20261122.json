@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "at_utc": "2026-11-22T16:30:43Z",
+  "at_utc": "2026-11-22T17:17:21Z",
   "version": "0.1.7-rc.13",
   "scope": "real installed HA native Android downloads/opening and file-picker uploads/model integration, with separate raw HTTP backend component evidence",
   "source": {
@@ -212,14 +212,13 @@
     "large_font_ocr_exact": true
   },
   "android": {
-    "status": "IN_PROGRESS",
+    "status": "PARTIAL_WITH_DECLARED_CSV_AND_VIEWER_GAPS",
     "native_download_open": "EIGHT_NATIVE_SAVE_HASH_PASS_OPEN_RESULTS_PER_FORMAT",
-    "native_file_picker_upload": "PDF_DOCX_XLSX_PNG_WAV_MP4_PASS_ZIP_PENDING_CSV_REFUSED",
-    "camera_capture_upload": "FAIL_NO_CAPTURE_FIRST_PERMISSION_ACTION_NOT_CONFIRMED_RETRY_QUEUED",
+    "native_file_picker_upload": "SEVEN_FORMATS_PASS_CSV_NATIVE_REFUSED",
+    "camera_capture_upload": "PASS_REAL_NATIVE_DARK_PHOTO_AND_PILLOW_PROCESSING",
     "initial_device_lock": "mika_unlock_device returned attempt_blocked; no repeated attempt",
     "later_device_state": "unlocked ready",
     "current_blocker": null,
-    "task_response_not_as_ui_evidence": true,
     "native_pdf_download_open": {
       "status": "PASS",
       "real_native_app": true,
@@ -538,14 +537,14 @@
       {
         "format": "MP4",
         "download": "PASS_NATIVE_SAVE_HASH_AND_SIZE",
-        "open": "PASS_FRAME_UNKNOWN_SEED_AND_PLAYBACK_TO_DURATION_REPORTED",
+        "open": "PASS_FIXTURE_FRAME_AND_PLAYBACK_TO_DURATION_REPORTED_SEED_PREVIOUSLY_SEEN",
         "upload_model": "PASS_NATIVE_PICKER_EXACT_BYTES_AND_REAL_MODEL"
       },
       {
         "format": "ZIP",
         "download": "PASS_NATIVE_SAVE_HASH_AND_SIZE",
         "open": "PASS_ARCHIVE_ENTRY_LIST_README_PREVIEW_NOT_TESTED",
-        "upload_model": "PENDING"
+        "upload_model": "PASS_NATIVE_PICKER_EXACT_BYTES_ZIP_CONTENT_AND_INNER_CSV_NUMERIC_TOTAL"
       },
       {
         "format": "CSV",
@@ -1090,7 +1089,7 @@
         "error": "解壓縮確認畫面列出兩個壓縮包項目，但未顯示或提供選擇解壓目的地，無法保證解至指定全新子資料夾且不覆蓋既有資料；已取消，未解壓或開啟 README。原 ZIP 仍顯示於 Files。"
       }
     },
-    "input_method_note": "Accessibility node click did not open the add-attachment menu; ordinary device gesture on fresh bounds did open it and the real DocumentsUI picker. Remaining upload attempts scheduled using that observed method.",
+    "input_method_note": "Ordinary gesture on fresh bounds opened attachment menu; seven native file-picker formats plus real camera upload completed. Accessibility node click failures remain recorded.",
     "native_image_upload_model": {
       "at_utc": "2026-11-22T16:30:06Z",
       "group": "image",
@@ -1152,8 +1151,9 @@
       "zip_draft_removed_before_image_test": true,
       "server_canonical_text_csv_upload_and_real_model_pass": true,
       "failure_layer_confirmed": false,
-      "actual_provider_mime": "PENDING_DIAGNOSTIC",
-      "android_native_app_not_patched": true
+      "actual_provider_mime": "MediaProvider record text/comma-separated-values; exact DocumentsUI returned URI MIME not obtained",
+      "android_native_app_not_patched": true,
+      "cause_status": "SUSPECTED_TYPE_ALIAS_MISMATCH_NOT_PROVEN"
     },
     "camera_gesture_attempt": {
       "status": "FAIL_NO_CAPTURE",
@@ -1163,13 +1163,328 @@
       "photo_captured": false,
       "message_sent": false,
       "tool_enforced_handoff": false,
-      "retry_uses_ordinary_device_gesture": "PENDING"
+      "retry_uses_ordinary_device_gesture": "ONE_TIME_PERMISSION_GRANTED_CAMERA_OPEN_NO_SHUTTER"
     },
     "image_dimension_note": "Model said image dimensions read from displayed image; byte identity and dimensions in source fixture verified independently. No ffprobe/PIL image measurement by model claimed.",
-    "ui_observation_source": "Mika-controlled real device, task UI reports; no direct screenshot export. Server history, stored bytes and real model tools independently correlated."
+    "ui_observation_source": "Mika-controlled real device, task UI reports; no direct screenshot export. Server history, stored bytes and real model tools independently correlated.",
+    "app_observation": {
+      "package": "com.openmausbot.companion",
+      "version_name": "2.0.0",
+      "version_code": 20000,
+      "installer": "com.android.vending",
+      "last_update": "2026-11-22 09:10:01"
+    },
+    "csv_mime_diagnostic": {
+      "at_utc": "2026-11-22T16:44:00Z",
+      "tag": "att-r3-csv-mime",
+      "status": "done",
+      "answer_sanitized": {
+        "app": {
+          "package": "com.openmausbot.companion",
+          "version_name": "2.0.0",
+          "version_code": 20000,
+          "installer": "com.android.vending",
+          "last_update": "2026-11-22 09:10:01"
+        },
+        "files": [
+          {
+            "filename": "r3-input.csv",
+            "bytes": 164,
+            "actual_provider_mime": "text/comma-separated-values",
+            "provider": "content://media/external/file",
+            "query_method": "依指定完整路徑查詢 MediaProvider 的 mime_type 欄位",
+            "mime_was_observed_not_guessed": true
+          }
+        ],
+        "visible_rejection_or_accept_filter": null,
+        "error": "已讀到 MediaProvider 的 MIME 紀錄，但未取得系統選檔器所回傳文件 URI 的實際類型，無法確認兩者相同。目前畫面為空白，未看到拒絕訊息或接受類型清單。"
+      }
+    },
+    "native_zip_upload_model": {
+      "at_utc": "2026-11-22T16:51:15Z",
+      "group": "zip",
+      "task_tag": "att-r3-zip-only",
+      "task_status": "done",
+      "checks": {
+        "native_task_done": true,
+        "native_app": true,
+        "ha_hostname": true,
+        "native_picker_reported": true,
+        "r3-bundle.zip_uploaded_once": true,
+        "r3-bundle.zip_exact_hash": true,
+        "r3-bundle.zip_seed_absent_from_phone_goal": true,
+        "native_user_message_count_bounded": true,
+        "structured_model_reply_found": true,
+        "zip_entries": true,
+        "zip_unknown_seed": true,
+        "csv_unknown_seed": true,
+        "csv_rows": true,
+        "csv_total_value": true,
+        "csv_total_numeric_type": true
+      },
+      "all_checks": true,
+      "native_user_message_count": 1,
+      "server_response_delta_ms": 8105,
+      "no_parent_injected_user_message": true
+    },
+    "camera_permission_and_preview": {
+      "at_utc": "2026-11-22T16:49:19Z",
+      "tag": "att-r3-camera-permission-gesture",
+      "status": "failed",
+      "partial_report_from_failed_task": true,
+      "answer_sanitized": {
+        "package": "com.openmausbot.companion",
+        "ha_hostname": null,
+        "permission_scope_granted": "僅允許這一次（相機）；位置選擇不允許",
+        "tool_enforced_handoff": false,
+        "camera_option_found": true,
+        "camera_package": "com.google.android.GoogleCamera",
+        "safe_blank_preview": false,
+        "shutter_pressed": false,
+        "photo_confirmed": false,
+        "attached_before_send": false,
+        "sent_count": 0,
+        "own_photo_reference": null,
+        "reply_observed": null,
+        "error": "前後鏡頭預覽均可見環境細節，無法確認為安全的空白或深色平面；已取消相機，請調整鏡頭。畫面顯示已連線及指定對話，但本次未重新核對 HA 位址。"
+      }
+    },
+    "native_processed_result": {
+      "status": "PASS_SCOPED_REAL_NATIVE_PROCESSING_RESULT",
+      "task_overall_status": "failed",
+      "scope": "native followup uses prior native ZIP -> real model -> attached processed CSV -> native save and open",
+      "evidence": {
+        "checks": {
+          "native_app": true,
+          "ha_target": true,
+          "native_request_once": true,
+          "result_attached_once": true,
+          "native_saved": true,
+          "native_opened": true,
+          "actual_processing_model_tools": true,
+          "original_fixture_not_referenced_by_model_tool": true,
+          "result_rows": true,
+          "result_columns": true,
+          "result_totals": true,
+          "source_rows_preserved": true,
+          "result_download_http": true,
+          "phone_sha256": true,
+          "phone_bytes": true
+        },
+        "all_checks": true,
+        "files": [
+          {
+            "bytes": 192,
+            "sha256": "aca6a193a9bb649a9c52db14cea60e2fbdf3ac3fa76b868582abc6dc3df4f4a7",
+            "status": 200,
+            "stored_http_same": true,
+            "headers": [
+              "item",
+              "quantity",
+              "unit_price",
+              "seed",
+              "line_total"
+            ],
+            "rows": 3,
+            "totals": [
+              "110.0",
+              "178",
+              "42"
+            ],
+            "source_rows_preserved": true
+          }
+        ]
+      },
+      "no_parent_injected_user_message": true,
+      "tool_window_upper_bound_added_after_review": true,
+      "tool_window": "Request to next user message or locally observed terminal task timestamp; bounded real read repeated after review."
+    },
+    "ordinary_scene_camera_attempt": {
+      "permission_scope_granted": "本次未出現權限對話框；未新增授權",
+      "camera_package": "com.google.android.GoogleCamera",
+      "scene_suitable": false,
+      "shutter_pressed": false,
+      "photo_confirmed": false,
+      "attached_before_send": false,
+      "sent_count": 0,
+      "own_photo_reference": null,
+      "reply_observed": null,
+      "error": "前後鏡頭預覽均過暗、細節難辨，無法確認有可安全拍攝的普通場景；已取消，請將鏡頭調向光線足夠且無敏感資訊的牆面或桌面。"
+    },
+    "native_dark_camera": {
+      "at_utc": "2026-11-22T17:13:29Z",
+      "task_status": "done",
+      "scope": "native camera shutter and upload, real model/Pillow processing; no well-lit object/OCR acceptance claimed",
+      "checks": {
+        "native_task_done": true,
+        "native_package": true,
+        "ha_hostname": true,
+        "google_camera_reported": true,
+        "shutter_pressed_reported": true,
+        "photo_confirmed_reported": true,
+        "attached_before_send_reported": true,
+        "native_send_once": true,
+        "one_distinct_new_image": true,
+        "not_existing_fixture_image": true,
+        "real_model_image_reply": true,
+        "actual_pillow_tool": true,
+        "model_dimensions_match_bytes": true,
+        "model_mean_luma_matches_pillow": true,
+        "model_luma_in_range": true
+      },
+      "all_checks": true,
+      "image_measurements": [
+        {
+          "kind": "stored-image",
+          "bytes": 1195529,
+          "sha256": "4187e0c2cd14148bcefd9c01d1301c0161b397698536d02b5e782da18e3688b5",
+          "width": 3072,
+          "height": 1728,
+          "format": "JPEG",
+          "mean_luma_l": 22.21500274281443,
+          "mean_rgb_arithmetic": 22.699156772943187,
+          "dark_fraction_under32": 0.7550169391396605
+        }
+      ],
+      "model_reply_measurements": [
+        {
+          "received_image": true,
+          "image_width": 3072,
+          "image_height": 1728,
+          "mean_luma": 22.22,
+          "can_read_text": false
+        }
+      ],
+      "ui_source": "Mika reported actual device operations; no direct screenshot export",
+      "photo_exported_to_parent": false,
+      "no_parent_injected_user_message": true
+    },
+    "camera_dark_ui_report": {
+      "package": "com.openmausbot.companion",
+      "ha_hostname": "woowtechbot-ha.woowtech.io",
+      "camera_package": "com.google.android.GoogleCamera",
+      "permission_scope": "本次未出現權限對話框，未新增授權。",
+      "preview_dark": true,
+      "obvious_sensitive_content_visible": false,
+      "shutter_pressed": true,
+      "post_capture_preview_safe": "預覽中未見可辨識的敏感內容；照片昏暗，細節難以辨認。",
+      "photo_confirmed": true,
+      "attached_before_send": true,
+      "sent_count": 1,
+      "own_photo_reference": "本輪草稿及已送訊息中的 Photo.jpg；未取得可安全定點刪除的本機檔案路徑。",
+      "reply_observed": {
+        "received_image": true,
+        "image_width": 3072,
+        "image_height": 1728,
+        "mean_luma": 22.22,
+        "dominant_colors": [
+          "深棕紅色",
+          "近黑色"
+        ],
+        "visible_objects": "模型表示無法有把握地辨識物件；畫面非常暗且有顆粒，中央有較暗形狀，左中附近有微弱光環，但無法確定是什麼。",
+        "can_read_text": false,
+        "note": "模型表示尺寸與亮度由 Pillow 對附件副本測得。"
+      },
+      "cleanup": {
+        "own_photo": "未取得這張照片可安全定點刪除的本機參照，因此未刪除；未清除整個快取或資料，也未動其他照片。",
+        "original_hostname_restored": "openmausbot.woowtech.io",
+        "original_connected": true,
+        "new_pairing_created": false,
+        "open_dialogs_remaining": false
+      },
+      "error": null
+    },
+    "task_goal_or_start_response_counted_as_success": false,
+    "well_lit_camera_object_or_text_recognition": "NOT_TESTED_PHYSICAL_LIGHTING_AND_LENS_ADJUSTMENT_REQUESTED",
+    "native_phone_cleanup": {
+      "downloads": {
+        "cleanup_scope": "僅清理 /sdcard/Download/HA-Attach-R3-fdf8ae89/ 中核對相符的本輪素材；專用 bot 草稿欄未見未送附件或文字。",
+        "matches_checked": "8 個指定檔案的名稱、大小及 SHA256 均相符。",
+        "known_files_removed": [
+          "r3-report.pdf",
+          "r3-letter.docx",
+          "r3-ledger.xlsx",
+          "r3-image-v2.png",
+          "r3-audio.wav",
+          "r3-video-v2.mp4",
+          "r3-bundle.zip",
+          "r3-input.csv"
+        ],
+        "unknown_files_preserved": "目錄中未見不認識的檔案。",
+        "own_directory_removed": true,
+        "remaining_known_test_files": [],
+        "own_camera_photo_cleanup": "前次相機任務未拍照，因此沒有照片需要清理。",
+        "original_hostname_restored": "openmausbot.woowtech.io",
+        "original_connected": true,
+        "new_pairing_created": false,
+        "message_sent_count": 0,
+        "open_dialogs_remaining": false,
+        "error": null
+      },
+      "processed_result": {
+        "result_file_removed": true,
+        "result_directory_removed": true,
+        "own_camera_photo_cleanup": "未拍照，無照片需清理",
+        "original_hostname_restored": "openmausbot.woowtech.io",
+        "original_connected": true,
+        "new_pairing_created": false,
+        "open_dialogs_remaining": false
+      },
+      "final_after_camera": {
+        "own_photo": "未取得這張照片可安全定點刪除的本機參照，因此未刪除；未清除整個快取或資料，也未動其他照片。",
+        "original_hostname_restored": "openmausbot.woowtech.io",
+        "original_connected": true,
+        "new_pairing_created": false,
+        "open_dialogs_remaining": false
+      },
+      "camera_local_copy_removed_proven": false,
+      "camera_local_copy_reason": "Only Photo.jpg message/draft reference obtained, no safe exact phone file reference; no global cache/data clearing or unrelated photo deletion."
+    }
   },
   "cleanup": {
-    "status": "PENDING_WHILE_OWN_PHONE_TASK_QUEUED"
+    "status": "OWN_BOTS_AND_SOURCE_REMOVED_APPLICATION_RETAINED_ATTACHMENTS_RECORDED",
+    "evidence": {
+      "at_utc": "2026-11-22T17:17:21Z",
+      "checks": {
+        "image_id_unchanged": true,
+        "healthy": true,
+        "no_oom": true,
+        "restart_count_unchanged": true,
+        "original_bot_ids_equal": true,
+        "original_session_ids_equal": true,
+        "original_app_ids_equal": true,
+        "app_config_and_data_format_hashes_equal": true,
+        "all_addon_options_versions_states_equal": true
+      },
+      "all_checks": true,
+      "final_counts": {
+        "bots": 1,
+        "sessions": 2,
+        "apps": 0
+      },
+      "own_bots_removed": true,
+      "own_root_removed": true,
+      "original_attachment_names_preserved": true,
+      "tracked_own_attachment_copies": 30,
+      "removed_by_application_gc": 20,
+      "retained_by_application": 10,
+      "retained_paths_not_force_unlinked": true,
+      "phone_camera_local_copy_removed_proven": false
+    },
+    "backup_presence": {
+      "existing_documented_backup_slugs_present": {
+        "75fe94ff": true,
+        "9dbdbf9d": true,
+        "00bd8131": true
+      },
+      "backup_count": 83,
+      "no_backup_write_or_restore_performed": true
+    },
+    "snapshot_hash_scope": [
+      "config.json",
+      "data-format.json"
+    ],
+    "engine_credential_file_hash_comparison_performed": false
   },
   "complete_commercial_acceptance": false,
   "tested_dates_taipei": [
@@ -1179,6 +1494,30 @@
   "independent_review": {
     "scope": "PNG WAV MP4 native upload evidence and documentation",
     "issues": [],
-    "limits": "ZIP CSV camera final cleanup outside review scope"
+    "limits": "ZIP CSV camera final cleanup outside review scope",
+    "native_processed_csv_result": {
+      "issues": [
+        "tool time filtering initially lacked upper bound"
+      ],
+      "resolution": "Bounded processing attachment/tool observations by next user request or observed terminal task time; repeated targeted real evidence read still 15/15 pass.",
+      "ui_layer": "Mika device operation report, independently corroborated file hash and HA/real model evidence."
+    }
+  },
+  "post_upload_health": {
+    "at_utc": "2026-11-22T16:40:13Z",
+    "checks": {
+      "image_id_same": true,
+      "runtime_healthy": true,
+      "no_oom": true,
+      "restart_count_unchanged": true,
+      "all_addon_options_and_versions_same": true,
+      "original_session_ids_same": true,
+      "original_app_ids_same": true,
+      "original_bot_ids_preserved": true,
+      "expected_three_own_bots": true,
+      "app_config_and_data_format_hashes_same": true
+    },
+    "all_checks": true,
+    "final_cleanup_check": false
   }
 }
