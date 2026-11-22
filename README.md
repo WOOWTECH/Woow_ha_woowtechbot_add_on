@@ -18,6 +18,8 @@ PaaS 已驗證的 Published Apps、安全文件附件下載、OpenAI 相容模�
 
 11/22 使用者重新提供 Mika MCP 後，rc.13 原生 App 已實際切到既存 HA 連線，讀回專用未知回覆，並從原生 UI 完成一次真實聊天；Settings 背景返回後讀到新回覆，無須手動選回對話、重配對或手動重連。Android Chrome 的獨立發布頁 module／JSON、金額計算、草稿 reload 與新分頁保存亦通過。這輪裝置已解鎖，不需要呼叫 unlock；詳見[rc.13 Android 實機續測](docs/rc13-android-mika-live-acceptance.md)。
 
+11/22～23 另專測原生附件：八格式下載到裝置的大小及盲 SHA-512 全相符；PDF、DOCX、XLSX、PNG、WAV、MP4、ZIP 經真正 Android 選檔器上傳，再由 HA 保存副本與真模型處理交叉核對。模型加工後的 CSV 亦由原生附件卡保存、開啟並精確核對 192 bytes 雜湊；Google Camera 真快門暗圖上傳及 Pillow 尺寸／亮度核對通過，明亮物件／文字實拍另待補測。CSV 原生選檔出現不支援提示，未計通過；拍照範圍與清理依[附件驗收表](docs/rc13-android-attachment-acceptance.md)記錄，後端 HTTP 元件通過不代替手機操作。
+
 仍未標成完整商用驗收：原生 QR／deep-link、通知點擊／問題選項、FCM 遠端推播與行動網路切換未完成，鎖定後自動回到原對話未證實。早先 Mika 解鎖／模型額度與舊來源診斷的失敗保留為歷史紀錄。GitHub／GHCR 仍為 private，公開分發範圍尚待產品決定。
 
 同日以 rc.11 完成 5 個隔離測試對話的 30 輪真實 Claude Haiku 商用情境，另加 3 輪修正；首次輸出契約 28／30，修正後全部功能產物可驗。找到數值型別、固定樣板及 Excel PDF 字型問題，亦發現 CF 公開頁的一個 JS 例外。該 HTML `no-transform` 修正其後已隨 rc.12 部署，獨立補驗確認 CF 沒有注入 challenge script，兩個入口皆零網頁例外。見 [30 輪原始驗收](docs/commercial30-acceptance.md)、[rc.12 補驗](docs/rc12-cf-live-acceptance.md)及[交付規則](docs/commercial-delivery-checklist.md)；各輪測試資源均已清理。
