@@ -10,6 +10,10 @@
 
 單元測試、模擬 Supervisor、精簡入口映像均不得算成完整商用驗收。
 
+## 2026-11-22 30 輪真實商用情境
+
+在原 rc.11 完成 5 個測試對話的 30 輪真實 Claude Haiku，涵蓋報價／Office／PDF／OCR／資料庫／影音／HTML／附件／問題卡，另外 3 輪修正型別、字型與固定文字。首次輸出契約 28／30，修正後功能產物均有獨立證據；CF 公開頁仍有一個瀏覽器例外，新 `no-transform` 候選只通過本機真 HTTP 回歸，尚未部署。52 組 HA／bot 健康採樣全為 200，沒有 OOM／重啟，自己的測試資源均清理。詳見 [30 輪結果、問題與邊界](commercial30-acceptance.md)及[機器證據](validation/commercial30-ha-20261122.json)。此輪 API 回答問題卡不算原生手機通知點選，也不取代其他未完成驗收。
+
 ## 2026-11-22 通知與手機手動配對補驗
 
 PR #6 及 [PR #7](https://github.com/WOOWTECH/Woow_ha_woowtechbot_add_on/pull/7) 已依使用者新授權合併，PR7 merge `be23daf8ced2acdf69260ad9859ad8427e504f7f` 的 CI 成功。候選前端與真 HA 後端的產碼、clipboard、取消舊碼、已用清除及 320／360／390 px 均通過；自然到期專項另實等 599.823 秒，確認清空與舊碼 401。隔離 HA 使用者、登入、配對與剪貼簿全清。此為瀏覽器內靜態檔替換，並非候選映像部署。見[配對頁實測](pairing-ui-live-acceptance.md)。

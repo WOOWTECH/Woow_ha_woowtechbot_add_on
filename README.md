@@ -12,6 +12,8 @@ PR #6 與 [PR #7](https://github.com/WOOWTECH/Woow_ha_woowtechbot_add_on/pull/7)
 
 仍未標成完整商用驗收：原生 QR／deep-link、通知點擊／問題選項、FCM 遠端推播與行動網路切換未完成，鎖定後自動回到原對話未證實；Codex 帳號週額度耗盡，同等模型恢復待補驗。GitHub／GHCR 仍為 private，公開分發範圍尚待產品決定。
 
+同日完成 5 個隔離測試對話的 30 輪真實 Claude Haiku 商用情境，另加 3 輪修正；首次輸出契約 28／30，修正後全部功能產物可驗。找到數值型別、固定樣板及 Excel PDF 字型問題，亦發現 CF 公開頁的一個 JS 例外；HTML `no-transform` 候選修正尚未部署，不能算零錯誤。見 [30 輪驗收與限制](docs/commercial30-acceptance.md)及[交付規則](docs/commercial-delivery-checklist.md)。原 runtime 仍是 rc.11，自己的 bot／公開頁／附件／登入已清理。
+
 本外掛不依賴 PaaS chart 或 Odoo 平台。一般 MCP 設定能力由 OpenMausBot 提供；不預設任何端點。rc.11 可選填 Apporo 與 woow_prod 的專用 MCP 私密網址，外掛只把兩個 `127.0.0.1` 唯讀入口交給 OpenMausBot，原始網址留在不同 Linux 身分的閘道程序，寫入工具與未列入允許清單的方法會在對外連線前拒絕。
 
 ## 設定

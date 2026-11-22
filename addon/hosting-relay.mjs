@@ -162,9 +162,12 @@ const servePublished = async (req, res, url) => {
   if (!handle) return failure(res, 404, "not_found", "Not found.");
   const info = await handle.stat().catch(() => null);
   if (!info?.isFile()) { await handle.close().catch(() => {}); return failure(res, 404, "not_found", "Not found."); }
+  const type = contentType(path);
   const headers = {
-    "content-type": contentType(path), "content-length": info.size, "x-content-type-options": "nosniff",
-    "referrer-policy": "no-referrer", "cache-control": "no-store",
+    "content-type": type, "content-length": info.size, "x-content-type-options": "nosniff",
+    "referrer-policy": "no-referrer",
+    // Prevent edge script injection into HTML served with an opaque sandbox origin.
+    "cache-control": type.startsWith("text/html") ? "no-store, no-transform" : "no-store",
     // Published HTML is intentionally kept on the configured public origin for
     // mobile links. A sandboxed opaque origin prevents it from reading the
     // woowtechbot session or calling same-origin management APIs.
