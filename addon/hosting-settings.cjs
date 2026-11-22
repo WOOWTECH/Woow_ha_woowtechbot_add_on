@@ -1,10 +1,12 @@
 'use strict';
 const { randomBytes } = require('node:crypto');
+const { publicationSettings } = require('./publication-settings.cjs');
 
 const HOSTING_PORT = 8788;
 const HOSTING_API = `/api/cloud/services/hosting/v1`;
 
 function hostingSettings(options, tokenFactory = () => randomBytes(32).toString('hex')) {
+  const publication = publicationSettings(options);
   const raw = options?.public_url;
   if (raw === undefined || raw === null || raw === '') return Object.freeze({ enabled: false });
   if (typeof raw !== 'string') throw new Error('public_url must be a string');
@@ -27,8 +29,10 @@ function hostingSettings(options, tokenFactory = () => randomBytes(32).toString(
     appEnv: Object.freeze({ OMB_CLOUD_HOSTING_URL: `${root}${HOSTING_API}`, OMB_CLOUD_HOSTING_TOKEN: token,
       WOOWTECHBOT_HOSTING_INTERNAL_URL: root }),
     relayEnv: Object.freeze({ WOOWTECHBOT_HOSTING_PORT: String(HOSTING_PORT),
-      WOOWTECHBOT_HOSTING_DATA: '/data/.woowtechbot-hosting', WOOWTECHBOT_HOSTING_PUBLIC_URL: url.origin,
-      WOOWTECHBOT_HOSTING_TOKEN: token }),
+      WOOWTECHBOT_HOSTING_DATA: '/data/.woowtechbot-hosting',
+      WOOWTECHBOT_HOSTING_PUBLIC_URL: publication?.origin || url.origin,
+      WOOWTECHBOT_HOSTING_TOKEN: token,
+      ...(publication ? { WOOWTECHBOT_HOSTING_MANAGEMENT_ORIGINS: JSON.stringify(publication.managementOrigins) } : {}) }),
   });
 }
 

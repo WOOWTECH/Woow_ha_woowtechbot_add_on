@@ -2,6 +2,8 @@
 
 基於 OpenMausBot 開源專案，將 AI 團隊、Claude Code／Codex／OpenAI 相容模型、瀏覽器與文件工具封裝為獨立的 HAOS add-on。
 
+`0.1.7-rc.13` 候選補齊登入／配對 API 的 `no-store`，並新增選填的 `published_url`：發布頁改由獨立網址與唯讀 8081 入口提供，可使用 JavaScript module、JSON 與瀏覽器草稿儲存，同時隔離 HA／bot 管理站。下列 rc.12 仍是候選部署前的實機基線；新版本實測另行記錄，不將隔離測試當安裝版通過。配置與回復步驟見[獨立發布網址](docs/published-origin.md)。
+
 目前實機版本是 `0.1.7-rc.12`。已沿 CF Web GUI **1.1.3**＋PaaS Security Access **67** 的既有路由完成升級實測：公開網頁與真正 HA 側邊欄讀到完全相同的 HTML，計算操作正常、兩個網頁零 JS 例外；手機手動配對欄位亦已用安裝版實測。原應用設定、資料格式與三個 CF 通道設定雜湊不變，升級前冷備份 `00bd8131` 保留。見 [rc.12 真 HA／CF 對照驗收](docs/rc12-cf-live-acceptance.md)。
 
 PaaS 已驗證的 Published Apps、安全文件附件下載、OpenAI 相容模型輸出上限、隱私與受管更新行為已帶入 HA 外掛。先前版本的真實 HA 側邊欄、獨立 Cloudflare 網址、公司 Mailcow 收件匣驗證碼登入、Supervisor 局部還原、HA 主機重啟、受限並行負載，以及選填 Odoo MCP 唯讀查詢／攔截／還原均有實機證據。11/22 也完成 rc.11 的 Claude 真實訂閱重啟與冷還原、CF 斷線事件補送、隔離私有商店 rc.10→rc.11→還原，以及私有 GHCR 完整 OCI 下載，見[後續補驗](docs/validation/independent-ha-acceptance-20261122.json)；不把舊版結果冒充 rc.12 重測。

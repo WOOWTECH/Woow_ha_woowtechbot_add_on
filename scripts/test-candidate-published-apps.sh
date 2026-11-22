@@ -5,6 +5,8 @@ root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)"
 image="${1:?usage: test-candidate-published-apps.sh IMAGE [OUTPUT_DIR]}"
 output_dir="${2:-}"
 expected_image="${EXPECTED_IMAGE_ID:?EXPECTED_IMAGE_ID must be the exact candidate sha256 image id}"
+publication_mode="${WTB_PUBLICATION_MODE:-legacy}"
+[[ "$publication_mode" == legacy || "$publication_mode" == isolated ]] || { echo 'invalid WTB_PUBLICATION_MODE' >&2; exit 1; }
 [[ "$expected_image" =~ ^sha256:[0-9a-f]{64}$ ]] || { echo 'invalid EXPECTED_IMAGE_ID' >&2; exit 1; }
 actual_image="$(docker image inspect --format '{{.Id}}' "$image")"
 [[ "$actual_image" == "$expected_image" ]] || { echo 'candidate image id mismatch' >&2; exit 1; }
@@ -17,7 +19,11 @@ name="woowtechbot-published-${work##*.}"
 network="woowtechbot-published-${work##*.}"
 data="$work/data"; mkdir -m 700 "$data"
 options="$work/options.json"
-printf '%s\n' '{"public_url":"https://bot.example.test","ingress_origin":"https://ha.example.test","llm_gw_enabled":false}' > "$options"
+if [[ "$publication_mode" == isolated ]]; then
+  printf '%s\n' '{"public_url":"https://bot.example.test","ingress_origin":"https://ha.example.test","published_url":"https://apps.example.test","llm_gw_enabled":false}' > "$options"
+else
+  printf '%s\n' '{"public_url":"https://bot.example.test","ingress_origin":"https://ha.example.test","llm_gw_enabled":false}' > "$options"
+fi
 chmod 600 "$options"
 
 stage=initialize
@@ -65,10 +71,13 @@ edge() {
   docker run --rm --network "$network" --ip 172.30.32.2 \
     --mount "type=bind,src=$root/scripts/test-candidate-published-apps.mjs,dst=/test.mjs,readonly" \
     --entrypoint node node:24-bookworm-slim@sha256:dc26ae92c9fb15cf6b1d63e20f0944b2efe0f115b20e00be48fb23fceb061c54 \
-    /test.mjs edge "http://172.30.32.3:$port" "$route" "$kind"
+    /test.mjs edge "http://172.30.32.3:$port" "$route" "$kind" "$publication_mode"
 }
 stage=public-edge; edge public 8080 | tee "$output_dir/public-edge.jsonl"
 stage=ingress-edge; edge ingress 8099 | tee "$output_dir/ingress-edge.jsonl"
+if [[ "$publication_mode" == isolated ]]; then
+  stage=published-edge; edge published 8081 | tee "$output_dir/published-edge.jsonl"
+fi
 
 stage=restart
 docker restart --time 30 "$name" >/dev/null
@@ -76,7 +85,10 @@ wait_ready
 docker exec --user 0 "$name" node /test/test-candidate-published-apps.mjs restart "$token_hash" "$key" | tee "$output_dir/restart.jsonl"
 stage=public-edge-after-restart; edge public 8080 | tee "$output_dir/public-edge-after-restart.jsonl"
 stage=ingress-edge-after-restart; edge ingress 8099 | tee "$output_dir/ingress-edge-after-restart.jsonl"
+if [[ "$publication_mode" == isolated ]]; then
+  stage=published-edge-after-restart; edge published 8081 | tee "$output_dir/published-edge-after-restart.jsonl"
+fi
 
 stage=complete
-printf '{"ok":true,"image_id":"%s","hosting":{"actual_relay":true,"public_edge":true,"ha_ingress_edge":true,"office_mime":true,"restart_persistence":true,"ephemeral_token":true,"relay_api_private":true}}\n' \
-  "$actual_image" | tee "$output_dir/result.json"
+printf '{"ok":true,"image_id":"%s","publication_mode":"%s","hosting":{"actual_relay":true,"public_edge":true,"ha_ingress_edge":true,"office_mime":true,"restart_persistence":true,"ephemeral_token":true,"relay_api_private":true}}\n' \
+  "$actual_image" "$publication_mode" | tee "$output_dir/result.json"

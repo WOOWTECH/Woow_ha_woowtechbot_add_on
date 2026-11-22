@@ -1,4 +1,5 @@
 .build/
+.browser-venv/
 toolchain/vendor/
 __pycache__/
 *.pyc

@@ -8,9 +8,13 @@ const { PORTAL, createPortal } = require('./pairing-portal.cjs');
 const { seedAdminEmail } = require('./admin-email.cjs');
 const { mailSettings } = require('./mail-settings.cjs');
 const { parseManagedMcp, syncManagedMcpWhenReady } = require('./managed-mcp.cjs');
+const { rewriteAuthCacheHeaders } = require('./auth-cache.cjs');
+const { publicationSettings, managementOriginAllowed } = require('./publication-settings.cjs');
+const { createPublishedEdge } = require('./published-edge.cjs');
 
 function start() {
   const options = JSON.parse(fs.readFileSync('/data/options.json', 'utf8'));
+  const publication = publicationSettings(options);
   const managedMcp = parseManagedMcp(process.env.WOOWTECHBOT_MANAGED_MCP_JSON);
   const mail = mailSettings(options, process.env);
   const configuredIngressOrigin = ingressOrigin(options.ingress_origin);
@@ -73,10 +77,17 @@ function start() {
   function createEdge(isIngress) {
   const allowed = req => !isIngress || req.socket.remoteAddress === '172.30.32.2' || req.socket.remoteAddress === '::ffff:172.30.32.2';
   const edge = http.createServer((req, res) => {
-    if (!allowed(req)) { res.writeHead(403); res.end(); return; }
+    const reject = status => { res.writeHead(status, rewriteAuthCacheHeaders({ 'cache-control': 'no-store' }, req.url)); res.end(); };
+    if (!allowed(req) || !managementOriginAllowed(req.headers, publication)) { reject(403); return; }
     const prefix = isIngress ? trustedIngressRequest(req, configuredIngressOrigin) : null;
-    if (isIngress && !prefix) { res.writeHead(403); res.end(); return; }
+    if (isIngress && !prefix) { reject(403); return; }
     const pathname = req.url.split('?')[0];
+    if (publication && pathname.startsWith('/published/')) {
+      if (!['GET', 'HEAD'].includes(req.method)) {
+        res.writeHead(405, { allow: 'GET, HEAD', 'cache-control': 'no-store' }); res.end(); return;
+      }
+      res.writeHead(302, { location: publication.origin + req.url, 'cache-control': 'no-store' }); res.end(); return;
+    }
     if (pathname === PORTAL || pathname.startsWith(PORTAL + '/')) { void portal(req, res, prefix); return; }
     if (!emailReady && pathname.startsWith('/api/auth/email/')) {
       res.writeHead(503, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
@@ -89,25 +100,27 @@ function start() {
           res.writeHead(302, { location: prefix + PORTAL + '/', 'cache-control': 'no-store' }); res.end();
         } else forward();
       });
-      session.on('error', () => { res.writeHead(502); res.end(); });
+      session.on('error', () => reject(502));
       session.setTimeout(5000, () => session.destroy()); session.end(); return;
     }
     forward();
     function forward() {
     const proxy = http.request(upstream(req, isIngress), response => {
       const frame = isIngress ? { origin: configuredIngressOrigin.origin, method: req.method, path: req.url.split('?')[0], status: response.statusCode } : null;
-      res.writeHead(response.statusCode, response.statusMessage, rewriteHeaders(response.headers, prefix, frame));
+      res.writeHead(response.statusCode, response.statusMessage,
+        rewriteAuthCacheHeaders(rewriteHeaders(response.headers, prefix, frame), req.url));
       response.pipe(res);
     });
-    proxy.on('error', () => { if (!res.headersSent) res.writeHead(502); res.end(); });
+    proxy.on('error', () => { if (!res.headersSent) reject(502); else res.end(); });
     req.on('aborted', () => proxy.destroy());
     res.on('close', () => { if (!res.writableEnded) proxy.destroy(); });
     req.pipe(proxy);
     }
   });
   edge.on('upgrade', (req, client, head) => {
-    if (!allowed(req)) { client.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n'); return; }
+    if (!allowed(req) || !managementOriginAllowed(req.headers, publication)) { client.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n'); return; }
     if (isIngress && !trustedIngressRequest(req, configuredIngressOrigin)) { client.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n'); return; }
+    if (publication && req.url.startsWith('/published/')) { client.end('HTTP/1.1 404 Not Found\r\nConnection: close\r\n\r\n'); return; }
     if (req.url.startsWith(PORTAL)) { client.end('HTTP/1.1 404 Not Found\r\nConnection: close\r\n\r\n'); return; }
     const proxy = http.request(upstream(req, isIngress));
     proxy.on('upgrade', (response, socket, upstreamHead) => {
@@ -128,14 +141,17 @@ function start() {
   }
   const edge = createEdge(false);
   const ingress = createEdge(true);
+  const published = publication ? createPublishedEdge(publication) : null;
   edge.listen(8080, '0.0.0.0');
   ingress.listen(8099, '0.0.0.0');
+  if (published) published.listen(8081, '0.0.0.0');
   let stopping = false;
   function stop(signal) {
     if (stopping) return;
     stopping = true;
     edge.close();
     ingress.close();
+    if (published) published.close();
     child.kill(signal);
     setTimeout(() => child.kill('SIGKILL'), 25000).unref();
   }
@@ -152,10 +168,12 @@ function start() {
   });
   edge.on('error', error => { console.error('edge:', error.message); process.exitCode = 1; stop('SIGTERM'); });
   ingress.on('error', error => { console.error('ingress:', error.message); process.exitCode = 1; stop('SIGTERM'); });
-  child.on('error', error => { console.error('server:', error.message); edge.close(); ingress.close(); process.exitCode = 1; });
+  if (published) published.on('error', error => { console.error('published:', error.message); process.exitCode = 1; stop('SIGTERM'); });
+  child.on('error', error => { console.error('server:', error.message); edge.close(); ingress.close(); if (published) published.close(); process.exitCode = 1; });
   child.on('exit', code => {
     edge.close();
     ingress.close();
+    if (published) published.close();
     fs.rmSync(run, { recursive: true, force: true });
     process.exit(stopping ? (process.exitCode || 0) : (code || 1));
   });
