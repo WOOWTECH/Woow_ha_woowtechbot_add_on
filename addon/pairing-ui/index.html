@@ -83,15 +83,27 @@
           </section>
 
           <section id="panel-phone" data-panel="phone" aria-labelledby="heading-phone" hidden>
-            <div class="section-heading"><p class="eyebrow">一次性配對 / 手機 App</p><h2 id="heading-phone" tabindex="-1">把 woowtechbot 帶在身邊</h2><p class="muted">使用 MausBot 原生手機 App，掃描 QR Code 完成連線。</p></div>
+            <div class="section-heading"><p class="eyebrow">一次性配對 / 手機 App</p><h2 id="heading-phone" tabindex="-1">把 woowtechbot 帶在身邊</h2><p class="muted">使用 MausBot 原生手機 App，掃描 QR Code 或手動填入連線資料。</p></div>
             <div id="phone-setup" class="notice" hidden><h3>先設定手機可連線的網址</h3><p>請在 Home Assistant 的 woowtechbot 外掛設定中填入 <code>public_url</code>，使用手機可連線的服務網址，再依外掛提示套用設定。</p><p class="small muted">設定完成後，按「重新檢查設定」繼續。</p><button class="button" id="check-settings" type="button" disabled>重新檢查設定</button></div>
             <article class="card" id="phone-card" aria-labelledby="phone-card-heading">
               <div class="card-heading"><h3 id="phone-card-heading">手機 App 配對</h3><span class="badge" id="phone-badge">確認中</span></div>
               <p id="phone-state" role="status" aria-live="polite" aria-atomic="true">確認身分與連線設定後，就能產生配對 QR Code。</p>
               <div id="phone-secret" class="secret" hidden>
                 <div class="phone-layout">
-                  <div class="qr-frame"><img id="phone-qr" width="224" height="224" alt="使用 MausBot App 掃描的一次性配對 QR Code" hidden><p id="qr-fallback" class="small muted" hidden>QR Code 暫時無法顯示。請在手機上按「開啟 MausBot App」，或重新產生配對。</p></div>
+                  <div class="qr-frame"><img id="phone-qr" width="224" height="224" alt="使用 MausBot App 掃描的一次性配對 QR Code" hidden><p id="qr-fallback" class="small muted" hidden>QR Code 暫時無法顯示。可使用下方網址與配對碼，或在手機上按「開啟 MausBot App」。</p></div>
                   <div class="phone-instructions"><p class="strong">在你的手機上</p><ol><li>開啟 MausBot App。</li><li>在連接伺服器的畫面掃描 QR Code。</li><li>確認服務後，完成配對。</li></ol><p class="small muted">QR Code 僅供手機 App 使用，且只能使用一次。</p></div>
+                </div>
+                <div class="phone-instructions" aria-labelledby="phone-manual-heading">
+                  <h3 id="phone-manual-heading">手動填入連線資料（MausBot 2.0）</h3>
+                  <p class="small muted">在 App 連線畫面，依序填入伺服器地址與配對碼。</p>
+                  <ol><li>將下方「伺服器網址」填入 App 的伺服器地址欄（提示 <code>cloud.example.com</code>）。</li><li>將下方 12 字元「配對碼」填入 App 的配對碼欄。</li><li>按「連線」（Connect）完成配對。</li></ol>
+                  <label for="phone-address">伺服器網址</label>
+                  <input id="phone-address" class="pairing-code pairing-address" type="text" readonly autocomplete="off" spellcheck="false" aria-describedby="phone-manual-help">
+                  <div class="actions"><button class="button" id="copy-phone-address" type="button" disabled>複製伺服器網址</button></div>
+                  <label for="phone-code">配對碼（12 字元）</label>
+                  <input id="phone-code" class="pairing-code" type="text" readonly autocomplete="off" spellcheck="false" aria-describedby="phone-manual-help">
+                  <div class="actions"><button class="button" id="copy-phone-code" type="button" disabled>複製手機配對碼</button></div>
+                  <p id="phone-manual-help" class="small muted">這與上方 QR Code 是同一次配對，只能使用一次。到期、取消、配對完成或 HA 驗證失效後，畫面會清除這組資料。</p>
                 </div>
                 <p class="expiry"><span id="phone-countdown" class="countdown" role="timer" aria-live="off"></span><span class="muted">到期時間 <time id="phone-expiry"></time></span></p>
                 <div class="actions"><a class="button button-primary" id="phone-open" target="_self" aria-disabled="true" tabindex="-1">開啟 MausBot App</a></div>

@@ -143,9 +143,13 @@ test('browser and phone mints return separate URLs and phone QR uses only the in
     assert.equal(browser.body.pairing.qrSvg, null);
     assert.equal(phone.status, 200);
     assert.equal(phone.body.pairing.kind, 'phone');
+    assert.equal(phone.body.pairing.code, 'code-2');
     assert.equal(phone.body.pairing.url, `${ORIGIN}${PREFIX}/pair#code=code-2`);
+    assert.equal(phone.body.pairing.externalUrl, 'https://phone.example.test/pair#code=code-2');
     assert.equal(phone.body.pairing.inviteUrl, 'openmausbot://pair?code=code-2');
     assert.equal(phone.body.pairing.qrSvg, '<svg data-value="openmausbot://pair?code=code-2"></svg>');
+    const pendingPhone = await h.request({ route: '/api/pairing?kind=phone', headers: authHeaders() });
+    assert.deepEqual(pendingPhone.body.pairing, phone.body.pairing); // Same one-time code; no new mint.
     assert.deepEqual(h.service.calls.filter(c => c.method === 'POST').map(c => c.body), [
       { label: 'HA browser', ttlMs: 600_000, scopes: ['admin', 'client'] },
       { label: 'HA phone', ttlMs: 600_000, scopes: ['admin', 'client'] },

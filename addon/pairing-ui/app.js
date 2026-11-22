@@ -96,6 +96,19 @@
     return url.href;
   }
 
+  function httpOrigin(value) {
+    // httpUrl also accepts relative links for browser ingress navigation.
+    // A phone's public address must never resolve against that HA base URL.
+    if (typeof value !== 'string' || !/^https?:\/\//i.test(value)) {
+      throw new DisplayError('手機伺服器網址必須是完整的 HTTP(S) origin，請重新檢查設定。');
+    }
+    const url = new URL(httpUrl(value));
+    if (url.pathname !== '/' || url.search || url.hash) {
+      throw new DisplayError('手機伺服器網址不可包含路徑、查詢或錨點，請重新檢查設定。');
+    }
+    return url.origin;
+  }
+
   function parsePairing(result, kind) {
     if (!result || !['active', 'used_or_expired', 'none'].includes(result.state)) {
       throw new DisplayError('暫時無法確認配對狀態，請重新檢查。');
@@ -121,6 +134,14 @@
           !['', '/'].includes(invite.pathname) || invite.username || invite.password) {
         throw new DisplayError('手機 App 配對連結無效，請重新檢查。');
       }
+      // Use the configured public service, never an address embedded in an invite.
+      pairing.serverUrl = service.publicUrl;
+      // The server groups its 12-character code with display-only separators.
+      const code = value.code.replace(/[\s-]/g, '').toUpperCase();
+      if (!/^[23456789ABCDEFGHJKLMNPQRSTUVWXYZ]{12}$/.test(code)) {
+        throw new DisplayError('手機 App 配對碼格式無效，請重新檢查。');
+      }
+      pairing.code = code;
       pairing.inviteUrl = invite.href;
       pairing.qrSvg = typeof value.qrSvg === 'string' ? value.qrSvg : '';
     }
@@ -197,6 +218,10 @@
         ? '複製連結使用對外服務網址；「開啟並配對」會留在目前的 HA 入口。'
         : '複製的 HA 連結需先登入同一台 HA；也可複製配對碼。';
     } else {
+      byId('phone-address').value = pairing?.serverUrl || '';
+      byId('phone-code').value = pairing?.code || '';
+      byId('copy-phone-address').disabled = !active;
+      byId('copy-phone-code').disabled = !active;
       setLink(byId('phone-open'), pairing?.inviteUrl);
       const image = byId('phone-qr');
       // SVG stays in an image context, never innerHTML or an inline SVG tree.
@@ -301,7 +326,9 @@
         throw new DisplayError('服務狀態尚未就緒，請稍後重新檢查。');
       }
       // seedStatus may be structured. Do not expose it or an administrator email.
-      service = { adminEmailConfigured: result.adminEmailConfigured, emailReady: result.emailReady, publicUrl: result.publicUrl?.trim() || '' };
+      const publicUrl = result.publicUrl?.trim() || '';
+      service = { adminEmailConfigured: result.adminEmailConfigured, emailReady: result.emailReady,
+        publicUrl: publicUrl ? httpOrigin(publicUrl) : '' };
       connection = 'ready';
       render();
       await Promise.all(kinds.map((kind) => readPairing(kind, cycle)));
@@ -375,6 +402,27 @@
     }
   }
 
+  async function copyPhone(type) {
+    updateCountdowns();
+    if (!isActive('phone')) return;
+    const pairing = pending.phone.pairing;
+    const cycle = generation;
+    const field = byId(type === 'code' ? 'phone-code' : 'phone-address');
+    const label = type === 'code' ? '配對碼' : '伺服器網址';
+    try {
+      if (!navigator.clipboard?.writeText) throw new Error();
+      await navigator.clipboard.writeText(type === 'code' ? pairing.code : pairing.serverUrl);
+      if (cycle === generation && pending.phone.pairing === pairing && isActive('phone')) {
+        byId('feedback').textContent = `已複製${label}，請填入你自己手機的對應欄位。`;
+      }
+    } catch {
+      if (cycle !== generation || pending.phone.pairing !== pairing || !isActive('phone')) return;
+      field.focus();
+      field.select();
+      byId('feedback').textContent = `瀏覽器未允許自動複製，已選取${label}，請手動複製。`;
+    }
+  }
+
   function showScreen(name) {
     if (!['settings', ...kinds].includes(name)) return;
     screen = name;
@@ -402,6 +450,8 @@
   }
   byId('copy-code').addEventListener('click', () => copyBrowser('code'));
   byId('copy-link').addEventListener('click', () => copyBrowser('link'));
+  byId('copy-phone-address').addEventListener('click', () => copyPhone('address'));
+  byId('copy-phone-code').addEventListener('click', () => copyPhone('code'));
   byId('retry').addEventListener('click', connect);
   byId('check-settings').addEventListener('click', connect);
   byId('phone-qr').addEventListener('error', () => {
