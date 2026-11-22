@@ -6,7 +6,11 @@
 
 11/22 透過使用者提供的 Mika，在 **Pixel Tablet／Android 16** 安裝官方 MausBot **2.0.0**，完成原生地址＋碼配對、真實聊天、背景返回、附件上傳／開啟、自然鎖定後登入保存及原對話讀回、短暫 Wi-Fi 中斷後收發。MCP 內建解鎖成功，也觀察到首次回傳 `unsupported_keyguard` 的情況。貼上配對連結未通過；HA 手動欄位修正 [PR #7](https://github.com/WOOWTECH/Woow_ha_woowtechbot_add_on/pull/7) 尚未部署。詳細限制與證據見[原生 Android 驗收](docs/native-mobile-acceptance.md)。
 
-仍未標成完整商用驗收：原生 QR／deep-link、通知與行動網路切換未測，鎖定後自動回到原對話未證實；Codex 帳號週額度耗盡，同等模型恢復待補驗。GitHub／GHCR 仍為 private，公開分發範圍尚待產品決定。
+同日補測已開啟 Android 通知與「保持連線」，確認背景 77 秒後的真實回覆系統通知，以及鎖定期間產生的回覆在開 App 前可見通知、返回原對話讀回且未重複。通知點擊尚受 Mika 操作能力限制；後續問題通知的手機選項實測遇到 `unlock_failed / attempt_blocked`，已停止解鎖重試，等待正常手動解鎖。詳見[通知設定與實測](docs/android-notifications.md)。
+
+PR #6 與 [PR #7](https://github.com/WOOWTECH/Woow_ha_woowtechbot_add_on/pull/7) 已合併。手機手動欄位已以候選靜態檔＋真 HA 後端通過產碼、真 clipboard、取消、兌換、約 600 秒自然到期及手機尺寸驗收，見[配對頁實測](docs/pairing-ui-live-acceptance.md)；此合併尚未部署新映像，HA 仍為 rc.11。
+
+仍未標成完整商用驗收：原生 QR／deep-link、通知點擊／問題選項、FCM 遠端推播與行動網路切換未完成，鎖定後自動回到原對話未證實；Codex 帳號週額度耗盡，同等模型恢復待補驗。GitHub／GHCR 仍為 private，公開分發範圍尚待產品決定。
 
 本外掛不依賴 PaaS chart 或 Odoo 平台。一般 MCP 設定能力由 OpenMausBot 提供；不預設任何端點。rc.11 可選填 Apporo 與 woow_prod 的專用 MCP 私密網址，外掛只把兩個 `127.0.0.1` 唯讀入口交給 OpenMausBot，原始網址留在不同 Linux 身分的閘道程序，寫入工具與未列入允許清單的方法會在對外連線前拒絕。
 

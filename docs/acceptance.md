@@ -6,9 +6,15 @@
 
 截至 2026-11-21，原安裝已更新到 `0.1.7-rc.11`。rc.9 的固定映像、GitHub release、真實 HA 側欄、獨立 Cloudflare 網址、Published Apps、公司 Mailcow 收件匣驗證碼登入、Supervisor 局部備份還原、整台 HA 主機重啟及限定並行負載均已驗證。rc.10 已發布並安裝，資料與 bot 身分保持相同；啟用兩個 MCP 選項時抓到隔離子程序缺少 PATH 的啟動缺陷。rc.11 完成最小修正、完整映像與真端點候選驗證後，已發布並升級原安裝；兩個端點、重啟與 Supervisor 冷還原均已通過。
 
-11/22 已補完 Claude 真實訂閱恢復、公開 CF 協定續接、隔離私有商店流程與原生 Android 部分實測。原生 QR／deep-link、通知、行動網路切換及鎖定後自動回到原對話尚未完成；Codex 額度恢復或本人選擇可用帳號後仍須補驗，GitHub／GHCR 公開範圍定案後也需對應分發驗收。Mailcow 真正投遞與一次性登入、選填 Odoo MCP 的 rc.11 安裝／重啟／還原已完成，不再列為未驗項。
+11/22 已補完 Claude 真實訂閱恢復、公開 CF 協定續接、隔離私有商店流程與原生 Android 部分實測。通知已有 Always-on 背景回覆提醒與鎖定事件讀回證據，詳見下節；通知點擊、問題選項、FCM、原生 QR／deep-link、行動網路切換及鎖定後自動回到原對話尚未完成。Codex 額度恢復或本人選擇可用帳號後仍須補驗，GitHub／GHCR 公開範圍定案後也需對應分發驗收。Mailcow 真正投遞與一次性登入、選填 Odoo MCP 的 rc.11 安裝／重啟／還原已完成，不再列為未驗項。
 
 單元測試、模擬 Supervisor、精簡入口映像均不得算成完整商用驗收。
+
+## 2026-11-22 通知與手機手動配對補驗
+
+PR #6 及 [PR #7](https://github.com/WOOWTECH/Woow_ha_woowtechbot_add_on/pull/7) 已依使用者新授權合併，PR7 merge `be23daf8ced2acdf69260ad9859ad8427e504f7f` 的 CI 成功。候選前端與真 HA 後端的產碼、clipboard、取消舊碼、已用清除及 320／360／390 px 均通過；自然到期專項另實等 599.823 秒，確認清空與舊碼 401。隔離 HA 使用者、登入、配對與剪貼簿全清。此為瀏覽器內靜態檔替換，並非候選映像部署。見[配對頁實測](pairing-ui-live-acceptance.md)。
+
+Pixel Tablet 的通知權限及 App「保持連線」已開啟，背景 77 秒後真實模型回覆出現獨立的 finished 通知。自然鎖定期間產生的另一回覆，在解鎖後、開 App 前也取得系統通知，原對話讀回精確 nonce，沒有重複回覆；不能據通知 `when` 推定精確 OS 投遞延遲。Mika 無法展開通知列，點擊未測；後續問題卡已由真實模型建立，手機操作因 `unlock_failed / attempt_blocked` 停止，未繞過或重試。見[通知設定與證據](android-notifications.md)。
 
 ## 2026-11-22 原生 Android 實機
 
@@ -16,7 +22,7 @@
 
 Mika 內建解鎖可用，但有 `unsupported_keyguard` 後需喚醒／重試的情況。自然鎖定期間產生原對話回覆，解鎖後登入仍在，手動選回原對話即讀到回覆並可再收發；沒有證明自動返回原對話或背景全程連線。短暫 Wi-Fi 關閉兩秒後重新啟用，系統連通性恢復 `VALIDATED`，App 直接開回原對話且再收發成功。未讀取 SSID，不能宣稱已比對同一個 AP；平板沒有行動網路，不能算 Wi-Fi→行動網路切換。
 
-貼上 invite 未能啟用連線按鈕；已用同一配對的地址與碼完成實機連線，新增 HA 手動欄位另在 [PR #7](https://github.com/WOOWTECH/Woow_ha_woowtechbot_add_on/pull/7)，不改本輪 runtime。QR 相機、deep-link、通知及候選部署未驗。安裝與配對留給使用者，測試資源依證據檔逐項清理。詳見 [Android 實機證據](validation/native-android-acceptance-20261122.json)及[範圍與限制](native-mobile-acceptance.md)。
+貼上 invite 未能啟用連線按鈕；已用同一配對的地址與碼完成實機連線，新增 HA 手動欄位在 [PR #7](https://github.com/WOOWTECH/Woow_ha_woowtechbot_add_on/pull/7)，不改本輪 runtime。此第一輪的 QR 相機、deep-link、通知及候選部署均未驗；通知後續另有上節的部分實機結果。安裝與配對留給使用者，測試資源依證據檔逐項清理。詳見 [Android 實機證據](validation/native-android-acceptance-20261122.json)及[範圍與限制](native-mobile-acceptance.md)。
 
 ## 2026-11-22 後續獨立補驗
 

@@ -21,7 +21,17 @@
 
 Wi-Fi 守衛啟用命令雖回 0，但立即狀態讀值仍為 0；實際恢復依據是後續啟用及最終系統連通性，不以守衛 exit 0 宣稱網路恢復。沒有讀取 SSID，因此未獨立比對前後是否同一個網路。這台平板沒有偵測到行動網路功能，本輪不能驗證 Wi-Fi／行動網路切換。
 
-本輪未授予通知權限；相機掃描 QR、deep-link 啟動與通知仍未驗證。HA 配對頁手動欄位修正為 [PR #7](https://github.com/WOOWTECH/Woow_ha_woowtechbot_add_on/pull/7)，尚未部署，合成 UI 測試不等於該候選的真實 HA 驗收。詳見 [Android 實機證據](validation/native-android-acceptance-20261122.json)。
+上表第一輪未授予通知權限，其原始紀錄保持不變；詳見 [Android 實機證據](validation/native-android-acceptance-20261122.json)。同日通知補測見下節。相機掃描 QR 與 deep-link 啟動仍未驗證。
+
+## 同日通知與配對頁補驗
+
+Android 的 MausBot 專屬通知權限已開啟。再開「保持連線」後，背景 77 秒仍有常駐連線通知；真實模型回覆另外產生 finished 通知，文字符合預期。主線查驗同一 HA 通知由未讀變成已讀，沒有代呼叫已讀 API。
+
+自然鎖定期間產生另一則模型回覆，解鎖後、開 App 前取得對應系統通知；原對話顯示精確回覆，等待 10 秒只有一則，回覆通知與摘要已移除、常駐通知仍在。通知的 `when` 早於解鎖，但 OS `postTime` 與鎖屏畫面未直接取得，不據此宣稱精確鎖屏投遞延遲。
+
+點擊通知因 Mika 無法展開通知列仍未驗。問題通知已在 HA 建立真實待答卡；其後 Mika 解鎖回 `unlock_failed` 且 `attempt_blocked:true`，已停止自動重試，手機端選項仍待正常手動解鎖後驗證。未建立上游帳號或啟用 FCM。詳見[通知指南](android-notifications.md)與[獨立通知證據](validation/android-notifications-20261122.json)。
+
+HA 配對頁手動欄位 [PR #7](https://github.com/WOOWTECH/Woow_ha_woowtechbot_add_on/pull/7) 已合併，以 UUID 臨時 HA 管理員完成真後端產碼／clipboard／取消／兌換與三個手機 viewport；產品檔僅替換在測試 Chromium 內，沒有變更實機映像。方法與限制見[配對頁真 HA 整合](pairing-ui-live-acceptance.md)，不能稱新版映像或原生掃碼已部署通過。
 
 以下保留本日稍早的協定測試：當時本機 `adb devices` 與 REA `list_adb_devices` 都是空清單（REA 證據 `ev_918901348f6e963a9355f45cf00567b44b161a08a18dbc0c9e9dbb31a53ef1af`），當時尚無原生裝置結果。這些協定測試的 `nativeMobileAcceptance: NOT_TESTED` 不回填或改稱實機測試。
 
