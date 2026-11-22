@@ -272,8 +272,6 @@
     }
   ],
   "not_tested_or_pending": [
-    "separate published CF hostname requires an available second Security Access route; plan change pending user approval",
-    "installed module/JSON/storage tests require that independent published hostname",
     "native Android is connected to the older sandbox; HA connection selection and synthetic reply readback remain unverified; a bounded waiting_on_phone diagnostic was cancelled",
     "rc13 full-host restart and disaster restore not repeated",
     "public distribution remains a user product decision"
@@ -318,5 +316,12 @@
     "original_sessions_preserved": true,
     "bot_count": 1,
     "session_count": 2
+  },
+  "published_origin_followup": {
+    "evidence": "installed-ha-rc13-published-origin-20261122.json",
+    "installed_enabled": true,
+    "real_cf_and_ha_ingress_browser_complete": true,
+    "real_addon_restart_preservation_complete": true,
+    "native_phone_retested": false
   }
 }

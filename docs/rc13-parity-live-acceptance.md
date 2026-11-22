@@ -1,6 +1,6 @@
 # rc.13：HA 登入快取與發布網站相容性（2026-11-22）
 
-原 `local_woowtechbot` 已由 rc.12 升至 **0.1.7-rc.13**。真正 CF 網址與 HA 側邊欄的登入／配對 `no-store` 已驗收；發布頁的 module、JSON 與瀏覽器儲存修正在完整映像與隔離 Chromium 通過，但新增獨立發布網址尚未啟用，不能把這部分稱為安裝版通過。
+原 `local_woowtechbot` 已由 rc.12 升至 **0.1.7-rc.13**。真正 CF 網址與 HA 側邊欄的登入／配對 `no-store` 已驗收；其後使用者核准路由方案升級，獨立發布網址也已啟用，module、JSON、瀏覽器草稿與外掛重啟保存已在安裝版通過，見[後續實機驗收](rc13-published-origin-live-acceptance.md)。
 
 [機器可讀證據](validation/installed-ha-rc13-parity-20261122.json)分開保存 source、完整候選映像、安裝版與尚待完成的項目。程式 [PR #13](https://github.com/WOOWTECH/Woow_ha_woowtechbot_add_on/pull/13) 已合併，來源 `11315905346a8d392411b6118adea766f552c8bf`，merge `a56e29b6d17d6074844ac2924e895882e7b7eaf7`；push、PR 與 main CI 均成功。[私有 rc.13 預發行](https://github.com/WOOWTECH/Woow_ha_woowtechbot_add_on/releases/tag/v0.1.7-rc.13)保持 experimental，未改公開範圍。
 
@@ -47,6 +47,6 @@ Claude 應用測試首次失敗是舊測試工具要求 `toolScope.allow=[]`；�
 
 288 項程式回歸、8 項準備後驗證碼 relay 測試與 12 項真實 Chromium 隔離檢查通過。Chromium 使用真正 relay／edge、合成 HA／app 上游，涵蓋 module、相對 JSON、計算、編輯草稿、reload／新頁／瀏覽器程序重開保存、側邊欄與第三方 iframe、管理站隔離；原始碼驗證範圍見[獨立來源文件](published-origin.md)。
 
-實機 `published_url` 仍未設定，沿用舊 opaque sandbox。現有 PaaS Security Access 67 額度為 1／1；新增獨立 hostname 需要額度。目前最低可用三組月繳為 TWD 600，現用一組月繳 TWD 200，已詢問使用者是否接受增加 TWD 400／月，未自行更改訂閱或繞過配額。此處需要的能力是獨立瀏覽器來源，不要求 PaaS；其他部署可使用自己的反向代理。
+使用者核准後，Security Access 67 已升為三組月繳 TWD 600、用量 2／3，`published_url` 已設為 `https://woowtechbot-apps.woowtech.io`。真實 CF、HA 側邊欄、module／JSON、管理站隔離、瀏覽器程序重啟與外掛重啟保存均已通過，完整結果與清理見[獨立發布網址實機驗收](rc13-published-origin-live-acceptance.md)。此處需要的能力是獨立瀏覽器來源，不要求 PaaS；其他部署可使用自己的反向代理。
 
-Android MCP 已完成 initialize／tools/list，裝置在線、解鎖、ready，一次 wake 命令亦成功，未呼叫 unlock。真正 accessibility tree 確認原生 package `com.openmausbot.companion` 與 Connected；Connection 面板實際 Address 是舊的 `openmausbot.woowtech.io`。另見兩個已保存連線，但未核對出其 hostname。專用 HA 合成 bot 的文字未在該舊來源讀回，不能因此判定 HA 沒有建立 bot。後續只讀連線選擇診斷持續 `waiting_on_phone`，有界等待後已取消本輪自有 task；未將它當作 HA 原生通過，未新增／刪除既有配對或連線。新發布網址的真實 CF／Ingress／原生手機 module、JSON、草稿驗收、原生 QR／通知點擊／行動網路、rc.13 整機重啟與完整災難還原仍未測；GitHub／GHCR 保持私有，公開分發須另有產品決定。
+Android MCP 已完成 initialize／tools/list，裝置在線、解鎖、ready，一次 wake 命令亦成功，未呼叫 unlock。真正 accessibility tree 確認原生 package `com.openmausbot.companion` 與 Connected；Connection 面板實際 Address 是舊的 `openmausbot.woowtech.io`。另見兩個已保存連線，但未核對出其 hostname。專用 HA 合成 bot 的文字未在該舊來源讀回，不能因此判定 HA 沒有建立 bot。後續只讀連線選擇診斷持續 `waiting_on_phone`，有界等待後已取消本輪自有 task；未將它當作 HA 原生通過，未新增／刪除既有配對或連線。新發布網址的原生手機操作、原生 QR／通知點擊／行動網路、rc.13 整機重啟與完整災難還原仍未測；GitHub／GHCR 保持私有，公開分發須另有產品決定。
