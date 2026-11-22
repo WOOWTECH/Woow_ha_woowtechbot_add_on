@@ -4,7 +4,7 @@
 
 目前實機版本是 **`0.1.7-rc.13`**。真正 CF 網址與 HA 側邊欄的配對、Cookie 登入／登出及拒絕回應均已確認 `no-store`，原 bot／session、模型登入、應用設定與三個 CF 通道保留；升級後 Claude／Codex 的 CLI 與應用真回覆通過，升級前冷備份 `75fe94ff` 保留。見 [rc.13 實機驗收與限制](docs/rc13-parity-live-acceptance.md)。
 
-rc.13 另新增選填 `published_url`，以獨立網址及唯讀 8081 入口補齊 module、JSON 與瀏覽器草稿保存，完整映像及隔離 Chromium 已通過。實機尚待第二條路由額度決定，未啟用新網址，不把隔離結果當作安裝版通過。配置與回復步驟見[獨立發布網址](docs/published-origin.md)。rc.12 的 CF 發布頁與手機手動欄位屬先前實機基線，見 [rc.12 驗收](docs/rc12-cf-live-acceptance.md)。
+rc.13 的選填 `published_url` 已在原 woowtech HA 啟用：獨立唯讀 8081 路由經真正 CF 與 HA 側邊欄，module、相對 JSON、草稿、瀏覽器程序重啟及外掛重啟保存均通過。使用者核准 Security Access 三組月繳後，新發布網址 `https://woowtechbot-apps.woowtech.io` 與原 bot 管理站分開；臨時網站與 bot 已清理。見[獨立發布網址實機驗收](docs/rc13-published-origin-live-acceptance.md)；配置與回復步驟見[獨立發布網址](docs/published-origin.md)。rc.12 的 CF 發布頁與手機手動欄位屬先前實機基線，見 [rc.12 驗收](docs/rc12-cf-live-acceptance.md)。
 
 PaaS 已驗證的 Published Apps、安全文件附件下載、OpenAI 相容模型輸出上限、隱私與受管更新行為已帶入 HA 外掛。先前版本的真實 HA 側邊欄、獨立 Cloudflare 網址、公司 Mailcow 收件匣驗證碼登入、Supervisor 局部還原、HA 主機重啟、受限並行負載，以及選填 Odoo MCP 唯讀查詢／攔截／還原均有實機證據。11/22 也完成 rc.11 的 Claude 真實訂閱重啟與冷還原、CF 斷線事件補送、隔離私有商店 rc.10→rc.11→還原，以及私有 GHCR 完整 OCI 下載，見[後續補驗](docs/validation/independent-ha-acceptance-20261122.json)；不把舊版結果冒充 rc.12 重測。
 
