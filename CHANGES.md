@@ -2,6 +2,20 @@
 
 Derived from OpenMausBot v0.1.169, commit b832de78c43c8d76e92d6f50fb1a8d33be364480.
 
+- 0.1.7-rc.13 enforces a single `Cache-Control: no-store` response on auth and
+  pairing routes at both public and HA Ingress edges, including error responses.
+- Optional `published_url` serves static apps through a separate hostname and
+  read-only port 8081. Module scripts, relative JSON and browser localStorage can
+  use that site's origin while management cookies, storage and APIs remain
+  separate. Existing published paths redirect without changing saved site IDs;
+  installations without the option retain the existing opaque sandbox mode.
+- The published edge never forwards Cookie, Authorization or client forwarding
+  headers, exposes no management routes and rejects WebSocket/mutation requests.
+  Both management edges reject requests from the published or opaque origin.
+  Chromium regressions cover module imports, JSON, editable draft persistence,
+  Ingress navigation and management isolation. Image/HA evidence is recorded
+  separately from these synthetic-upstream browser tests.
+
 - Excludes the separately licensed enterprise tree before building.
 - Changes selected product names to woowtechbot and preserves upstream attribution.
 - Adds HA Ingress subpath handling and a Supervisor-peer-only proxy.

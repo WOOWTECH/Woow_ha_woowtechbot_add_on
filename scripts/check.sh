@@ -17,6 +17,8 @@ python3 -m py_compile scripts/prepare-store-distribution.py
 node --check addon/launcher.cjs
 node --check addon/supervisor.cjs
 node --check addon/hosting-relay.mjs
+node --check addon/published-edge.cjs
+node --test addon/test-auth-cache.cjs addon/test-publication-settings.cjs addon/test-published-edge.cjs
 node --check addon/managed-mcp.cjs
 node --check addon/odoo-mcp-settings.cjs
 node --check addon/odoo-mcp-readonly.mjs
@@ -32,6 +34,8 @@ python3 -m py_compile scripts/check-ha-admin-live.py scripts/test-ha-pairing-liv
 python3 -m py_compile scripts/pr7_pairing_ui_overlay.py scripts/test_pr7_phone_manual_live.py scripts/test_pr7_phone_manual_active_live.py scripts/test_pr7_phone_manual_expiry_live.py
 python3 -m py_compile scripts/run-commercial30-ha.py scripts/commercial30_validate.py scripts/commercial30_delivery.py
 python3 -m py_compile scripts/test-installed-pairing-live.py scripts/test-installed-published-apps-live.py
+python3 -m py_compile scripts/test-publication-browser.py
+node --check scripts/fixtures/publication-browser.cjs
 python3 -B scripts/test-commercial30-harness.py
 bash -n scripts/build.sh
 bash -n scripts/verify-image.sh

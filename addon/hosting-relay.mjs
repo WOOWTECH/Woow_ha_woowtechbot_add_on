@@ -7,6 +7,7 @@ import { constants as fsConstants } from "node:fs";
 import { lstat, mkdir, open, readFile, readdir, rename, writeFile, unlink } from "node:fs/promises";
 import { createServer } from "node:http";
 import { extname, join, resolve } from "node:path";
+import publication from "./publication-settings.cjs";
 
 const HOST = "127.0.0.1";
 const PORT = Number(process.env.WOOWTECHBOT_HOSTING_PORT || 8788);
@@ -21,6 +22,14 @@ let publicUrl;
 try { publicUrl = new URL(PUBLIC); } catch { throw new Error("hosting relay needs an https public URL and a strong token"); }
 if (publicUrl.protocol !== "https:" || publicUrl.origin !== PUBLIC || publicUrl.pathname !== "/" || publicUrl.search || publicUrl.hash || TOKEN.length < 32) {
   throw new Error("hosting relay needs an https public URL and a strong token");
+}
+let separateOrigin = null;
+if (process.env.WOOWTECHBOT_HOSTING_MANAGEMENT_ORIGINS !== undefined) {
+  let origins;
+  try { origins = JSON.parse(process.env.WOOWTECHBOT_HOSTING_MANAGEMENT_ORIGINS); } catch { throw new Error("invalid hosting management origins"); }
+  if (!Array.isArray(origins) || !origins.length || origins.length > 2) throw new Error("invalid hosting management origins");
+  separateOrigin = publication.publicationSettings({ published_url: PUBLIC,
+    public_url: origins[0], ingress_origin: origins[1] || origins[0] });
 }
 const STATE = join(DATA, "apps.json"), BLOBS = join(DATA, "blobs");
 await mkdir(BLOBS, { recursive: true });
@@ -168,10 +177,13 @@ const servePublished = async (req, res, url) => {
     "referrer-policy": "no-referrer",
     // Prevent edge script injection into HTML served with an opaque sandbox origin.
     "cache-control": type.startsWith("text/html") ? "no-store, no-transform" : "no-store",
-    // Published HTML is intentionally kept on the configured public origin for
-    // mobile links. A sandboxed opaque origin prevents it from reading the
-    // woowtechbot session or calling same-origin management APIs.
-    "content-security-policy": "sandbox allow-scripts allow-forms allow-modals allow-popups allow-downloads; object-src 'none'",
+    // Storage and module scripts need a real origin. Only a validated hostname
+    // separate from both management sites may retain it; the legacy same-host
+    // route remains opaque. The dedicated edge never exposes management APIs.
+    // Public sites remain embeddable elsewhere; management isolation must not
+    // depend on restricting which pages can display a public artifact.
+    "content-security-policy": `sandbox allow-scripts allow-forms allow-modals allow-popups allow-downloads${separateOrigin ? " allow-same-origin" : ""}; object-src 'none'`,
+    "origin-agent-cluster": "?1",
   };
   res.writeHead(200, headers);
   if (req.method === "HEAD") { await handle.close(); return res.end(); }

@@ -8,7 +8,7 @@ permissions:
 jobs:
   source-and-proxy:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
@@ -31,3 +31,10 @@ jobs:
         run: python3 scripts/prepare-source.py --repo .build/unmodified
       - name: Verify prepared relay transport without external mail
         run: OMB_RELAY_SOURCE=.build/upstream node --experimental-strip-types --test scripts/test-signin-relay.mjs
+      - name: Install the isolated browser test environment
+        run: |
+          python3 -m venv .browser-venv
+          .browser-venv/bin/python -m pip install playwright==1.61.0
+          .browser-venv/bin/python -m playwright install --with-deps chromium
+      - name: Verify published modules, storage and management isolation in Chromium
+        run: .browser-venv/bin/python scripts/test-publication-browser.py

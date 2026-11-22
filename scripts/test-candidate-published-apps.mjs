@@ -71,6 +71,7 @@ async function edgeRequest(base, path, headers, method = "GET") {
       response.on("end", () => resolve({ status: response.statusCode, headers: response.headers, body: Buffer.concat(chunks) }));
     });
     call.on("error", reject);
+    call.setTimeout(10000, () => call.destroy(new Error("candidate edge request timeout")));
     call.end();
   });
 }
@@ -99,6 +100,7 @@ if (mode === "publish") {
   const result = {
     key,
     route,
+    publicOrigin: new URL(shown.app.url).origin,
     tokenSha256: createHash("sha256").update(token).digest("hex"),
     files: files.map(({ path }) => path),
   };
@@ -118,18 +120,44 @@ if (mode === "publish") {
   console.log(JSON.stringify({ ok: true, mode, metadataPersisted: true, tokenRotated: true }));
 } else if (mode === "edge") {
   const base = process.argv[3], route = process.argv[4], kind = process.argv[5];
-  assert.ok(base && route && ["public", "ingress"].includes(kind));
+  const isolated = process.argv[6] === "isolated";
+  assert.ok(base && route && ["public", "ingress", "published"].includes(kind));
   const headers = kind === "ingress" ? {
     host: "ha.example.test",
     origin: "https://ha.example.test",
     "x-ingress-path": "/api/hassio_ingress/candidate-token",
-  } : { host: "bot.example.test" };
+  } : { host: kind === "published" ? "apps.example.test" : "bot.example.test" };
   let response = await edgeRequest(base, route, headers);
+  if (isolated && kind !== "published") {
+    assert.equal(response.status, 302);
+    assert.equal(response.headers.location, `https://apps.example.test${route}`);
+    assert.equal(response.headers["cache-control"], "no-store");
+    assert.equal(response.headers["set-cookie"], undefined);
+    response = await edgeRequest(base, route, headers, "POST");
+    assert.equal(response.status, 405);
+    for (const authPath of ["/api/auth/session", "/api/pair"]) {
+      response = await edgeRequest(base, authPath, headers);
+      assert([401, 403, 405].includes(response.status));
+      assert.equal(response.headers["cache-control"], "no-store");
+    }
+    for (const origin of ["https://apps.example.test", "null"]) {
+      response = await edgeRequest(base, "/api/config", { ...headers, origin });
+      assert.equal(response.status, 403);
+      response = await edgeRequest(base, "/api/config", { ...headers, origin, connection: "Upgrade", upgrade: "websocket" });
+      assert.equal(response.status, 403);
+    }
+    response = await edgeRequest(base, route, { ...headers, connection: "Upgrade", upgrade: "websocket" });
+    assert.equal(response.status, 404);
+    console.log(JSON.stringify({ ok: true, mode, edge: kind, publicationMode: "isolated",
+      redirect: true, readOnlyMethods: true, authNoStore: true, publishedOriginDenied: true, upgradeDenied: true }));
+    process.exit(0);
+  }
   assert.equal(response.status, 200);
   assert.match(response.headers["content-type"] || "", /^text\/html\b/);
   assert.equal(response.headers["cache-control"], "no-store, no-transform");
   assert.match(response.headers["content-security-policy"] || "", /\bsandbox allow-scripts\b/);
-  assert.doesNotMatch(response.headers["content-security-policy"] || "", /\ballow-same-origin\b/);
+  if (isolated) assert.match(response.headers["content-security-policy"] || "", /\ballow-same-origin\b/);
+  else assert.doesNotMatch(response.headers["content-security-policy"] || "", /\ballow-same-origin\b/);
   assert.match(response.body.toString(), /Published Apps rc\.9/);
   response = await edgeRequest(base, route, headers, "HEAD");
   assert.equal(response.status, 200);
@@ -148,7 +176,8 @@ if (mode === "publish") {
   }
   response = await edgeRequest(base, "/api/cloud/services/hosting/v1/apps", headers);
   assert.notEqual(response.status, 200, "private relay API was exposed through an edge");
-  console.log(JSON.stringify({ ok: true, mode, edge: kind, html: true, cspSandbox: true, readOnlyMethods: true, officeMime: true, relayApiPrivate: true }));
+  console.log(JSON.stringify({ ok: true, mode, edge: kind, publicationMode: isolated ? "isolated" : "legacy",
+    html: true, cspSandbox: true, readOnlyMethods: true, officeMime: true, relayApiPrivate: true }));
 } else {
   throw new Error("mode must be publish, restart or edge");
 }

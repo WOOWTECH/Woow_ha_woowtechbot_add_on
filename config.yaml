@@ -1,5 +1,5 @@
 name: woowtechbot
-version: "0.1.7-rc.12"
+version: "0.1.7-rc.13"
 slug: woowtechbot
 description: "AI 團隊與完整文件工具，基於 OpenMausBot 開源專案"
 arch: [amd64]
@@ -17,8 +17,10 @@ panel_admin: true
 timeout: 30
 ports:
   8080/tcp: 18799
+  8081/tcp: null
 ports_description:
   8080/tcp: "手機 App／瀏覽器 HTTP 入口，使用可信區網或 VPN"
+  8081/tcp: "獨立發布網址的唯讀網站入口；不提供登入或管理 API"
 webui: http://[HOST]:[PORT:8080]/
 options:
   public_url: ""
@@ -29,6 +31,7 @@ options:
   apporo_odoo_mcp_url: ""
   woow_prod_odoo_mcp_url: ""
 schema:
+  published_url: url?
   first_admin_email: email?
   signin_relay_url: url?
   signin_relay_token: password?
