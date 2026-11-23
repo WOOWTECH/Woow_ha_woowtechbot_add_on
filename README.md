@@ -18,7 +18,7 @@ PaaS 已驗證的 Published Apps、安全文件附件下載、OpenAI 相容模�
 
 11/22 使用者重新提供 Mika MCP 後，rc.13 原生 App 已實際切到既存 HA 連線，讀回專用未知回覆，並從原生 UI 完成一次真實聊天；Settings 背景返回後讀到新回覆，無須手動選回對話、重配對或手動重連。Android Chrome 的獨立發布頁 module／JSON、金額計算、草稿 reload 與新分頁保存亦通過。這輪裝置已解鎖，不需要呼叫 unlock；詳見[rc.13 Android 實機續測](docs/rc13-android-mika-live-acceptance.md)。
 
-11/22～23 另專測原生附件：八格式下載到裝置的大小及盲 SHA-512 全相符；PDF、DOCX、XLSX、PNG、WAV、MP4、ZIP 經真正 Android 選檔器上傳，再由 HA 保存副本與真模型處理交叉核對。模型加工後的 CSV 亦由原生附件卡保存、開啟並精確核對 192 bytes 雜湊；Google Camera 真快門暗圖上傳及 Pillow 尺寸／亮度核對通過，明亮物件／文字實拍另待補測。CSV 原生選檔出現不支援提示，未計通過；拍照範圍與清理依[附件驗收表](docs/rc13-android-attachment-acceptance.md)記錄，後端 HTTP 元件通過不代替手機操作。
+11/22～23 另專測原生附件：八格式下載到裝置的大小及盲 SHA-512 全相符；PDF、DOCX、XLSX、PNG、WAV、MP4、ZIP 經真正 Android 選檔器上傳，再由 HA 保存副本與真模型處理交叉核對。模型加工後的 CSV 亦由原生附件卡保存、開啟並精確核對 192 bytes 雜湊。11/23 追蹤：XLSX 附件卡直接以試算表開啟、手機 Files 解壓 ZIP，以及後鏡頭明亮實拍經真模型辨識物件與印刷文字，均已通過。**已知限制：官方 Android App 2.0.0 從選檔器選 `.csv` 會顯示不支援。** 這是 App 依檔案類型拒收，HA 伺服器本身接受 CSV；內容相同的 `.txt`，或把 CSV 壓成 ZIP，都能正常上傳並由模型讀取。修正已送上游（milind-soni/OpenMausBot#7084），要等官方 App 更新才會生效。詳見[附件驗收表](docs/rc13-android-attachment-acceptance.md)與[11/23 追蹤](docs/rc13-android-attachment-followup-20261123.md)。
 
 仍未標成完整商用驗收：原生 QR／deep-link、通知點擊／問題選項、FCM 遠端推播與行動網路切換未完成，鎖定後自動回到原對話未證實。早先 Mika 解鎖／模型額度與舊來源診斷的失敗保留為歷史紀錄。GitHub／GHCR 仍為 private，公開分發範圍尚待產品決定。
 
