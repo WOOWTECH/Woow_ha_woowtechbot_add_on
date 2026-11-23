@@ -1,0 +1,212 @@
+{
+  "schema": 1,
+  "at_utc": "2026-11-23T03:21:37Z",
+  "version": "0.1.7-rc.13",
+  "scope": "installed HA rc.13 with the Google Play native Android app: XLSX direct open, phone ZIP extraction, native CSV vs identical TXT upload, real-camera clear photo attempt; plus upstream CSV MIME fix verification",
+  "source": {
+    "image_config_digest": "sha256:fac87f596cfcd981bbc462c7cc34d82af04c08c916e799b239396d57cb09aa48",
+    "runtime_changed": false
+  },
+  "android_app": {
+    "package": "com.openmausbot.companion",
+    "installer": "Google Play",
+    "version": "2.0.0 (20000), unchanged since the 2026-11-22 round; not re-read in this round"
+  },
+  "real_model": "claude-haiku-5-5",
+  "mock_used": false,
+  "tested_window_taipei": "2026-11-23 10:44-11:22",
+  "server_delivery": [
+    {
+      "name": "r4-input.csv",
+      "attachment_count": 1,
+      "http_status": 200,
+      "actual_bytes": 164,
+      "actual_sha256": "72c6d99deffce2d95de56fd0b32173a6ab996c943c1dbd15384ee499dd39cbf7",
+      "passed": true
+    },
+    {
+      "name": "r4-ledger.xlsx",
+      "attachment_count": 1,
+      "http_status": 200,
+      "actual_bytes": 4997,
+      "actual_sha256": "abea4406f57a595d9c1b4208fbebbc9648444fb2cc47116252f6332d182a71a2",
+      "passed": true
+    },
+    {
+      "name": "r4-bundle.zip",
+      "attachment_count": 1,
+      "http_status": 200,
+      "actual_bytes": 475,
+      "actual_sha256": "3232780c94c5a74f87518a564a471615479672042e181d6869d180234170bc56",
+      "passed": true
+    },
+    {
+      "name": "r4-input.txt",
+      "attachment_count": 1,
+      "http_status": 200,
+      "actual_bytes": 164,
+      "actual_sha256": "72c6d99deffce2d95de56fd0b32173a6ab996c943c1dbd15384ee499dd39cbf7",
+      "passed": true
+    }
+  ],
+  "phone_xlsx_direct_open": {
+    "passed": true,
+    "tap_result": "android_chooser",
+    "chooser_apps": [
+      {
+        "label": "編輯器",
+        "package": "org.billthefarmer.editor"
+      },
+      {
+        "label": "試算表",
+        "package": "com.google.android.apps.docs.editors.sheets"
+      }
+    ],
+    "selected": "com.google.android.apps.docs.editors.sheets (just once)",
+    "default_changed": false,
+    "sheet": "Ledger",
+    "cells_A1_D5_F1_F2_match": true,
+    "blind_seed_match": true,
+    "permission_prompts": []
+  },
+  "phone_zip_extract": {
+    "passed": true,
+    "save_method": "attachment card long-press > Share > Save on device > system save dialog",
+    "files_app": "com.google.android.apps.nbu.files",
+    "extract_supported": true,
+    "extracted_relative_folder": "r4-bundle/r4-bundle-300096c9",
+    "files": [
+      {
+        "name": "README.txt",
+        "bytes": 52,
+        "sha256": "ead7c447a19854431f01fee022f892e3d22eb0ee13e07ad978ba09afa046576f",
+        "source_match": true
+      },
+      {
+        "name": "r4-input.csv",
+        "bytes": 164,
+        "sha256": "72c6d99deffce2d95de56fd0b32173a6ab996c943c1dbd15384ee499dd39cbf7",
+        "source_match": true
+      }
+    ],
+    "zip_on_phone_sha256_match": true,
+    "blind_csv_seed_match": true,
+    "note": "Files by Google has no built-in CSV viewer; CSV text was read with a read-only command"
+  },
+  "phone_csv_vs_txt_upload": {
+    "picker": "com.google.android.documentsui",
+    "same_bytes_sha256": "72c6d99deffce2d95de56fd0b32173a6ab996c943c1dbd15384ee499dd39cbf7",
+    "csv": {
+      "accepted": false,
+      "error_text": "r4-input.csv isn't a supported attachment. Try an image, PDF, text, Word, Excel, PowerPoint, audio, video or archive file."
+    },
+    "txt": {
+      "accepted": true,
+      "ha_received_bytes": 164,
+      "ha_sha256_match": true,
+      "model_rows": 3,
+      "model_line_products": [
+        110,
+        178,
+        42
+      ],
+      "model_total": 330
+    },
+    "conclusion": "rejection is type-based in the installed app, not content- or server-based"
+  },
+  "phone_clear_photo": {
+    "passed": false,
+    "status": "not_completed_scene",
+    "camera_package": "com.google.android.GoogleCamera",
+    "permission_prompts": [],
+    "shots_in_camera": 2,
+    "attached": false,
+    "sent": false,
+    "reason": "both lenses showed people or an out-of-focus close-up; skipped under the privacy rule",
+    "new_files_in_dcim_or_pictures_during_test": 0,
+    "needs": "tablet camera aimed at a well-lit scene without people"
+  },
+  "upstream_fix": {
+    "pr": "https://github.com/milind-soni/OpenMausBot/pull/7084",
+    "draft": true,
+    "base": "android-release/v1.5.0 (16ad4080f20fcd2fb310e27d527ce0f6a36e3724)",
+    "head": "3c61eb0cd98bae79900f8537d1b2c65deca27b37",
+    "installed_2_0_0_source_public": false,
+    "isolated_core": {
+      "gradle": "8.14.3",
+      "baseline_new_tests": "2 failed",
+      "candidate": "79 passed, 0 failed"
+    },
+    "app_unit": {
+      "android_sdk": "37.0",
+      "gradle_wrapper": "9.5.0",
+      "targeted": "18/18",
+      "full": {
+        "tests": 970,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      }
+    },
+    "upstream_core_full": {
+      "tests": 606,
+      "passed": 605,
+      "failed": [
+        "ConnectionTest.zonedIpv6UsesScopedAddressOnTheRealOkHttpConnectPath"
+      ],
+      "same_failure_on_unmodified_baseline": true,
+      "cause": "builder container exposes IPv6 only on lo"
+    },
+    "preview_apk": {
+      "bytes": 39151036,
+      "sha256": "8cf8b1f77330c2eadbda35f81b751a48e4267ba7f5a24f748c31afee73a707d6",
+      "installed_on_tablet": false
+    },
+    "upstream_ci": "action_required (no jobs ran); not counted as passing",
+    "test_doubles": "core/app unit tests use the repository fixtures (loopback MockWebServer, Robolectric); phone and HA parts above used no mock"
+  },
+  "cleanup": {
+    "phone": {
+      "folder_deleted_after_verifying_5_files": true,
+      "draft_cleared": true,
+      "connection_restored_to_pre_test_selection": true,
+      "pairings_changed": false
+    },
+    "ha": {
+      "own_bots_removed": true,
+      "own_root_removed": true,
+      "baseline_ids_preserved": true,
+      "own_attachment_paths_tracked": 5,
+      "own_attachment_copies_retained": 0,
+      "final_counts": {
+        "bots": 1,
+        "sessions": 3,
+        "apps": 0
+      }
+    },
+    "snapshot_equal": {
+      "supervisor": true,
+      "addons": true,
+      "docker": true,
+      "bot_ids": true,
+      "session_ids": true,
+      "file_hashes": true
+    },
+    "post_health": {
+      "image_id": "sha256:fac87f596cfcd981bbc462c7cc34d82af04c08c916e799b239396d57cb09aa48",
+      "running": true,
+      "health": "healthy",
+      "oom": false,
+      "restarts": 0
+    }
+  },
+  "observations": [
+    "two saved connections both display as \"woowtechbot\"; one shows needs-pairing (server revoked the device); not modified",
+    "Mika remote unlock is attempt_blocked until reconfigured on the tablet; this round ran while the tablet was already unlocked"
+  ],
+  "complete_commercial_acceptance": false,
+  "remaining": [
+    "clear photo recognition retest",
+    "native CSV upload in Play 2.0.0 waits for an upstream app release"
+  ]
+}
