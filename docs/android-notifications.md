@@ -36,6 +36,8 @@
 
 後續問題通知測試已由真實 Claude 回合產生 `question` 待答卡；手機端接著遇到 Mika `unlock_failed`、`attempt_blocked:true`，主線立即停止重試並請使用者手動解鎖。問題 channel、選項回覆與通知點擊仍不能算通過。這不是 HA 或模型帳號登入失效的證據。
 
+11/23 rc.14 補測：Mika 在原生 App 回答選項卡片，HA 紀錄由平板回答、bot 照答案回覆；使用者從通知列點 bot 回覆的通知，App 開到該對話並看得到隨機標記；鎖定 5 秒再解鎖，仍停在同一個對話。問題 channel 本身仍未單獨核對。見 [rc.14 實機驗收](rc14-live-acceptance-20261123.md)。
+
 自己的待答回合、臨時 bot 與通知紀錄已清理，原本 1 個 bot、2 個配對 session 保留。App 安裝、通知權限與「保持連線」留給使用者；手機鎖定中，清理後畫面沒有重驗。HA 容器保持同一個 rc.11，健康正常、零重啟與 OOM。
 
 實際數據見 [通知證據](validation/android-notifications-20261122.json)，其他原生結果見 [原生手機驗收](native-mobile-acceptance.md)。固定上游依據為 `v0.1.169` 的 [phone-push.md](https://github.com/milind-soni/OpenMausBot/blob/v0.1.169/docs/phone-push.md)、[phone-push.ts](https://github.com/milind-soni/OpenMausBot/blob/v0.1.169/server/phone-push.ts)，HA 的固定設定見 [launcher.cjs](../addon/launcher.cjs)。
