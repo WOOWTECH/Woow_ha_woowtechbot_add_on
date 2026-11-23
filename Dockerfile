@@ -1,8 +1,22 @@
 ARG TOOLS_IMAGE
+ARG APP_IMAGE
+FROM ${APP_IMAGE} AS app
 FROM ${TOOLS_IMAGE}
 ARG BUILD_VERSION
 USER root
 RUN test -n "$BUILD_VERSION"
+# The heavy tools base can be reused across releases. Replace its application
+# with the OSS build for this source.lock.json so patches always reach /app.
+RUN rm -rf /app/dist-server /app/dist /app/skills
+COPY --from=app --chown=maus:maus /app/dist-server /app/dist-server
+COPY --from=app --chown=maus:maus /app/dist /app/dist
+COPY --from=app --chown=maus:maus /app/skills /app/skills
+# The PaaS document_read readers look for /opt/woowtechbot/conda; HA installs
+# the same locked conda environment at /opt/omb-tools.
+RUN mkdir -p /opt/woowtechbot && ln -s /opt/omb-tools /opt/woowtechbot/conda && \
+    test -x /opt/woowtechbot/conda/bin/pdftotext && test -x /usr/bin/prlimit && \
+    /opt/woowtechbot/conda/bin/python3 -I -c 'import openpyxl' && \
+    test -f /app/dist-server/document-xlsx.py
 RUN groupadd --system woow-mcp && \
     useradd --system --gid woow-mcp --no-create-home --home-dir /nonexistent --shell /usr/sbin/nologin woow-mcp
 COPY addon/launcher.cjs addon/ingress-path.cjs addon/supervisor.cjs addon/llm-gw.mjs /opt/omb-addon/

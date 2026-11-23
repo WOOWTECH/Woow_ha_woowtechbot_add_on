@@ -15,9 +15,17 @@ docker run --rm --network none --mount "type=bind,src=$root/toolchain,dst=/check
   "$node_base" bash /checks/scripts/validate-inputs.sh /checks/vendor
 docker build --platform linux/amd64 --target oss-server --build-arg "ENGINES=$engines" \
   --tag "woowtechbot-oss:$version" "$source_dir"
-docker build --platform linux/amd64 --build-arg "OSS_BASE_IMAGE=woowtechbot-oss:$version" \
-  --tag "woowtechbot-tools:$version" toolchain
-docker build --platform linux/amd64 --build-arg "TOOLS_IMAGE=woowtechbot-tools:$version" \
+# OMB_TOOLS_IMAGE reuses an already verified tools base (for example one built
+# for an earlier release); the final stage still overlays this release's /app.
+tools_image="${OMB_TOOLS_IMAGE:-}"
+if test -z "$tools_image"; then
+  tools_image="woowtechbot-tools:$version"
+  docker build --platform linux/amd64 --build-arg "OSS_BASE_IMAGE=woowtechbot-oss:$version" \
+    --tag "$tools_image" toolchain
+fi
+docker image inspect "$tools_image" >/dev/null
+docker build --platform linux/amd64 --build-arg "TOOLS_IMAGE=$tools_image" \
+  --build-arg "APP_IMAGE=woowtechbot-oss:$version" \
   --build-arg "BUILD_VERSION=$version" \
   --tag "$image" .
 inspect_file=$(mktemp)

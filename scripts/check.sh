@@ -12,6 +12,7 @@ node --test scripts/test-engine-auth-recovery.test.mjs scripts/test-phone-reconn
 node --test scripts/test-phone-event-replay.test.mjs scripts/check-codex-quota.test.cjs
 node --check scripts/test-phone-event-replay.mjs
 node --check scripts/check-codex-quota.cjs
+node --check scripts/test-candidate-document-read.mjs
 node --check scripts/test-installed-engine-application.cjs
 python3 -m py_compile scripts/prepare-store-distribution.py
 node --check addon/launcher.cjs
