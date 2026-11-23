@@ -55,6 +55,10 @@ def main():
             "0008-mascot-neutral.patch",
             "0009-output-limit.patch",
             "download-file-attachments.patch",
+            # PaaS document_read: scoped PDF/XLSX/text attachment reading.
+            "0011-conversation-document-reader.patch",
+            "0012-document-read-displayed-name.patch",
+            "0013-document-read-text-formats.patch",
         ):
             patch = ROOT / "patches" / patch_name
             subprocess.run(["git", "apply", "--check", str(patch)], cwd=context, env=patch_env, check=True)
@@ -71,6 +75,8 @@ def main():
             "src/components/AboutDialog.tsx": 't("about.builtOn"',
             "src/components/Avatar.tsx": "NeutralAvatar",
             "server/drivers/openai-compat.ts": "OMB_OPENAI_COMPAT_MAX_TOKENS",
+            "server/drivers/agents-helper-tools.ts": "document_read",
+            "server/document-formats.ts": "TEXT_DOCUMENT_FORMATS",
         }
         for relpath, marker in required_markers.items():
             if marker not in (context / relpath).read_text():
