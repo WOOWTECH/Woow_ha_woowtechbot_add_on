@@ -2,7 +2,9 @@
 
 基於 OpenMausBot 開源專案，將 AI 團隊、Claude Code／Codex／OpenAI 相容模型、瀏覽器與文件工具封裝為獨立的 HAOS add-on。
 
-目前實機版本是 **`0.1.7-rc.13`**。真正 CF 網址與 HA 側邊欄的配對、Cookie 登入／登出及拒絕回應均已確認 `no-store`，原 bot／session、模型登入、應用設定與三個 CF 通道保留；升級後 Claude／Codex 的 CLI 與應用真回覆通過，升級前冷備份 `75fe94ff` 保留。見 [rc.13 實機驗收與限制](docs/rc13-parity-live-acceptance.md)。
+目前實機版本是 **`0.1.7-rc.14`**。rc.14 帶入 PaaS 已上線的 `document_read`：bot 可直接讀附件訊息裡的 PDF 文字、XLSX 第一個工作表，以及 CSV／TSV／TXT／MD／JSON 文字，不需要 shell。在原 woowtech HA 升級停機約 6 秒；整台主機重啟約 3 分 43 秒後自動恢復。bot／session、設定雜湊與外掛選項都和升級前相同，升級前冷備份 `55fd4308` 保留。真模型（Codex）讀 PDF、XLSX、CSV 都通過。見 [rc.14 實機驗收](docs/rc14-live-acceptance-20261123.md)。
+
+rc.13 時，真正 CF 網址與 HA 側邊欄的配對、Cookie 登入／登出及拒絕回應均已確認 `no-store`，原 bot／session、模型登入、應用設定與三個 CF 通道保留；升級後 Claude／Codex 的 CLI 與應用真回覆通過，升級前冷備份 `75fe94ff` 保留。見 [rc.13 實機驗收與限制](docs/rc13-parity-live-acceptance.md)。
 
 rc.13 的選填 `published_url` 已在原 woowtech HA 啟用：獨立唯讀 8081 路由經真正 CF 與 HA 側邊欄，module、相對 JSON、草稿、瀏覽器程序重啟及外掛重啟保存均通過。使用者核准 Security Access 三組月繳後，新發布網址 `https://woowtechbot-apps.woowtech.io` 與原 bot 管理站分開；臨時網站與 bot 已清理。見[獨立發布網址實機驗收](docs/rc13-published-origin-live-acceptance.md)；配置與回復步驟見[獨立發布網址](docs/published-origin.md)。rc.12 的 CF 發布頁與手機手動欄位屬先前實機基線，見 [rc.12 驗收](docs/rc12-cf-live-acceptance.md)。
 
@@ -20,7 +22,9 @@ PaaS 已驗證的 Published Apps、安全文件附件下載、OpenAI 相容模�
 
 11/22～23 另專測原生附件：八格式下載到裝置的大小及盲 SHA-512 全相符；PDF、DOCX、XLSX、PNG、WAV、MP4、ZIP 經真正 Android 選檔器上傳，再由 HA 保存副本與真模型處理交叉核對。模型加工後的 CSV 亦由原生附件卡保存、開啟並精確核對 192 bytes 雜湊。11/23 追蹤：XLSX 附件卡直接以試算表開啟、手機 Files 解壓 ZIP，以及後鏡頭明亮實拍經真模型辨識物件與印刷文字，均已通過。**已知限制：官方 Android App 2.0.0 從選檔器選 `.csv` 會顯示不支援。** 這是 App 依檔案類型拒收，HA 伺服器本身接受 CSV；內容相同的 `.txt`，或把 CSV 壓成 ZIP，都能正常上傳並由模型讀取。修正已送上游（milind-soni/OpenMausBot#7084），要等官方 App 更新才會生效。詳見[附件驗收表](docs/rc13-android-attachment-acceptance.md)與[11/23 追蹤](docs/rc13-android-attachment-followup-20261123.md)。
 
-仍未標成完整商用驗收：原生 QR／deep-link、通知點擊／問題選項、FCM 遠端推播與行動網路切換未完成，鎖定後自動回到原對話未證實。早先 Mika 解鎖／模型額度與舊來源診斷的失敗保留為歷史紀錄。GitHub／GHCR 仍為 private，公開分發範圍尚待產品決定。
+11/23 在 rc.14 補測平板：原生 App 回答 bot 的選項卡片、點通知開到正確對話、鎖定再解鎖後仍停在原對話，三項都通過；後兩項因為 Mika 的畫面沒有通知列與鎖定畫面，由使用者動手。HA 產生的配對邀請連結可以用，但 App 2.0.0 沒有顯示確認畫面就直接配對，還多建一筆同名連線；已配對過的手機不要再開同一台伺服器的配對連結。詳見 [rc.14 實機驗收](docs/rc14-live-acceptance-20261123.md)。
+
+仍未標成完整商用驗收：用相機掃 QR、FCM 遠端推播與行動網路切換尚未實測。早先 Mika 解鎖／模型額度與舊來源診斷的失敗保留為歷史紀錄。GitHub／GHCR 仍為 private，公開分發範圍尚待產品決定。
 
 同日以 rc.11 完成 5 個隔離測試對話的 30 輪真實 Claude Haiku 商用情境，另加 3 輪修正；首次輸出契約 28／30，修正後全部功能產物可驗。找到數值型別、固定樣板及 Excel PDF 字型問題，亦發現 CF 公開頁的一個 JS 例外。該 HTML `no-transform` 修正其後已隨 rc.12 部署，獨立補驗確認 CF 沒有注入 challenge script，兩個入口皆零網頁例外。見 [30 輪原始驗收](docs/commercial30-acceptance.md)、[rc.12 補驗](docs/rc12-cf-live-acceptance.md)及[交付規則](docs/commercial-delivery-checklist.md)；各輪測試資源均已清理。
 
