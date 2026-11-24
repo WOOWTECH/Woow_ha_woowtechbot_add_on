@@ -18,6 +18,9 @@ def check(root, image=None):
         raise ValueError('config.yaml and source.lock.json versions disagree')
     if lock['arch'] != 'amd64':
         raise ValueError('unverified architecture')
+    hermes = lock.get('hermes_image')
+    if hermes is not None and not re.fullmatch(r'nousresearch/hermes-agent@sha256:[0-9a-f]{64}', hermes):
+        raise ValueError('Hermes image must be pinned by digest')
     if image is not None:
         if len(image) != 1:
             raise ValueError('expected exactly one inspected image')
