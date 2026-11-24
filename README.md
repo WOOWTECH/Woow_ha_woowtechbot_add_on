@@ -2,7 +2,9 @@
 
 基於 OpenMausBot 開源專案，將 AI 團隊、Claude Code／Codex／OpenAI 相容模型、瀏覽器與文件工具封裝為獨立的 HAOS add-on。
 
-目前實機版本是 **`0.1.7-rc.14`**。rc.14 帶入 PaaS 已上線的 `document_read`：bot 可直接讀附件訊息裡的 PDF 文字、XLSX 第一個工作表，以及 CSV／TSV／TXT／MD／JSON 文字，不需要 shell。在原 woowtech HA 升級停機約 6 秒；整台主機重啟約 3 分 43 秒後自動恢復。bot／session、設定雜湊與外掛選項都和升級前相同，升級前冷備份 `55fd4308` 保留。真模型（Codex）讀 PDF、XLSX、CSV 都通過。見 [rc.14 實機驗收](docs/rc14-live-acceptance-20261123.md)。
+目前實機版本是 **`0.1.7-rc.17`**。rc.17 加入 **Hermes 引擎**（Hermes Agent v0.22.5）：登入自己的模型帳號後，就能在 MausBot 選 Hermes。真模型聊天、檔案、文件讀取、發布網頁、兩個 bot 分工、核准與重啟記憶，以及平板 App 都已在原 woowtech HA 實測通過；升級停機約 4～6 秒，升級前冷備份 `520f101e`、`fb0bdc13`、`d50503c1` 保留。用法、安全預設與驗收見 [Hermes 引擎](docs/hermes-engine.md)。
+
+rc.14 帶入 PaaS 已上線的 `document_read`：bot 可直接讀附件訊息裡的 PDF 文字、XLSX 第一個工作表，以及 CSV／TSV／TXT／MD／JSON 文字，不需要 shell。在原 woowtech HA 升級停機約 6 秒；整台主機重啟約 3 分 43 秒後自動恢復。bot／session、設定雜湊與外掛選項都和升級前相同，升級前冷備份 `55fd4308` 保留。真模型（Codex）讀 PDF、XLSX、CSV 都通過。見 [rc.14 實機驗收](docs/rc14-live-acceptance-20261123.md)。
 
 rc.13 時，真正 CF 網址與 HA 側邊欄的配對、Cookie 登入／登出及拒絕回應均已確認 `no-store`，原 bot／session、模型登入、應用設定與三個 CF 通道保留；升級後 Claude／Codex 的 CLI 與應用真回覆通過，升級前冷備份 `75fe94ff` 保留。見 [rc.13 實機驗收與限制](docs/rc13-parity-live-acceptance.md)。
 

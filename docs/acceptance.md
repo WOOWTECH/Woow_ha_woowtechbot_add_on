@@ -10,6 +10,10 @@
 
 單元測試、模擬 Supervisor、精簡入口映像均不得算成完整商用驗收。
 
+## 2026-11-25 rc.17 Hermes 引擎
+
+Hermes Agent v0.22.5 已進映像並在原 HA 安裝：rc.14→rc.15→rc.16→rc.17 每次停機約 4～6 秒，bot、登入裝置、設定雜湊與外掛選項不變。斷網驗證在建置機與 HA 的 Celeron J6412（無 AVX）上都通過；真模型（ChatGPT Plus、`gpt-6-luna`）聊天、檔案與附檔、`document_read` 三種格式、`publish_app`、兩個 bot 分工、核准、重啟後記憶，以及平板 App 的聊天與核准都通過。實測中修掉兩個問題：收掉一個 Hermes 程序會結束所有對話共用的背景程式（修補 0015），以及 Hermes 預設會借用並輪替 Codex／Claude 的登入（以系統層設定檔固定為不借用，與 PaaS 相同）。見 [Hermes 引擎](hermes-engine.md)。
+
 ## 2026-11-23 rc.14 文件讀取、升級重啟與平板補測
 
 rc.14 已在原 HA 安裝：升級停機約 6 秒，整台主機重啟約 3 分 43 秒後自動恢復，bot／session、設定雜湊與外掛選項都和升級前相同。真模型（Codex `gpt-6.2-sol`）經 `document_read` 讀 PDF、XLSX、CSV 都通過。平板上，原生 App 回答選項卡片、點通知開到正確對話、鎖定後回原對話都通過；配對邀請連結可兌換，但 App 2.0.0 沒有確認畫面並多建一筆同名連線，已移除。尚缺 QR 相機掃描、FCM 與行動網路切換。見 [rc.14 實機驗收](rc14-live-acceptance-20261123.md)。
