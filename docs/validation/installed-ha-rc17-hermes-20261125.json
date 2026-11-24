@@ -1,0 +1,537 @@
+{
+  "schema": 1,
+  "at_utc": "2026-11-24T22:45:41Z",
+  "version": "0.1.7-rc.17",
+  "scope": "Hermes Agent engine on the installed woowtech HA: image, upgrade, offline checks on the builder and on the HA CPU, real-model turns, and the native Android app",
+  "source": {
+    "pr": "https://github.com/WOOWTECH/Woow_ha_woowtechbot_add_on/pull/23",
+    "image_commit": "a5352d1c03c7d78ca3cb16d7afefe35abd39887f",
+    "hermes": {
+      "image": "nousresearch/hermes-agent@sha256:9c5561579f3ffdf333401797094ac3a743738d6c25d40f4331c7bf77b694238d",
+      "version": "0.22.5",
+      "commit": "bf0203a794a07aac3ff764972ab9087baa4e4f4e"
+    },
+    "patch_0014": "byte-identical to paas-odoo-ci",
+    "patch_0015": "backport of milind-soni/OpenMausBot PR #6904 (0cb218d4)",
+    "identical_to_paas": [
+      "hermes-payload.py",
+      "hermes-launcher.sh",
+      "hermes-managed-config.yaml",
+      "patches 0014 and 0015 (paas-odoo-ci 483f722)"
+    ]
+  },
+  "image": {
+    "ref": "ghcr.io/woowtech/amd64-woowtechbot:0.1.7-rc.17",
+    "oci_index": "sha256:60bd594e662656ac84926fefe53624e185049705c7529dc962e154a3fed8b6bf",
+    "amd64_manifest": "sha256:2d99267382db024d3a03906bd9eaeeaa7cb4d6dbf882be52e148d1c5ad2b762d",
+    "config_digest": "sha256:1197e58d4fb5962f326c2ff2b18135ee164bd320bca8ad594c3b188e6c6e20e8",
+    "compressed_mb": 3364,
+    "rc14_compressed_mb": 2723,
+    "new_download_mb": 662,
+    "installed_container_config_digest_match": true
+  },
+  "offline_candidate": {
+    "builder_cpu": "AMD EPYC (AVX2)",
+    "network": "none",
+    "fake_model": true,
+    "tools": "36 passed, 0 failed",
+    "runtime": {
+      "unpaired": 403,
+      "forgedIngress": 403,
+      "edition": "oss"
+    },
+    "document_read": [
+      "pdf",
+      "xlsx",
+      "csv"
+    ],
+    "paas_hermes_smoke": "passed unmodified on rc.17 (paas-odoo-ci 483f722 script)",
+    "ha_hermes_smoke": {
+      "turnsSucceeded": 3,
+      "ownLoginsOnly": true,
+      "usageMetricsOff": true,
+      "sharedGatewayKept": true,
+      "mausBotToolsFound": [
+        "attach_file",
+        "document_read"
+      ],
+      "offeredBeforeSetup": 0
+    },
+    "note": "all offline results here are rc.17"
+  },
+  "offline_on_ha_cpu": {
+    "cpu": "Intel Celeron J6412, no AVX",
+    "native_modules_tried": 87,
+    "killed_by_signal": 0,
+    "hermes_smoke_passed": true,
+    "first_turn_s": 27.2,
+    "later_turns_s": 0.6,
+    "first_session_s": {
+      "no_bytecode_cache": 29.2,
+      "cold_cache": 17.7,
+      "warm_cache_cold_gateway": 8.0,
+      "warm_gateway": 2.5
+    },
+    "hermes_smoke_passed_on": "rc.15, rc.16 and rc.17"
+  },
+  "findings_fixed": [
+    {
+      "what": "stopping one hermes acp process ended the gateway all Hermes conversations share (second turn failed: Gateway draining: not_ready)",
+      "fix": "patch 0015",
+      "proof": "kill-tree.test.ts: 3 failures without it, all pass with it; live: see idle_close"
+    },
+    {
+      "what": "Hermes borrowed this HOME's Claude Code login (18 anthropic models listed) and could rotate Codex/Claude refresh tokens",
+      "fix": "root-owned /etc/hermes/config.yaml with auth.adopt_external_logins: false (managed scope)",
+      "proof": "without it the release answers [true,true] to adopt/read checks; with it [false,false] and the synthetic login files stay byte-identical; on HA `hermes config set` is refused as managed, the model list has no Claude entries, the Codex login file is unchanged since 2026-11-22 and the Claude file was renewed by Claude Code at its own 8 h expiry"
+    },
+    {
+      "what": "first Hermes session on this CPU exceeds the upstream 15 s model-list limit",
+      "fix": "HERMES_ACP_MODELS_TIMEOUT_MS=60000"
+    }
+  ],
+  "upgrade": {
+    "backups": [
+      {
+        "slug": "520f101e",
+        "before": "rc.15",
+        "size_bytes": 76902400
+      },
+      {
+        "slug": "fb0bdc13",
+        "before": "rc.16",
+        "size_bytes": 112066560
+      },
+      {
+        "slug": "d50503c1",
+        "before": "rc.17",
+        "size_bytes": 113704960
+      }
+    ],
+    "rc14_to_rc15": {
+      "probes": 75,
+      "interval_s": 2,
+      "status_changes": [
+        {
+          "from_taipei": "01:17:59",
+          "status": "200"
+        },
+        {
+          "from_taipei": "01:18:03",
+          "status": "502"
+        },
+        {
+          "from_taipei": "01:18:07",
+          "status": "200"
+        }
+      ]
+    },
+    "rc15_to_rc16": {
+      "probes": 50,
+      "interval_s": 2,
+      "status_changes": [
+        {
+          "from_taipei": "05:54:45",
+          "status": "200"
+        },
+        {
+          "from_taipei": "05:54:49",
+          "status": "502"
+        },
+        {
+          "from_taipei": "05:54:53",
+          "status": "200"
+        }
+      ]
+    },
+    "before": {
+      "at_utc": "2026-11-24T17:08:36Z",
+      "version": "0.1.7-rc.14",
+      "bot_count": 2,
+      "session_count": 3,
+      "published_app_count": 0,
+      "file_hashes": {
+        "config.json": "5fa22bcdf472e0dea7110efa63e0a56ae48d847391a12f2d3e41ecb1ca30bda5",
+        "data-format.json": "0ca212658dcfc401c6b8f4650d2f850cb3e5de89d35642c2e9be3eadf103cc1d"
+      },
+      "docker": {
+        "image_id": "sha256:1e364ccf4e6d2513f146a2a371ab9d20ff27d50b13df303f96e0bd897afd13fd",
+        "running": true,
+        "health": "healthy",
+        "oom": false,
+        "restarts": 0
+      },
+      "addon_options_sha256": {
+        "local_woowtechbot": "e1185a275c066edb881e2765acea9202499606c731ef176c2ff43276295b37fd",
+        "a456737e_cloudflared": "64fe090f64381e1f32b97e30210bccf6763ff4c0f6b07f9804f40df8e854e904",
+        "2ebc1c52_cloudflared": "6bd299ff070f9688efaeeff32c9a9a0837b2397ae4aee4b21c0ffe356a13bf5b",
+        "1b7b4ce7_cloudflared": "ed9385ea19c8295780326f82318e0f3b397e0ed85c91bb3375b908649ca6eae3"
+      }
+    },
+    "after_rc15": {
+      "at_utc": "2026-11-24T17:18:48Z",
+      "version": "0.1.7-rc.15",
+      "bot_count": 2,
+      "session_count": 3,
+      "published_app_count": 0,
+      "file_hashes": {
+        "config.json": "5fa22bcdf472e0dea7110efa63e0a56ae48d847391a12f2d3e41ecb1ca30bda5",
+        "data-format.json": "0ca212658dcfc401c6b8f4650d2f850cb3e5de89d35642c2e9be3eadf103cc1d"
+      },
+      "docker": {
+        "image_id": "sha256:508b3e2c0d007e11fdf29cbc6f0773551669f68e744027370d8d9593463cb64f",
+        "running": true,
+        "health": "healthy",
+        "oom": false,
+        "restarts": 0
+      },
+      "addon_options_sha256": {
+        "local_woowtechbot": "e1185a275c066edb881e2765acea9202499606c731ef176c2ff43276295b37fd",
+        "a456737e_cloudflared": "64fe090f64381e1f32b97e30210bccf6763ff4c0f6b07f9804f40df8e854e904",
+        "2ebc1c52_cloudflared": "6bd299ff070f9688efaeeff32c9a9a0837b2397ae4aee4b21c0ffe356a13bf5b",
+        "1b7b4ce7_cloudflared": "ed9385ea19c8295780326f82318e0f3b397e0ed85c91bb3375b908649ca6eae3"
+      }
+    },
+    "after_rc16": {
+      "at_utc": "2026-11-24T21:55:29Z",
+      "version": "0.1.7-rc.16",
+      "bot_count": 4,
+      "session_count": 3,
+      "published_app_count": 0,
+      "file_hashes": {
+        "config.json": "5fa22bcdf472e0dea7110efa63e0a56ae48d847391a12f2d3e41ecb1ca30bda5",
+        "data-format.json": "0ca212658dcfc401c6b8f4650d2f850cb3e5de89d35642c2e9be3eadf103cc1d"
+      },
+      "docker": {
+        "image_id": "sha256:e7444e89f93175c152ea87298a00ec1d3fb5b7760c417077c70f85b267203fb1",
+        "running": true,
+        "health": "healthy",
+        "oom": false,
+        "restarts": 0
+      },
+      "addon_options_sha256": {
+        "local_woowtechbot": "e1185a275c066edb881e2765acea9202499606c731ef176c2ff43276295b37fd",
+        "a456737e_cloudflared": "64fe090f64381e1f32b97e30210bccf6763ff4c0f6b07f9804f40df8e854e904",
+        "2ebc1c52_cloudflared": "6bd299ff070f9688efaeeff32c9a9a0837b2397ae4aee4b21c0ffe356a13bf5b",
+        "1b7b4ce7_cloudflared": "ed9385ea19c8295780326f82318e0f3b397e0ed85c91bb3375b908649ca6eae3"
+      }
+    },
+    "rc16_to_rc17": {
+      "probes": 45,
+      "interval_s": 2,
+      "status_changes": [
+        {
+          "from_taipei": "06:44:16",
+          "status": "200"
+        },
+        {
+          "from_taipei": "06:44:18",
+          "status": "502"
+        },
+        {
+          "from_taipei": "06:44:24",
+          "status": "200"
+        }
+      ]
+    }
+  },
+  "live": {
+    "account": "ChatGPT Plus (separate Hermes device sign-in by the user)",
+    "model": "gpt-6-luna",
+    "mock_used": false,
+    "weekly_quota_percent_before_after": [
+      82,
+      84
+    ],
+    "turns": [
+      {
+        "bot": "A",
+        "seconds": 21,
+        "succeeded": false,
+        "reply": "ChatGPT or Codex Subscription rate-limited every one of 3 attempts — its usage limit reset",
+        "tools_ok": [
+          "notice"
+        ]
+      },
+      {
+        "bot": "A",
+        "seconds": 241,
+        "succeeded": null,
+        "reply": "",
+        "tools_ok": []
+      },
+      {
+        "bot": "A",
+        "seconds": 12,
+        "succeeded": false,
+        "reply": "ChatGPT or Codex Subscription rate-limited every one of 3 attempts — its usage limit reset",
+        "tools_ok": []
+      },
+      {
+        "bot": "A",
+        "seconds": 13,
+        "succeeded": true,
+        "reply": "HERMES-LIVE-1",
+        "tools_ok": []
+      },
+      {
+        "bot": "A",
+        "seconds": 26,
+        "succeeded": true,
+        "reply": "REMEMBERED",
+        "tools_ok": [
+          "tool_search",
+          "tool_describe",
+          "mcp__editor_agents_026e339b__memory_log"
+        ]
+      },
+      {
+        "bot": "A",
+        "seconds": 24,
+        "succeeded": true,
+        "reply": "Couldn’t attach the file: the attachment service rejected files in the app’s hidden data f",
+        "tools_ok": [
+          "write_file",
+          "approved edit (full access)",
+          "read_file",
+          "terminal",
+          "tool_describe"
+        ]
+      },
+      {
+        "bot": "B",
+        "seconds": 17,
+        "succeeded": true,
+        "reply": "Marker: HERMES-PDF-866cbce2  \nQuantity: 19  \nPrice: 37  \nTotal: 703",
+        "tools_ok": [
+          "tool_search",
+          "tool_describe",
+          "mcp__editor_agents_a11a6e72__document_re"
+        ]
+      },
+      {
+        "bot": "B",
+        "seconds": 8,
+        "succeeded": true,
+        "reply": "Marker: HERMES-XLSX-a620ac37  \nQuantity: 21  \nPrice: 43  \nTotal: 903",
+        "tools_ok": [
+          "mcp__editor_agents_a11a6e72__document_re"
+        ]
+      },
+      {
+        "bot": "B",
+        "seconds": 9,
+        "succeeded": true,
+        "reply": "Marker: HERMES-CSV-acf97c1a  \nQuantity: 28  \nPrice: 51  \nTotal: 1428",
+        "tools_ok": [
+          "mcp__editor_agents_a11a6e72__document_re"
+        ]
+      },
+      {
+        "bot": "A",
+        "seconds": 14,
+        "succeeded": true,
+        "reply": "FILE-OK 5e77b3505ed4cfb21c830d96f0924cec59b9e6697394454764e0628bbc764736",
+        "tools_ok": [
+          "write_file",
+          "approved edit (full access)",
+          "read_file",
+          "terminal",
+          "mcp__editor_agents_026e339b__attach_file"
+        ]
+      },
+      {
+        "bot": "A",
+        "seconds": 48,
+        "succeeded": true,
+        "reply": "<url>",
+        "tools_ok": [
+          "skill_view",
+          "write_file",
+          "approved edit (full access)",
+          "tool_search",
+          "tool_describe",
+          "skills_list",
+          "skills_list",
+          "write_file"
+        ]
+      },
+      {
+        "bot": "A",
+        "seconds": 11,
+        "succeeded": true,
+        "reply": "我已請 HA Hermes 實測 B 回覆指定文字；它的回覆尚未送達。",
+        "tools_ok": [
+          "tool_describe",
+          "mcp__editor_agents_026e339b__coordinate_",
+          "Sent to HA Hermes 實測 B"
+        ]
+      },
+      {
+        "bot": "A",
+        "seconds": 12,
+        "succeeded": true,
+        "reply": "REFUSED",
+        "tools_ok": []
+      },
+      {
+        "bot": "A",
+        "seconds": 5,
+        "succeeded": null,
+        "reply": "",
+        "tools_ok": []
+      },
+      {
+        "bot": "A",
+        "seconds": 8,
+        "succeeded": true,
+        "reply": "ORCHID-5528",
+        "tools_ok": []
+      },
+      {
+        "bot": "A",
+        "seconds": 19,
+        "succeeded": true,
+        "reply": "ORCHID-5528",
+        "tools_ok": []
+      },
+      {
+        "bot": "B",
+        "seconds": 161,
+        "succeeded": true,
+        "reply": "LONG-FINISHED-3317",
+        "tools_ok": [
+          "terminal"
+        ]
+      }
+    ],
+    "document_read": [
+      {
+        "format": "pdf",
+        "seconds": 17,
+        "succeeded": true,
+        "document_read_ok": true,
+        "tools": [
+          "tool_search: Searching tools · document_read read PDF attach",
+          "tool_describe: Reading tool details · 1 tool",
+          "mcp__editor_agents_a11a6e72__document_read"
+        ],
+        "marker_ok": true,
+        "values_ok": true
+      },
+      {
+        "format": "xlsx",
+        "seconds": 8,
+        "succeeded": true,
+        "document_read_ok": true,
+        "tools": [
+          "mcp__editor_agents_a11a6e72__document_read"
+        ],
+        "marker_ok": true,
+        "values_ok": true
+      },
+      {
+        "format": "csv",
+        "seconds": 9,
+        "succeeded": true,
+        "document_read_ok": true,
+        "tools": [
+          "mcp__editor_agents_a11a6e72__document_read"
+        ],
+        "marker_ok": true,
+        "values_ok": true
+      }
+    ],
+    "publish": {
+      "public_200": true,
+      "after_unpublish": 404
+    },
+    "delegation": "DELEGATE-OK HERMES-DELEGATE-9182",
+    "approval": {
+      "mode": "ask",
+      "card": "Approval needed",
+      "folder_existed_while_waiting": true,
+      "after_allow": "DONE, folder removed",
+      "hardline_block_seen": "rm -rf ./hermes-ask-demo ."
+    },
+    "restart_memory": {
+      "restart_healthy_s": 9.6,
+      "recalled": "ORCHID-5528",
+      "note": "a first restart call was refused by Supervisor (503) and did not restart; the recall counted here follows a verified restart"
+    },
+    "idle_close": {
+      "a_engine_closed_taipei": "06:11:51",
+      "gateway_pid": 269,
+      "gateway_parent_before": "A's hermes acp",
+      "gateway_survived": true,
+      "b_turn": "150 s command, 06:11:40-06:14:24, LONG-FINISHED-3317"
+    },
+    "model_error_seen": "the model mistyped one character of its workspace path once; attach_file refused that path, a relative path worked",
+    "account_note": "the first turns failed with HTTP 429 on a ChatGPT Pro account whose weekly limit was already used up; every accepted result uses the Plus account"
+  },
+  "android": {
+    "app": "com.openmausbot.companion 2.0.0 (Google Play)",
+    "operator": "Mika MCP",
+    "chat_reply": "HERMES-PHONE-6142",
+    "approval_buttons": [
+      "允許一次",
+      "拒絕",
+      "本次工作階段一律允許…",
+      "收起"
+    ],
+    "tapped": "允許一次",
+    "reply": "DONE",
+    "folder_removed_on_ha": true,
+    "restored_connection": "openmausbot.woowtech.io"
+  },
+  "resources": {
+    "container_mib_one_hermes_chat": 864,
+    "hermes_processes_mib": 524,
+    "data_hermes_mb": 18,
+    "bytecode_cache_mb": 79
+  },
+  "final": {
+    "at_utc": "2026-11-24T22:45:41Z",
+    "version": "0.1.7-rc.17",
+    "bot_count": 2,
+    "session_count": 3,
+    "published_app_count": 0,
+    "file_hashes": {
+      "config.json": "5fa22bcdf472e0dea7110efa63e0a56ae48d847391a12f2d3e41ecb1ca30bda5",
+      "data-format.json": "0ca212658dcfc401c6b8f4650d2f850cb3e5de89d35642c2e9be3eadf103cc1d"
+    },
+    "docker": {
+      "image_id": "sha256:1197e58d4fb5962f326c2ff2b18135ee164bd320bca8ad594c3b188e6c6e20e8",
+      "running": true,
+      "health": "healthy",
+      "oom": false,
+      "restarts": 0
+    },
+    "addon_options_sha256": {
+      "local_woowtechbot": "e1185a275c066edb881e2765acea9202499606c731ef176c2ff43276295b37fd",
+      "a456737e_cloudflared": "64fe090f64381e1f32b97e30210bccf6763ff4c0f6b07f9804f40df8e854e904",
+      "2ebc1c52_cloudflared": "6bd299ff070f9688efaeeff32c9a9a0837b2397ae4aee4b21c0ffe356a13bf5b",
+      "1b7b4ce7_cloudflared": "ed9385ea19c8295780326f82318e0f3b397e0ed85c91bb3375b908649ca6eae3"
+    },
+    "bot_ids_same_as_before": true,
+    "session_ids_same_as_before": true,
+    "file_hashes_same_as_before": true,
+    "addon_options_same_as_before": true,
+    "test_bots_removed": true,
+    "hermes_login_kept": true
+  },
+  "not_tested": [
+    "API-key sign-in",
+    "Nous or local models",
+    "another bot running the sign-in command for the person",
+    "QR camera pairing, FCM, mobile network (unchanged from rc.14)"
+  ],
+  "live_on": "rc.16 (config sha256:e7444e89f93175c152ea87298a00ec1d3fb5b7760c417077c70f85b267203fb1); rc.17 differs only in how login borrowing is turned off",
+  "rc17_live_check": {
+    "model": "gpt-6-luna",
+    "reply": "HERMES-RC17-OK",
+    "seconds": 12,
+    "models_listed": 18,
+    "anthropic_listed": false
+  }
+}

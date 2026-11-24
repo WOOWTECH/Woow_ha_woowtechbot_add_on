@@ -1,0 +1,121 @@
+diff --git a/server/drivers/acp/hermes.test.ts b/server/drivers/acp/hermes.test.ts
+index d803e0d..082d3d2 100644
+--- a/server/drivers/acp/hermes.test.ts
++++ b/server/drivers/acp/hermes.test.ts
+@@ -339,6 +339,8 @@ describe("resolveHermesModels when Hermes has no model to list", () => {
+   });
+ 
+   const DEFAULT = { id: HERMES_CONFIG_MODEL_ID, label: "Hermes default (config)", custom: true };
++  // A config naming a model on a custom endpoint: what the default entry needs, so CLI lookups are tested alone.
++  const NAMED = "model:\n  provider: custom\n  default: gpt-6.1-sol\n  base_url: http://127.0.0.1:9/v1\n";
+ 
+   // A Hermes home plus a stand-in `hermes` that never answers, so a catalog probe ends at its deadline.
+   function setup(dotenv: string, configYaml?: string): { cli: string; missing: string; env: Record<string, string> } {
+@@ -365,18 +367,20 @@ describe("resolveHermesModels when Hermes has no model to list", () => {
+     await expect(resolveHermesModels(env, { cli })).resolves.toEqual({ default: HERMES_CONFIG_MODEL_ID, options: [DEFAULT] });
+   });
+ 
+-  it("offers Hermes' own default when there is no config.yaml and no key (Hermes set up elsewhere, e.g. WSL)", async () => {
+-    const { cli, env } = setup("");
+-    await expect(resolveHermesModels(env, { cli })).resolves.toEqual({ default: HERMES_CONFIG_MODEL_ID, options: [DEFAULT] });
++  it("offers nothing while Hermes is installed but names no model (a server image before setup)", async () => {
++    for (const config of [undefined, "", "providers:\n  custom:\n    base_url: http://127.0.0.1:9/v1\n", "model:\n  provider: custom\n"]) {
++      const { cli, env } = setup("", config);
++      await expect(resolveHermesModels(env, { cli })).resolves.toEqual({ default: "", options: [] });
++    }
+   });
+ 
+   it("offers nothing when Hermes is not installed", async () => {
+-    const { missing, env } = setup("");
++    const { missing, env } = setup("", NAMED);
+     await expect(resolveHermesModels(env, { cli: missing })).resolves.toEqual({ default: "", options: [] });
+   });
+ 
+   it("offers nothing when the Hermes path is a directory or can't run", async () => {
+-    const { cli, env } = setup("");
++    const { cli, env } = setup("", NAMED);
+     await expect(resolveHermesModels(env, { cli: dirname(cli) })).resolves.toEqual({ default: "", options: [] });
+     if (process.platform === "win32") return;
+     const plain = join(dirname(cli), "plain-hermes");
+@@ -401,12 +405,12 @@ describe("resolveHermesModels when Hermes has no model to list", () => {
+   });
+ 
+   it("finds Hermes behind a wrapper command, as it is launched", async () => {
+-    const { cli, env } = setup("");
++    const { cli, env } = setup("", NAMED);
+     await expect(resolveHermesModels(env, { cli: `${cli} hermes` })).resolves.toEqual({ default: HERMES_CONFIG_MODEL_ID, options: [DEFAULT] });
+   });
+ 
+   it("finds a Windows Hermes path given without its .exe, as it is launched", async () => {
+-    const { cli, env } = setup("");
++    const { cli, env } = setup("", NAMED);
+     const bare = join(dirname(cli), "hermes");
+     writeFileSync(`${bare}.EXE`, "#!/usr/bin/env node\nprocess.stdin.resume();\n", { mode: 0o755 });
+     const platform = process.platform;
+@@ -431,7 +435,7 @@ describe("resolveHermesModels when Hermes has no model to list", () => {
+   });
+ 
+   it("does not offer the default for a Windows .cmd shim that can't launch without a shell", async () => {
+-    const { cli, env } = setup("");
++    const { cli, env } = setup("", NAMED);
+     const bare = join(dirname(cli), "hermes");
+     writeFileSync(`${bare}.CMD`, "@echo off\r\nsomething-unknown %*\r\n");
+     const platform = process.platform;
+@@ -446,7 +450,7 @@ describe("resolveHermesModels when Hermes has no model to list", () => {
+   });
+ 
+   it.skipIf(process.platform === "win32")("looks past a PATH entry that can't run to a later runnable hermes", async () => {
+-    const { cli, env } = setup("");
++    const { cli, env } = setup("", NAMED);
+     const blocked = join(dirname(cli), "blocked");
+     const runnable = join(dirname(cli), "runnable");
+     mkdirSync(blocked);
+diff --git a/server/drivers/acp/hermes.ts b/server/drivers/acp/hermes.ts
+index 5cd354c..c1dcb87 100644
+--- a/server/drivers/acp/hermes.ts
++++ b/server/drivers/acp/hermes.ts
+@@ -202,6 +202,16 @@ export function hermesConfiguredModel(
+   return hermesConfigOption(configuredDefault?.model ?? "");
+ }
+ 
++/** Whether Hermes' config.yaml names a model to run, as `hermes setup` or `hermes model` writes it. Read-only. */
++function hermesNamesModel(env: Record<string, string | undefined>): boolean {
++  const dir = env.HERMES_HOME || harnessHome("hermes", env);
++  try {
++    return hermesConfigDefault(readFileSync(join(dir, "config.yaml"), "utf8")) !== null;
++  } catch {
++    return false;
++  }
++}
++
+ /** A runnable file, so the default entry never points at a directory or a file that can't start. A wrapper such as
+  * `wsl hermes` is looked up by its first word, as resolveCliSpawn launches it, and any runnable PATH match counts. */
+ function hermesInstalled(cli: string): boolean {
+@@ -375,9 +385,10 @@ export async function resolveHermesModels(
+     seen.add(o.id);
+     return true;
+   });
+-  // A custom endpoint or a config we can't read (another HERMES_HOME, WSL) would leave no choice and no way to
+-  // create a Hermes bot: offer Hermes' own config.yaml model, which starts `hermes acp` without picking one.
+-  if (!options.length && !hermesUsesProbedProvider(env) && hermesInstalled(cli)) {
++  // A custom endpoint would leave no choice and no way to create a Hermes bot: offer Hermes' own config.yaml model,
++  // which starts `hermes acp` without picking one. A Hermes whose config names no model (a server image that ships
++  // the CLI before anyone sets it up) offers nothing, so no default bot or engine check runs it before it can answer.
++  if (!options.length && !hermesUsesProbedProvider(env) && hermesInstalled(cli) && hermesNamesModel(env)) {
+     options.push(hermesConfigOption(""));
+   }
+   return { default: options[0]?.id ?? "", options };
+diff --git a/server/steer-e2e.test.ts b/server/steer-e2e.test.ts
+index 02131b5..39d4aba 100644
+--- a/server/steer-e2e.test.ts
++++ b/server/steer-e2e.test.ts
+@@ -84,6 +84,9 @@ posixOnly("mid-turn steering e2e", () => {
+     codexSteerGate = join(home, "codex-steer-refused.gate");
+     hermesGate = join(home, "finish-hermes-turn.gate");
+     writeFileSync(codexSteerGate, "refuse live steers until the queue test clears this gate");
++    // Hermes offers its config's model only once the config names one, as `hermes setup` writes it.
++    mkdirSync(join(home, ".hermes"), { recursive: true });
++    writeFileSync(join(home, ".hermes", "config.yaml"), "model:\n  provider: custom\n  default: fake-model\n  base_url: http://127.0.0.1:9/v1\n");
+     writeFileSync(
+       join(home, ".openmausbot", "config.json"),
+       JSON.stringify({

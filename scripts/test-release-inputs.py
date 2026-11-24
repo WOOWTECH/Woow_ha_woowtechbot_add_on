@@ -22,6 +22,20 @@ class ReleaseInputs(unittest.TestCase):
     def test_matching_version(self):
         self.assertEqual(release.check(self.root, self.image), '0.1.7-rc.4')
 
+    def test_hermes_image_digest(self):
+        for value, valid in (('nousresearch/hermes-agent@sha256:' + 'a' * 64, True),
+                             ('nousresearch/hermes-agent:latest', False),
+                             ('docker.io/other/hermes-agent@sha256:' + 'a' * 64, False),
+                             ('nousresearch/hermes-agent@sha256:' + 'a' * 63, False)):
+            (self.root / 'source.lock.json').write_text(json.dumps(
+                {'version': '0.1.7-rc.4', 'arch': 'amd64', 'hermes_image': value}))
+            with self.subTest(value=value):
+                if valid:
+                    self.assertEqual(release.check(self.root), '0.1.7-rc.4')
+                else:
+                    with self.assertRaisesRegex(ValueError, 'Hermes'):
+                        release.check(self.root)
+
     def test_stale_manifest(self):
         (self.root / 'config.yaml').write_text('version: "0.1.7-rc.3"\n')
         with self.assertRaisesRegex(ValueError, 'disagree'):

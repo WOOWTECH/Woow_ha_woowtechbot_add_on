@@ -59,6 +59,10 @@ def main():
             "0011-conversation-document-reader.patch",
             "0012-document-read-displayed-name.patch",
             "0013-document-read-text-formats.patch",
+            # PaaS Hermes: an installed but unconfigured Hermes is not offered.
+            "0014-hermes-offer-once-configured.patch",
+            # Upstream PR #6904: stopping one Hermes conversation leaves the shared gateway running.
+            "0015-hermes-keep-shared-gateway.patch",
         ):
             patch = ROOT / "patches" / patch_name
             subprocess.run(["git", "apply", "--check", str(patch)], cwd=context, env=patch_env, check=True)
@@ -77,6 +81,8 @@ def main():
             "server/drivers/openai-compat.ts": "OMB_OPENAI_COMPAT_MAX_TOKENS",
             "server/drivers/agents-helper-tools.ts": "document_read",
             "server/document-formats.ts": "TEXT_DOCUMENT_FORMATS",
+            "server/drivers/acp/hermes.ts": "hermesNamesModel",
+            "server/procs.ts": "outlivesLauncher",
         }
         for relpath, marker in required_markers.items():
             if marker not in (context / relpath).read_text():
