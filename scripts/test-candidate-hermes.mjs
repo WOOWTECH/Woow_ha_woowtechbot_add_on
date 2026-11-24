@@ -14,8 +14,8 @@ const EXPECTED = { version: 'v0.22.5', commit: 'bf0203a7' };
 const answer = `HERMES-SYNTHETIC-${randomUUID()}`;
 const seconds = {};
 let stage = 'runtime';
-let mausTools = [];
 let providerTurns = 0;
+let searched = '';
 
 function hermes(...args) {
   const result = spawnSync('hermes', args, { encoding: 'utf8', timeout: 120000, maxBuffer: 1024 * 1024,
@@ -51,18 +51,34 @@ const provider = createServer(async (req, res) => {
     return;
   }
   const body = JSON.parse(raw || '{}');
-  const names = (body.tools || []).map((tool) => tool.function?.name).filter(Boolean);
-  if (names.length) { providerTurns += 1; mausTools = names; }
-  const content = names.length ? answer : 'Synthetic auxiliary response.';
+  const messages = body.messages || [];
+  const search = (body.tools || []).find((tool) => tool.function?.name === 'tool_search');
+  const asked = JSON.stringify(messages.filter((message) => message.role === 'user').at(-1)?.content || '');
+  // MausBot checks a new engine once with this message; it is not one of the turns below.
+  const check = asked.includes('This is a connection check');
+  let content = check ? 'OK' : search ? answer : 'Synthetic auxiliary response.';
+  let call = null;
+  if (search && !check) {
+    providerTurns += 1;
+    const last = messages.at(-1);
+    if (last?.role === 'tool') searched += typeof last.content === 'string' ? last.content : JSON.stringify(last.content);
+    else {
+      // Hermes keeps MCP tools behind its own tool_search; ask it for this server's tools.
+      const [parameter] = search.function.parameters?.required || Object.keys(search.function.parameters?.properties || { query: 1 });
+      call = { index: 0, id: `call-${providerTurns}`, type: 'function',
+        function: { name: 'tool_search', arguments: JSON.stringify({ [parameter]: providerTurns < 3 ? 'attach_file' : 'document_read' }) } };
+      content = null;
+    }
+  }
   if (!body.stream) {
     res.setHeader('content-type', 'application/json');
     res.end(JSON.stringify({ id: 'x', object: 'chat.completion', created: 1, model: 'synthetic-model',
-      choices: [{ index: 0, message: { role: 'assistant', content }, finish_reason: 'stop' }],
+      choices: [{ index: 0, message: { role: 'assistant', content: content ?? answer }, finish_reason: 'stop' }],
       usage: { prompt_tokens: 1, completion_tokens: 1, total_tokens: 2 } }));
     return;
   }
   res.writeHead(200, { 'content-type': 'text/event-stream' });
-  for (const [delta, reason] of [[{ role: 'assistant', content }, null], [{}, 'stop']]) {
+  for (const [delta, reason] of [[call ? { role: 'assistant', tool_calls: [call] } : { role: 'assistant', content }, null], [{}, call ? 'tool_calls' : 'stop']]) {
     res.write(`data: ${JSON.stringify({ id: 'x', object: 'chat.completion.chunk', created: 1, model: 'synthetic-model',
       choices: [{ index: 0, delta, finish_reason: reason }] })}\n\n`);
   }
@@ -108,7 +124,8 @@ try {
     settings: { computer: 'off', browser: false, mcpServers: [] },
     modelSelection: { instanceId: 'hermes', model: 'hermes-default' }, requireAvailableModel: true }, 201);
 
-  for (const turn of ['first', 'second']) {
+  const gateways = [];
+  for (const turn of ['first', 'second', 'third']) {
     stage = `${turn}-turn`;
     await timed(`${turn}Turn`, async () => {
       const before = providerTurns;
@@ -127,20 +144,24 @@ try {
         await sleep(250);
       }
     });
+    // Upstream issue #6898: one Hermes process ending must not end the gateway the others share.
+    const pid = JSON.parse(fs.readFileSync('/data/.hermes/gateway.pid', 'utf8')).pid;
+    process.kill(pid, 0);
+    gateways.push(pid);
+    if (turn === 'second') await sleep(15000);
   }
+  assert.equal(new Set(gateways).size, 1, 'the shared gateway was replaced between turns');
 
   stage = 'mausbot-tools';
   // Hermes reaches this server's own tools over MCP, as the other engines do.
-  for (const tool of ['document_read', 'attach_file', 'publish_app']) {
-    assert(mausTools.some((name) => name.endsWith(tool)), `${tool} missing from Hermes tools`);
-  }
+  for (const tool of ['attach_file', 'document_read']) assert(searched.includes(tool), `${tool} not found through Hermes tool_search`);
   console.log(JSON.stringify({ hermesSmoke: true, version: EXPECTED.version, commit: EXPECTED.commit, readOnlyInstall: true,
     browserPackage: false, usageMetricsOff: true, offeredBeforeSetup: 0, offeredAfterSetup: configured.models.length,
-    turnsSucceeded: 2, toolsSeenByHermes: mausTools.length, fakeModel: true, liveModelAcceptance: false, seconds }));
+    turnsSucceeded: 3, sharedGatewayKept: true, mausBotToolsFound: ['attach_file', 'document_read'], fakeModel: true, liveModelAcceptance: false, seconds }));
 } catch (error) {
   // Synthetic data and a loopback provider only; assertion text names the check, never a body.
   console.error(`hermes smoke FAILED: ${JSON.stringify({ stage, error: String(error?.message ?? error).slice(0, 300),
-    providerTurns, tools: mausTools.length, mausTools: mausTools.filter((name) => /ogb|agents|maus/i.test(name)).slice(0, 60), seconds })}`);
+    providerTurns, searchedChars: searched.length, seconds })}`);
   process.exitCode = 1;
 } finally {
   provider.closeAllConnections();

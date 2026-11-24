@@ -6,7 +6,9 @@ Derived from OpenMausBot v0.1.169, commit b832de78c43c8d76e92d6f50fb1a8d33be3644
   (Nous Research, MIT) copied from its official image pinned by digest, without
   the browser package, read-only under `/opt/hermes`; settings and sign-ins stay
   in `/data/.hermes`. PaaS patch 0014 keeps an installed but unconfigured Hermes
-  from being offered. The model-list limit is 60 s for slower HA hosts. Hermes'
+  from being offered, and 0015 backports upstream PR #6904 so stopping one Hermes
+  process no longer ends the gateway every other Hermes conversation shares. The
+  model-list limit is 60 s for slower HA hosts. Hermes'
   own usage statistics are off by default and checked to stay off.
 - 0.1.7-rc.14 adds the PaaS `document_read` tool (patches 0011–0013): bots can
   read an attachment's PDF text, first XLSX worksheet, or CSV/TSV/TXT/MD/JSON
