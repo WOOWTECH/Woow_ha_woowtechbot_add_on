@@ -7,6 +7,9 @@ The copy keeps the official build (source, relocatable venv, tool store) except 
 package: woowtechbot ships its own Chrome and browser tools. facts.json is rewritten to match, as an
 install made with --skip-browser records it. The venv's interpreter link, which points at the
 official image's /usr/local/bin/python3, is pointed at the store's bundled Python instead.
+Hermes otherwise borrows and refreshes the Codex CLI and Claude Code logins it finds in the same HOME;
+their refresh tokens are single-use, so that signs those engines out. Here all three share one HOME, so
+borrowing is off unless a person sets auth.adopt_external_logins: true.
 Fails unless the source is the reviewed release.
 """
 import json
@@ -16,6 +19,14 @@ import sys
 
 RELEASE = {"baseVersion": "0.22.5", "commit": "bf0203a794a07aac3ff764972ab9087baa4e4f4e"}
 INSTALL = "/opt/hermes"  # where the woowtechbot image places the payload
+OWN_LOGINS_ONLY = {
+    "hermes_cli/config_defaults.py": [
+        ('        "adopt_external_logins": True,\n', '        "adopt_external_logins": False,\n')],
+    "agent/credential_sources.py": [
+        ("    except Exception:\n        return True\n    enabled = ", "    except Exception:\n        return False\n    enabled = "),
+        ('enabled = not isinstance(auth_cfg, dict) or bool(auth_cfg.get("adopt_external_logins", True))',
+         'enabled = isinstance(auth_cfg, dict) and bool(auth_cfg.get("adopt_external_logins", False))')],
+}
 
 src, dest = sys.argv[1], sys.argv[2]
 stamp = json.load(open(os.path.join(src, "install-stamp.json")))
@@ -34,6 +45,15 @@ shutil.copytree(src, dest, symlinks=True,
 with open(os.path.join(dest, "tools", "facts.json"), "w") as fh:
     json.dump(facts, fh, indent=2, sort_keys=True)
     fh.write("\n")
+
+for name, edits in OWN_LOGINS_ONLY.items():
+    path = os.path.join(dest, name)
+    text = open(path).read()
+    for old, new in edits:
+        if text.count(old) != 1:
+            sys.exit(f"unexpected {name}: {old.strip()!r}")
+        text = text.replace(old, new)
+    open(path, "w").write(text)
 
 interpreter = os.path.join(INSTALL, "tools", python, "bin", "python3.14")
 link = os.path.join(dest, ".venv", "bin", "python")

@@ -105,6 +105,36 @@ try {
   // Hermes' own usage statistics must stay off unless a person turns them on.
   for (const key of ['enabled', 'send']) assert.equal(hermes('config', 'get', `telemetry.shared_metrics.${key}`).trim(), 'false');
 
+  stage = 'own-logins-only';
+  // Synthetic Codex and Claude logins in the same HOME: Hermes must neither list nor touch them.
+  const jwt = [{ alg: 'none' }, { exp: Math.floor(Date.now() / 1000) + 28800, 'https://api.openai.com/auth': { chatgpt_account_id: 'fixture' } }]
+    .map((part) => Buffer.from(JSON.stringify(part)).toString('base64url')).join('.') + '.x';
+  const logins = {
+    '/data/.claude/.credentials.json': { claudeAiOauth: { accessToken: `sk-ant-oat01-${'f'.repeat(80)}`, refreshToken: `sk-ant-ort01-${'f'.repeat(80)}`,
+      expiresAt: Date.now() + 28800000, scopes: ['user:inference'], subscriptionType: 'pro' } },
+    '/data/.codex/auth.json': { tokens: { access_token: jwt, refresh_token: `rt_${'f'.repeat(60)}`, id_token: jwt, account_id: 'fixture' },
+      last_refresh: new Date().toISOString() },
+  };
+  for (const [path, login] of Object.entries(logins)) {
+    assert(!fs.existsSync(path), 'a disposable HOME must not hold a login');
+    fs.mkdirSync(path.slice(0, path.lastIndexOf('/')), { recursive: true });
+    fs.writeFileSync(path, JSON.stringify(login), { mode: 0o600 });
+  }
+  assert.equal(hermes('config', 'get', 'auth.adopt_external_logins').trim().split('\n').at(-1), 'false');
+  const probe = spawnSync('/opt/hermes/.venv/bin/python', ['-c', `import json, site, sys
+sys.path[:0] = ["/opt/hermes"]
+site.addsitedir("/opt/hermes/.venv/lib/python3.14/site-packages")
+from agent.anthropic_credentials import read_claude_code_credentials
+from agent.credential_sources import adopt_external_logins_enabled
+print(json.dumps([adopt_external_logins_enabled(), read_claude_code_credentials() is not None]))`],
+  { encoding: 'utf8', timeout: 60000, stdio: ['ignore', 'pipe', 'ignore'], env: { ...process.env, PYTHONDONTWRITEBYTECODE: '1' } });
+  // The unmodified release answers [true, true] here.
+  assert.deepEqual(JSON.parse(probe.stdout.trim().split('\n').at(-1)), [false, false], 'Hermes would borrow another engine login');
+  for (const [path, login] of Object.entries(logins)) {
+    assert.equal(fs.readFileSync(path, 'utf8'), JSON.stringify(login));
+    fs.rmSync(path);
+  }
+
   stage = 'unconfigured';
   assert.equal(process.env.HERMES_ACP_MODELS_TIMEOUT_MS, '60000');
   await api('/api/instances/hermes/refresh-models', 'POST', {});
@@ -156,7 +186,7 @@ try {
   // Hermes reaches this server's own tools over MCP, as the other engines do.
   for (const tool of ['attach_file', 'document_read']) assert(searched.includes(tool), `${tool} not found through Hermes tool_search`);
   console.log(JSON.stringify({ hermesSmoke: true, version: EXPECTED.version, commit: EXPECTED.commit, readOnlyInstall: true,
-    browserPackage: false, usageMetricsOff: true, offeredBeforeSetup: 0, offeredAfterSetup: configured.models.length,
+    browserPackage: false, usageMetricsOff: true, ownLoginsOnly: true, offeredBeforeSetup: 0, offeredAfterSetup: configured.models.length,
     turnsSucceeded: 3, sharedGatewayKept: true, mausBotToolsFound: ['attach_file', 'document_read'], fakeModel: true, liveModelAcceptance: false, seconds }));
 } catch (error) {
   // Synthetic data and a loopback provider only; assertion text names the check, never a body.
