@@ -120,6 +120,10 @@ try {
     fs.mkdirSync(path.slice(0, path.lastIndexOf('/')), { recursive: true });
     fs.writeFileSync(path, JSON.stringify(login), { mode: 0o600 });
   }
+  // The machine-wide setting is root's, so neither a person nor a bot turns borrowing on from the workspace.
+  assert.equal(fs.statSync('/etc/hermes/config.yaml').uid, 0);
+  assert.throws(() => fs.accessSync('/etc/hermes/config.yaml', fs.constants.W_OK));
+  assert.throws(() => fs.accessSync('/etc/hermes', fs.constants.W_OK));
   assert.equal(hermes('config', 'get', 'auth.adopt_external_logins').trim().split('\n').at(-1), 'false');
   const probe = spawnSync('/opt/hermes/.venv/bin/python', ['-c', `import json, site, sys
 sys.path[:0] = ["/opt/hermes"]
@@ -128,7 +132,7 @@ from agent.anthropic_credentials import read_claude_code_credentials
 from agent.credential_sources import adopt_external_logins_enabled
 print(json.dumps([adopt_external_logins_enabled(), read_claude_code_credentials() is not None]))`],
   { encoding: 'utf8', timeout: 60000, stdio: ['ignore', 'pipe', 'ignore'], env: { ...process.env, PYTHONDONTWRITEBYTECODE: '1' } });
-  // The unmodified release answers [true, true] here.
+  // Without the managed setting this release answers [true, true] here.
   assert.deepEqual(JSON.parse(probe.stdout.trim().split('\n').at(-1)), [false, false], 'Hermes would borrow another engine login');
   for (const [path, login] of Object.entries(logins)) {
     assert.equal(fs.readFileSync(path, 'utf8'), JSON.stringify(login));

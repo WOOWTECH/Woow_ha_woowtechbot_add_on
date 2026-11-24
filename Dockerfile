@@ -16,8 +16,11 @@ RUN test -n "$BUILD_VERSION"
 # application so a release that keeps the same Hermes reuses this large layer.
 COPY --from=hermes /opt/hermes-payload /opt/hermes
 COPY addon/hermes/hermes-launcher.sh /usr/local/bin/hermes
+# Managed settings (root-owned): Hermes keeps to its own logins and never borrows Claude Code's or Codex's.
+COPY addon/hermes/hermes-managed-config.yaml /etc/hermes/config.yaml
 # The first run seeds a Hermes home; a tmpfs keeps that out of the image.
-RUN --mount=type=tmpfs,target=/var/tmp/hermes-check chmod 0755 /usr/local/bin/hermes && \
+RUN --mount=type=tmpfs,target=/var/tmp/hermes-check chmod 0755 /usr/local/bin/hermes /etc/hermes && \
+    chmod 0644 /etc/hermes/config.yaml && \
     HOME=/var/tmp/hermes-check HERMES_HOME=/var/tmp/hermes-check PYTHONDONTWRITEBYTECODE=1 hermes --version
 # The heavy tools base can be reused across releases. Replace its application
 # with the OSS build for this source.lock.json so patches always reach /app.

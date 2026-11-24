@@ -2,7 +2,7 @@
 
 Derived from OpenMausBot v0.1.169, commit b832de78c43c8d76e92d6f50fb1a8d33be364480.
 
-- 0.1.7-rc.16 adds the Hermes engine (rc.15 was an unreleased build of the same work). The image carries Hermes Agent v0.22.5
+- 0.1.7-rc.17 adds the Hermes engine (rc.15 and rc.16 were unreleased builds of the same work). The image carries Hermes Agent v0.22.5
   (Nous Research, MIT) copied from its official image pinned by digest, without
   the browser package, read-only under `/opt/hermes`; settings and sign-ins stay
   in `/data/.hermes`. PaaS patch 0014 keeps an installed but unconfigured Hermes
@@ -11,7 +11,8 @@ Derived from OpenMausBot v0.1.169, commit b832de78c43c8d76e92d6f50fb1a8d33be3644
   model-list limit is 60 s for slower HA hosts. Hermes'
   own usage statistics are off by default and checked to stay off. Hermes uses
   only its own logins: borrowing the Codex and Claude Code logins in the same HOME
-  could sign those engines out, so it is off unless a person turns it on.
+  could sign those engines out, so root-owned managed settings (the PaaS file)
+  turn it off.
 - 0.1.7-rc.14 adds the PaaS `document_read` tool (patches 0011–0013): bots can
   read an attachment's PDF text, first XLSX worksheet, or CSV/TSV/TXT/MD/JSON
   text from the message that carried it, without shell access. Readers use the
