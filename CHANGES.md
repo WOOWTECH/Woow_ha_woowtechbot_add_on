@@ -2,6 +2,8 @@
 
 Derived from OpenMausBot v0.1.169, commit b832de78c43c8d76e92d6f50fb1a8d33be364480.
 
+- 0.1.7-rc.18 is 0.1.7-rc.14 rebuilt. rc.15–rc.17 bundled the Hermes Agent
+  engine; at the owner's request it was removed again and those builds deleted.
 - 0.1.7-rc.14 adds the PaaS `document_read` tool (patches 0011–0013): bots can
   read an attachment's PDF text, first XLSX worksheet, or CSV/TSV/TXT/MD/JSON
   text from the message that carried it, without shell access. Readers use the
