@@ -1,35 +1,30 @@
-# Woowtechbot OSS branding patch
+# woowtechbot branding
 
-This patch is based on the OpenMausBot open-source project, Apache License 2.0, upstream tag `v0.1.169` at commit `b832de78c43c8d76e92d6f50fb1a8d33be364480`. The source tree used to design this patch was inspected read-only. The patcher pins the upstream package version, the exact reviewed preimage digests of every edited file, and the original `LICENSE` and `NOTICE` digests. It preflights all files before writing, accepts only the original or already-patched state, and is safe to rerun.
+Built on the OpenMausBot open-source project (Apache License 2.0), upstream `v0.1.169` at commit `b832de78c43c8d76e92d6f50fb1a8d33be364480`. Upstream's LICENSING.md says the OpenMausBot and MausBot names and the mascot are Supamaus trademarks and the licence grants no trademark rights, so the add-on ships under its own name and artwork.
 
-Apply it only to a disposable writable copy of that exact source snapshot:
+Since 0.1.7-rc.19 the add-on uses the woowtech PaaS image's branding, byte for byte: the files of paas-odoo-ci `c57af2c` `woowtechbot/` (PaaS production image `20261123.0428`). `branding/test-branding.mjs` pins their digests. Change them on PaaS first, then copy them here.
 
-```sh
-python3 patches/brand_patch.py /path/to/writable/openmausbot-source-copy
-```
+## What changes
 
-The source archive and its LICENSE/NOTICE must remain present in the resulting distribution. Keep those files verbatim; this patch does not relicense upstream code. Include this attribution with the resulting build. The patch does not imply endorsement by OpenMausBot or its contributors.
+- **Code constants**, `patches/0006-brand-code.patch` (applied by `scripts/prepare-source.py` after `ha-signin-relay.patch`, the place PaaS applies it): the product name, page titles and the installed web app's name, the sign-in email, the model's persona, the fallback names a person can see, and the first bot's name on a new install.
+- **Language catalogs and icons**, `branding/rebrand.sh` → `branding/rebrand/rebrand.mjs`. It needs the build stage's `node_modules`, so `scripts/prepare-source.py` stages it in `.woowtechbot/` and inserts `RUN sh .woowtechbot/rebrand.sh /src` after the upstream `COPY . .`, as PaaS does. It renames the product in every language catalog, re-records the translation source hashes, syncs code copies of renamed strings, regenerates `shared/settings-places.ts`, and copies `branding/assets/` over `public/app-icon.svg`, `app-icon-192.png`, `app-icon-512.png` and `apple-touch-icon.png`. The browser tab, home-screen icon, About dialog and Settings show the woowtechbot robot. The `oss-server` stage fails if `/app/dist/app-icon.svg` is not that icon.
+- **Bot avatars**, `patches/0008-mascot-neutral.patch` (since rc.10): production builds draw the same robot on the bot's colour instead of the mascot.
+- **About dialog**, `patches/0007-about-attribution.patch`: says the product is built on OpenMausBot and links its licence.
+- **HA only**: `icon.png` (128 px: app store and apps list) and `logo.png` (256 px: the add-on's page), rendered from `branding/assets/woowtechbot-icon.svg` by `branding/render-store-icons.sh`. The sidebar uses `mdi:robot-happy`, the glyph in the icon.
 
-## Branding coverage
+The icon is a woowtech blue `#6183FC` tile with the Material Design Icons "robot-happy" glyph (@mdi/svg 7.4.47, Pictogrammers, Apache License 2.0).
 
-The patch changes the product name presented by the built-in brand configuration, the initial browser and rail document titles, and the PWA install name. It updates the upstream brand unit test to assert the new default. These are product presentation labels only.
+## Kept on purpose
 
-The following remain upstream and must be disclosed as retained OpenMausBot-derived content or integrations:
+- **The MausBot phone app.** Sentences that tell people to install or open the app from the App Store or Google Play keep its store name, and so does the pairing page ("MausBot App"). The app's own icon, splash screen and mascot are inside the app and cannot be changed here.
+- **Upstream's services and accounts**: MausBot Cloud, MausBot Relay, upstream's accounts, developers and partner offers.
+- **Identifiers**: the OpenMausBot repository, licence and docs links, the `openmausbot` command, URI schemes, API routes, storage keys and protocol fields.
+- **Existing data**: a bot already called MausBot keeps its name; only a new install's first bot is called woowtechbot. Rename it in the bot's settings if wanted.
+- **Unused upstream images** that stay in the source: `src/assets/mausbot-steel/cursor-*.webp` (no longer drawn after 0008) and `src/assets/whats-new/cloud-home-*.webp` (a MausBot Cloud announcement that needs a Cloud account).
+- `LICENSE` and `NOTICE` stay verbatim.
 
-- **Artwork and marks:** `public/app-icon.*`, Apple touch icon, SupaMaus/maus animations and related illustrations remain unchanged. `NOTICE` identifies the SupaMaus-derived app icon. The application icon and mascot are recognizable OpenMausBot marks; this patch does not grant trademark rights or claim them as Woowtechbot artwork.
-- **Translations:** locale catalogs are not rewritten. They contain OpenMausBot/MausBot product references, cloud plan and account wording, support/report language, and sign-in/security instructions. Some describe upstream services and are not accurate for an independent distribution. Review or disable those product-specific features before presenting such copy to users; this patch only establishes the default app/PWA name.
-- **Mail:** `server/email/` implements user-configured IMAP/SMTP access and includes OpenMausBot-labeled test and safety/instruction text. It is an email connector, not evidence of mail being delivered by Woowtechbot. Those strings remain untouched.
-- **Project and protocol identifiers:** package/CLI names, repository links, URI schemes, API routes and headers, storage keys, phone protocol fields, telemetry, and service endpoints retain upstream identifiers to avoid breaking clients, stored data, integrations, or API compatibility.
-- **Bot identity:** the built-in/default bot name and test bot names are not changed. Product branding and bot identity are separate.
-
-The patch is intentionally not a complete white-label. Replacing upstream trademarks in artwork, translating cloud/service language, removing services, or changing project/protocol identifiers needs a separate reviewed change with matching product and compatibility decisions.
+This grants no trademark rights and does not imply endorsement by OpenMausBot or its contributors.
 
 ## Tests
 
-Run the patcher unit tests with:
-
-```sh
-python3 -m unittest discover -s patches -p 'test_*.py'
-```
-
-These tests cover exact replacement behavior, rerun safety, fail-closed markers, and protected scope. They do not build the application or validate HA deployment.
+`node --test branding/test-branding.mjs` (run by `scripts/check.sh`) checks the PaaS digests, applies 0006 and `rebrand.sh` to the unmodified pinned source, then checks the product and default bot names, two catalog strings in English and Traditional Chinese, that the phone app is still called MausBot, the four icons, and that a second run changes nothing. CI also runs `rebrand.sh` on the fully prepared source, the way the image build does.

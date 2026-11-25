@@ -4,6 +4,7 @@ import argparse
 import json
 import os
 import re
+import shutil
 import subprocess
 import tarfile
 import tempfile
@@ -41,8 +42,6 @@ def main():
         for notice in ("LICENSE", "NOTICE"):
             if (context / notice).read_bytes() != (ROOT / notice).read_bytes():
                 raise RuntimeError("upstream notice changed")
-        for patch in ("brand_patch.py", "server_brand_patch.py"):
-            subprocess.run(["python3", str(ROOT / "patches" / patch), str(context)], check=True)
         # A disposable export under this repository must not inherit its Git
         # root: git apply otherwise silently skips every path outside the cwd prefix.
         patch_env = {**os.environ, "GIT_CEILING_DIRECTORIES": str(context.parent)}
@@ -51,6 +50,8 @@ def main():
             "0002-update-check-managed.patch",
             "0003-devs-reports-off.patch",
             "ha-signin-relay.patch",
+            # PaaS branding, same files: code constants here, catalogs and icons by rebrand.sh in the image build.
+            "0006-brand-code.patch",
             "0007-about-attribution.patch",
             "0008-mascot-neutral.patch",
             "0009-output-limit.patch",
@@ -77,11 +78,20 @@ def main():
             "server/drivers/openai-compat.ts": "OMB_OPENAI_COMPAT_MAX_TOKENS",
             "server/drivers/agents-helper-tools.ts": "document_read",
             "server/document-formats.ts": "TEXT_DOCUMENT_FORMATS",
+            "src/lib/brand.ts": 'export const PRODUCT_NAME = "woowtechbot";',
+            "server/brand.ts": 'export const PRODUCT_NAME = "woowtechbot";',
+            "packages/phone-protocol/src/default-bot.ts": 'export const DEFAULT_BOT_NAME = "woowtechbot";',
         }
         for relpath, marker in required_markers.items():
             if marker not in (context / relpath).read_text():
                 raise RuntimeError(f"PaaS parity patch was not applied: {relpath}")
         subprocess.run(["node", str(ROOT / "frontend/transform.mjs"), str(context)], check=True)
+        # rebrand.sh needs the build stage's node_modules, so it runs inside the image build, as on PaaS.
+        staged = context / ".woowtechbot"
+        staged.mkdir()
+        shutil.copyfile(ROOT / "branding/rebrand.sh", staged / "rebrand.sh")
+        for name in ("rebrand", "assets"):
+            shutil.copytree(ROOT / "branding" / name, staged / name)
         dockerfile = context / "Dockerfile"
         # The upstream build stage has --platform; pin it as well as runtime.
         text, bases = re.subn(
@@ -91,7 +101,11 @@ def main():
         )
         if bases != 3:
             raise RuntimeError("expected exactly three Node base declarations")
-        text += "\nFROM server AS oss-server\nCOPY LICENSE NOTICE /usr/share/doc/openmausbot/\nCOPY third_party /usr/share/doc/openmausbot/third_party\nRUN test ! -e /app/dist-server/enterprise && claude --version && codex --version\n"
+        needle = "COPY . .\n# The Cloud home runs these as root"
+        if text.count(needle) != 1:
+            raise RuntimeError("upstream Dockerfile changed; review the rebrand step before building")
+        text = text.replace(needle, "COPY . .\nRUN sh .woowtechbot/rebrand.sh /src\n# The Cloud home runs these as root")
+        text += "\nFROM server AS oss-server\nCOPY LICENSE NOTICE /usr/share/doc/openmausbot/\nCOPY third_party /usr/share/doc/openmausbot/third_party\nRUN test ! -e /app/dist-server/enterprise && grep -q 'woowtechbot app icon' /app/dist/app-icon.svg && claude --version && codex --version\n"
         dockerfile.write_text(text)
         context.rename(output)
     print("Prepared OSS source at", output)
