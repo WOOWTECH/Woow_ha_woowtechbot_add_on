@@ -10,6 +10,10 @@
 
 單元測試、模擬 Supervisor、精簡入口映像均不得算成完整商用驗收。
 
+## 2026-11-25 rc.18 移除 Hermes
+
+rc.15–rc.17 曾內建 Hermes Agent。使用者原本以為 Hermes 是連接外部時才啟用，決定不內建，rc.18 因此退回 rc.14 的內容（準備好的原始碼逐位元相同）。原 HA 升級停機約 7 秒，bot、登入裝置、設定雜湊與外掛選項和加入 Hermes 前相同，Codex 真模型回覆正常。Hermes 的程式、設定、登入、快取與測試資料都已刪除；含 Hermes 的三份備份、HA 測試 registry 與 GHCR 上的 rc.15–rc.17 映像、v0.1.7-rc.17 release 也已刪除。MausBot 引擎清單裡上游原本的 Hermes 選項仍在，顯示未安裝。見[證據](validation/installed-ha-rc18-20261125.json)。
+
 ## 2026-11-23 rc.14 文件讀取、升級重啟與平板補測
 
 rc.14 已在原 HA 安裝：升級停機約 6 秒，整台主機重啟約 3 分 43 秒後自動恢復，bot／session、設定雜湊與外掛選項都和升級前相同。真模型（Codex `gpt-6.2-sol`）經 `document_read` 讀 PDF、XLSX、CSV 都通過。平板上，原生 App 回答選項卡片、點通知開到正確對話、鎖定後回原對話都通過；配對邀請連結可兌換，但 App 2.0.0 沒有確認畫面並多建一筆同名連線，已移除。尚缺 QR 相機掃描、FCM 與行動網路切換。見 [rc.14 實機驗收](rc14-live-acceptance-20261123.md)。
