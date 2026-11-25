@@ -1,10 +1,9 @@
 {
-  "version": "0.1.7-rc.17",
+  "version": "0.1.7-rc.14",
   "upstream_version": "0.1.169",
   "upstream_repository": "https://github.com/milind-soni/OpenMausBot.git",
   "upstream_commit": "b832de78c43c8d76e92d6f50fb1a8d33be364480",
   "node_base": "node:24-bookworm-slim@sha256:dc26ae92c9fb15cf6b1d63e20f0944b2efe0f115b20e00be48fb23fceb061c54",
   "engines": "@anthropic-ai/claude-code@2.1.327 @openai/codex@0.170.0",
-  "hermes_image": "nousresearch/hermes-agent@sha256:9c5561579f3ffdf333401797094ac3a743738d6c25d40f4331c7bf77b694238d",
   "arch": "amd64"
 }

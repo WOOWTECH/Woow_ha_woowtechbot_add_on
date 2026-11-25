@@ -1,8 +1,0 @@
-# Hermes Agent's machine-wide (managed) settings for the woowtechbot image, read from /etc/hermes/config.yaml.
-# Root-owned and read-only for the service account, so neither people nor bots change it from the workspace.
-#
-# Hermes otherwise borrows the Claude Code and Codex CLI logins it finds under HOME (~/.claude, ~/.codex) and may
-# refresh them. Those refresh tokens are single-use: the engine whose login was borrowed would be signed out.
-# Hermes' own sign-ins (hermes auth add) are unaffected.
-auth:
-  adopt_external_logins: false

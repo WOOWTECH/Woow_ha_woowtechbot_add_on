@@ -71,7 +71,4 @@ const versions={};
 for(const command of ['claude','codex']) versions[command]=execFileSync(command,['--version'],{encoding:'utf8',timeout:15000}).trim();
 console.log(JSON.stringify({healthy,edition:edition.edition,unpaired:unpaired.status,forgedIngress:forged.status,engines:versions}));
 NODE
-# Hermes engine: read-only install, nothing offered before setup, and a real turn
-# against a loopback provider. No model account or network is involved.
-timeout 600 docker exec -i --user maus -e HOME=/data "$name" node --input-type=module < "$root/scripts/test-candidate-hermes.mjs"
 docker inspect --format 'Runtime state={{.State.Status}} oom={{.State.OOMKilled}}' "$name"

@@ -6,7 +6,6 @@ source_dir="${OMB_BUILD_SOURCE:-$root/.build/upstream}"
 version=$(python3 scripts/check-release-inputs.py)
 engines=$(python3 -c 'import json; print(json.load(open("source.lock.json"))["engines"])')
 node_base=$(python3 -c 'import json; print(json.load(open("source.lock.json"))["node_base"])')
-hermes_image=$(python3 -c 'import json; print(json.load(open("source.lock.json"))["hermes_image"])')
 image="${OMB_BUILD_IMAGE:-woowtechbot-candidate:$version}"
 test -f "$source_dir/Dockerfile"
 test ! -e "$source_dir/enterprise"
@@ -27,7 +26,6 @@ fi
 docker image inspect "$tools_image" >/dev/null
 docker build --platform linux/amd64 --build-arg "TOOLS_IMAGE=$tools_image" \
   --build-arg "APP_IMAGE=woowtechbot-oss:$version" \
-  --build-arg "HERMES_IMAGE=$hermes_image" \
   --build-arg "BUILD_VERSION=$version" \
   --tag "$image" .
 inspect_file=$(mktemp)
