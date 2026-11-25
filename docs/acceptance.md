@@ -10,6 +10,10 @@
 
 單元測試、模擬 Supervisor、精簡入口映像均不得算成完整商用驗收。
 
+## 2026-11-25 rc.20 正式版不顯示上游廣告
+
+使用者要 PaaS、HA、Podman 三邊一起拿掉 MausBot 名字和上游廣告；名字與圖示 rc.19 已換，rc.20 帶入 PaaS 修補 0016（PR #776，逐位元相同）。正式建置不再顯示 Teams 方案、Grok Bot、MausBot Cloud 的彈窗與卡片、Product Hunt、Boat／ModelGo、GitHub 星星、更新消息詢問與公告頁；`OMB_DISABLE_ANNOUNCEMENTS=1` 原本擋不到這些內建在前端的廣告。PaaS 附的 `promotions.test.ts` 在 HA 修補後的原始碼上 4 項全過；同組另有 7 項失敗，rc.19 也一樣，是 HA 入口轉換在測試環境的既有限制。建置機上用全新安裝、真 Chromium 比對：rc.19 帳號選單有「Announcements」，公告頁列出團隊方案、ModelGo、Grok 搬家與 Boat 送 50 美元額度；rc.20 已沒有這一項。原 HA 升級時公開檢查只有 19:57:55、19:57:57 兩次 502（約 4 秒），升級前冷備份 `252d0197`；bot、登入裝置、設定雜湊與外掛選項不變，實機前端就是 rc.20，Codex 真模型回覆正常。MausBot Cloud 設定頁、指到 MausBot 手機 App／Relay／帳號的字，以及帳號選單的說明連結照 PaaS 保留。見[證據](validation/installed-ha-rc20-20261125.json)。
+
 ## 2026-11-25 rc.19 換上 PaaS 的 woowtechbot 圖示與名稱
 
 使用者要求 HA 版參考 PaaS，把 MausBot 相關圖示全部換掉。rc.19 帶入 PaaS 正式站的同一套改名修補（0006、rebrand.sh、四個圖示，逐位元相同）。網頁分頁、加到主畫面、關於視窗與設定頁的圖示，從 OpenMausBot 黑底游標換成 woowtechbot 藍色機器人；所有語言的產品名稱改為 woowtechbot，指向 MausBot 手機 App 的句子保留 App 名稱。HA 商店與外掛頁另有同一圖示的 icon.png／logo.png，側邊欄改 `mdi:robot-happy`。用同一份上游原始碼和 PaaS 比對，語言檔與圖示完全相同，其餘差異只在 HA 的 Ingress 路徑與登入轉寄。原 HA 升級時，每 2 秒一次的公開檢查只有 19:18:35、19:18:37 兩次 502（約 4 秒）；升級前冷備份 `751bad0c`（備份時外掛另停約 11 秒）。bot、登入裝置、設定雜湊與外掛選項和升級前相同，Codex 真模型回覆正常。見[證據](validation/installed-ha-rc19-20261125.json)與[品牌記錄](branding.md)。
