@@ -60,6 +60,8 @@ def main():
             "0011-conversation-document-reader.patch",
             "0012-document-read-displayed-name.patch",
             "0013-document-read-text-formats.patch",
+            # PaaS: upstream's promotions (paid plans, sponsors, Product Hunt, announcements) never show in a production build.
+            "0016-promotions-off.patch",
         ):
             patch = ROOT / "patches" / patch_name
             subprocess.run(["git", "apply", "--check", str(patch)], cwd=context, env=patch_env, check=True)
@@ -81,6 +83,7 @@ def main():
             "src/lib/brand.ts": 'export const PRODUCT_NAME = "woowtechbot";',
             "server/brand.ts": 'export const PRODUCT_NAME = "woowtechbot";',
             "packages/phone-protocol/src/default-bot.ts": 'export const DEFAULT_BOT_NAME = "woowtechbot";',
+            "src/lib/promotions.ts": "export function promotionsOff(): boolean {",
         }
         for relpath, marker in required_markers.items():
             if marker not in (context / relpath).read_text():
