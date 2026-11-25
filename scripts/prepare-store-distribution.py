@@ -33,6 +33,8 @@ def main():
     for name in ['LICENSE', 'NOTICE']:
         shutil.copyfile(root / name, target / name)
         shutil.copyfile(root / name, addon / name)
+    for name in ['icon.png', 'logo.png']:
+        shutil.copyfile(root / name, addon / name)
     (addon / 'config.yaml').write_text(config)
     (target / 'README.md').write_text(
         '# woowtechbot Home Assistant add-on\n\n'

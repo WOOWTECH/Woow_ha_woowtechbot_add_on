@@ -2,6 +2,13 @@
 
 Derived from OpenMausBot v0.1.169, commit b832de78c43c8d76e92d6f50fb1a8d33be364480.
 
+- 0.1.7-rc.19 takes the PaaS woowtechbot branding byte for byte: patch 0006
+  (product and new-install bot name, page titles, web app name, sign-in mail,
+  persona) and branding/rebrand.sh, which renames the product in every language
+  catalog and replaces the OpenMausBot app icons with the woowtechbot robot.
+  The add-on gets icon.png/logo.png from the same artwork and the sidebar uses
+  mdi:robot-happy. The MausBot phone app's name, MausBot Cloud/Relay, the
+  OpenMausBot links and existing bots' names are unchanged. See docs/branding.md.
 - 0.1.7-rc.18 is 0.1.7-rc.14 rebuilt. rc.15–rc.17 bundled the Hermes Agent
   engine; at the owner's request it was removed again and those builds deleted.
 - 0.1.7-rc.14 adds the PaaS `document_read` tool (patches 0011–0013): bots can

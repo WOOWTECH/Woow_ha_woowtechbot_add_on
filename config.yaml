@@ -1,5 +1,5 @@
 name: woowtechbot
-version: "0.1.7-rc.18"
+version: "0.1.7-rc.19"
 slug: woowtechbot
 description: "AI 團隊與完整文件工具，基於 OpenMausBot 開源專案"
 arch: [amd64]
@@ -11,7 +11,7 @@ init: false
 backup: cold
 ingress: true
 ingress_port: 8099
-panel_icon: mdi:robot
+panel_icon: mdi:robot-happy
 panel_title: woowtechbot
 panel_admin: true
 timeout: 30

@@ -10,6 +10,10 @@
 
 單元測試、模擬 Supervisor、精簡入口映像均不得算成完整商用驗收。
 
+## 2026-11-25 rc.19 換上 PaaS 的 woowtechbot 圖示與名稱
+
+使用者要求 HA 版參考 PaaS，把 MausBot 相關圖示全部換掉。rc.19 帶入 PaaS 正式站的同一套改名修補（0006、rebrand.sh、四個圖示，逐位元相同）。網頁分頁、加到主畫面、關於視窗與設定頁的圖示，從 OpenMausBot 黑底游標換成 woowtechbot 藍色機器人；所有語言的產品名稱改為 woowtechbot，指向 MausBot 手機 App 的句子保留 App 名稱。HA 商店與外掛頁另有同一圖示的 icon.png／logo.png，側邊欄改 `mdi:robot-happy`。用同一份上游原始碼和 PaaS 比對，語言檔與圖示完全相同，其餘差異只在 HA 的 Ingress 路徑與登入轉寄。原 HA 升級時，每 2 秒一次的公開檢查只有 19:18:35、19:18:37 兩次 502（約 4 秒）；升級前冷備份 `751bad0c`（備份時外掛另停約 11 秒）。bot、登入裝置、設定雜湊與外掛選項和升級前相同，Codex 真模型回覆正常。見[證據](validation/installed-ha-rc19-20261125.json)與[品牌記錄](branding.md)。
+
 ## 2026-11-25 rc.18 移除 Hermes
 
 rc.15–rc.17 曾內建 Hermes Agent。使用者原本以為 Hermes 是連接外部時才啟用，決定不內建，rc.18 因此退回 rc.14 的內容（準備好的原始碼逐位元相同）。原 HA 升級停機約 7 秒，bot、登入裝置、設定雜湊與外掛選項和加入 Hermes 前相同，Codex 真模型回覆正常。Hermes 的程式、設定、登入、快取與測試資料都已刪除；含 Hermes 的三份備份、HA 測試 registry 與 GHCR 上的 rc.15–rc.17 映像、v0.1.7-rc.17 release 也已刪除。MausBot 引擎清單裡上游原本的 Hermes 選項仍在，顯示未安裝。見[證據](validation/installed-ha-rc18-20261125.json)。

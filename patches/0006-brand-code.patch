@@ -1,0 +1,410 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: woowtechbot patches <woowtechbot-patches@woowtech.invalid>
+Date: Thu, 19 Nov 2026 16:18:07 +0800
+Subject: [PATCH] woowtechbot: product name, default bot name, page titles,
+ manifest, mail, persona
+
+What (code constants only; the language catalogs are rewritten by rebrand.sh):
+- PRODUCT_NAME and DEFAULT_BRAND.name are "woowtechbot" (server/brand.ts,
+  src/lib/brand.ts): every productName() call site and {app} in the catalogs,
+  GET /api/brand, document.title.
+- DEFAULT_BOT_NAME is "woowtechbot" (packages/phone-protocol/src/default-bot.ts):
+  the first bot of a NEW install. Existing data keeps its bot's stored name.
+- index.html (apple-mobile-web-app-title, <title>), rail.html (<title>) and
+  public/manifest.webmanifest (name, short_name).
+- The SMTP sign-in email's subject and fallback name (server/sign-in-mail.ts).
+- The model's persona (server/system-prompt.ts): "a personal bot in
+  woowtechbot" and, for the default bot, "this person's built-in helper for
+  everything in woowtechbot" (name-free, so a migrated bot still called
+  MausBot reads sensibly).
+- Fallback names a person can see: phone push and activity names, meeting
+  display name, helper intro, the default bot's name placeholder, and the
+  Settings places bots cite (settings-places.ts; rebrand.sh regenerates
+  shared/settings-places.ts).
+Tests that assert exactly these strings are updated with them.
+
+Why: the OpenMausBot and MausBot names are trademarks of Supamaus Software
+(LICENSING.md); Apache-2.0 grants no trademark rights, so the PaaS listing
+ships under its own name. The open-source edition has no white-label switch
+(brand.json needs the enterprise "whitelabel" entitlement).
+
+Kept on purpose: the OpenMausBot repository, licence and docs links
+(src/lib/app-links.ts APP_NAME/APP_REPOSITORY), the `openmausbot` CLI command,
+"MausBot Cloud", and every reference to the MausBot phone app (see README).
+
+Apply together with 07-about-attribution.patch and rebrand.sh.
+---
+ index.html                                 | 4 ++--
+ packages/phone-protocol/src/default-bot.ts | 2 +-
+ public/manifest.webmanifest                | 4 ++--
+ rail.html                                  | 2 +-
+ server/brand.test.ts                       | 2 +-
+ server/brand.ts                            | 9 +++++----
+ server/default-bot.e2e.test.ts             | 2 +-
+ server/index.test.ts                       | 8 ++++----
+ server/phone-activity.ts                   | 2 +-
+ server/phone-push.ts                       | 2 +-
+ server/sign-in-mail.test.ts                | 4 ++--
+ server/sign-in-mail.ts                     | 4 ++--
+ server/system-prompt.ts                    | 4 ++--
+ shared/meetings.ts                         | 2 +-
+ src/components/HelperIntro.tsx             | 2 +-
+ src/components/MausBotCustomize.tsx        | 4 ++--
+ src/components/SimpleHelperIntro.tsx       | 2 +-
+ src/components/settings/settings-places.ts | 4 ++--
+ src/lib/brand.test.ts                      | 6 +++---
+ src/lib/brand.ts                           | 9 +++++----
+ 20 files changed, 40 insertions(+), 38 deletions(-)
+
+diff --git a/index.html b/index.html
+index 36e4d3ac1..34254136e 100644
+--- a/index.html
++++ b/index.html
+@@ -6,11 +6,11 @@
+     <meta name="theme-color" content="#070707" />
+     <meta name="mobile-web-app-capable" content="yes" />
+     <meta name="apple-mobile-web-app-capable" content="yes" />
+-    <meta name="apple-mobile-web-app-title" content="OpenMausBot" />
++    <meta name="apple-mobile-web-app-title" content="woowtechbot" />
+     <link rel="icon" type="image/svg+xml" href="/app-icon.svg" />
+     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+     <link rel="manifest" href="/manifest.webmanifest" />
+-    <title>MausBot</title>
++    <title>woowtechbot</title>
+   </head>
+   <body>
+     <div id="root"></div>
+diff --git a/packages/phone-protocol/src/default-bot.ts b/packages/phone-protocol/src/default-bot.ts
+index 52bc8930a..0aa8907e7 100644
+--- a/packages/phone-protocol/src/default-bot.ts
++++ b/packages/phone-protocol/src/default-bot.ts
+@@ -3,7 +3,7 @@ import type { MausColor } from "./wire.ts";
+ 
+ /** MausBot: every person's built-in helper. A new install's first bot (its Chief of Staff too); an existing place or
+  * person without one is given one once. It can be renamed and recoloured, hidden from the sidebar, never deleted. */
+-export const DEFAULT_BOT_NAME = "MausBot";
++export const DEFAULT_BOT_NAME = "woowtechbot";
+ export const DEFAULT_BOT_COLOR: MausColor = "chrome";
+ 
+ export interface DefaultBotMark {
+diff --git a/public/manifest.webmanifest b/public/manifest.webmanifest
+index 9443c72ca..126c63a11 100644
+--- a/public/manifest.webmanifest
++++ b/public/manifest.webmanifest
+@@ -1,7 +1,7 @@
+ {
+   "id": "/",
+-  "name": "OpenMausBot",
+-  "short_name": "OpenMausBot",
++  "name": "woowtechbot",
++  "short_name": "woowtechbot",
+   "start_url": "/",
+   "scope": "/",
+   "display": "standalone",
+diff --git a/rail.html b/rail.html
+index d8b644be2..c096fbf13 100644
+--- a/rail.html
++++ b/rail.html
+@@ -3,7 +3,7 @@
+   <head>
+     <meta charset="UTF-8" />
+     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+-    <title>MausBot</title>
++    <title>woowtechbot</title>
+   </head>
+   <body>
+     <div id="root"></div>
+diff --git a/server/brand.test.ts b/server/brand.test.ts
+index 743097cd3..584f701a7 100644
+--- a/server/brand.test.ts
++++ b/server/brand.test.ts
+@@ -26,7 +26,7 @@ describe("brand.json", () => {
+     const file = join(tmpdir(), "omb-brand-missing", "brand.json");
+     expect(loadBrand({ file, isEntitled: licensed })).toEqual({ brand: DEFAULT_BRAND, source: "default", file });
+     expect(describeBrand(loadBrand({ file, isEntitled: licensed }))).toBe("brand: default");
+-    expect(productName(loadBrand({ file, isEntitled: licensed }))).toBe("MausBot");
++    expect(productName(loadBrand({ file, isEntitled: licensed }))).toBe("woowtechbot");
+   });
+ 
+   it("applies a valid file on a licensed server", () => {
+diff --git a/server/brand.ts b/server/brand.ts
+index 222d3741b..84f65e882 100644
+--- a/server/brand.ts
++++ b/server/brand.ts
+@@ -38,9 +38,10 @@ export const brandSchema = z
+ 
+ export type Brand = z.infer<typeof brandSchema>;
+ 
+-export const DEFAULT_BRAND: Brand = { name: "OpenMausBot" };
+-/** The product's name wherever a person reads it. OpenMausBot names only the open-source project and its repository. */
+-export const PRODUCT_NAME = "MausBot";
++export const DEFAULT_BRAND: Brand = { name: "woowtechbot" };
++/** The product's name wherever a person reads it. woowtechbot: built on the OpenMausBot open-source project, whose
++ * name stays on its repository, its licence notices and the phone app (MausBot) people download. */
++export const PRODUCT_NAME = "woowtechbot";
+ 
+ export interface BrandStatus {
+   brand: Brand;
+@@ -86,7 +87,7 @@ export function describeBrand(status: BrandStatus): string {
+   return `brand: default${status.notice ? ` (${status.notice})` : ""}`;
+ }
+ 
+-/** The name a person reads: an applied brand file's own name, else MausBot. `DEFAULT_BRAND.name` stays the project's name. */
++/** The name a person reads: an applied brand file's own name, else PRODUCT_NAME. */
+ export function productName(status: BrandStatus = loadBrand()): string {
+   return status.source === "file" ? status.brand.name : PRODUCT_NAME;
+ }
+diff --git a/server/default-bot.e2e.test.ts b/server/default-bot.e2e.test.ts
+index a27d85955..1b21efe80 100644
+--- a/server/default-bot.e2e.test.ts
++++ b/server/default-bot.e2e.test.ts
+@@ -77,7 +77,7 @@ it("makes MausBot a new install's first bot, never deleted, hidden by its switch
+     rmSync(fixture.fixtureDumpPath, { force: true });
+     const agents = launched.mcpConfig.mcpServers.agents!;
+     expect(agents.env.OMB_CHIEF_OF_STAFF).toBe("1");
+-    expect(launched.systemPrompt).toContain("You are also this person's MausBot");
++    expect(launched.systemPrompt).toContain("You are also this person's built-in helper");
+     expect(launched.systemPrompt).toContain("but you are not the Chief");
+     const created = await callTool(agents, "create_bot", { name: "Scout", role: "Researcher", instructions: "Find what the person asks for." });
+     expect(created.error).toBeUndefined();
+diff --git a/server/index.test.ts b/server/index.test.ts
+index eb2113483..6b03a54cd 100644
+--- a/server/index.test.ts
++++ b/server/index.test.ts
+@@ -9471,8 +9471,8 @@ describe("harness HTTP API", () => {
+       expect((await api("POST", `/api/bots/${bot.id}/messages`, { text: "hello" })).status).toBe(202);
+       const seen = await readJsonFileWhenReady<{ systemPrompt?: string }>(fakeClaudeDump, 15_000);
+       const system: string = seen.systemPrompt ?? "";
+-      expect(system.startsWith("You are Kiwi, a personal bot in OpenMausBot. Role: Tracker.")).toBe(true);
+-      const persona = "You are Kiwi, a personal bot in OpenMausBot. Role: Tracker.";
++      expect(system.startsWith("You are Kiwi, a personal bot in woowtechbot. Role: Tracker.")).toBe(true);
++      const persona = "You are Kiwi, a personal bot in woowtechbot. Role: Tracker.";
+       const afterPersona = system.slice(persona.length);
+       expect(afterPersona.startsWith("\n\nYour standing instructions follow.")).toBe(true);
+       expect(system).toContain("--- BEGIN STANDING INSTRUCTIONS (SOUL.md, 28 bytes) ---\nFile bugs. Never file noise.\n--- END STANDING INSTRUCTIONS ---");
+@@ -9568,7 +9568,7 @@ describe("harness HTTP API", () => {
+       rmSync(fakeClaudeDump, { force: true });
+       expect((await api("POST", `/api/bots/${bot.id}/messages`, { text: "hello" })).status).toBe(202);
+       let system = (await readJsonFileWhenReady<{ systemPrompt: string }>(fakeClaudeDump, 15_000)).systemPrompt;
+-      expect(system.startsWith("You are Blank, a personal bot in OpenMausBot.")).toBe(true);
++      expect(system.startsWith("You are Blank, a personal bot in woowtechbot.")).toBe(true);
+       expect(system).not.toContain("at most four questions");
+       expect(system).toContain("propose_profile");
+ 
+@@ -14136,7 +14136,7 @@ describe("bot memory API", () => {
+       expect(before.body.sections[0]).toEqual({
+         id: "persona",
+         label: "Identity",
+-        text: "You are Kiwi, a personal bot in OpenMausBot. Role: Tracker. About: Files bugs.",
++        text: "You are Kiwi, a personal bot in woowtechbot. Role: Tracker. About: Files bugs.",
+         bytes: 78,
+       });
+       expect(before.body.sections.map((s: { id: string }) => s.id)).not.toContain("soul");
+diff --git a/server/phone-activity.ts b/server/phone-activity.ts
+index 71b6996d4..7fcd2358e 100644
+--- a/server/phone-activity.ts
++++ b/server/phone-activity.ts
+@@ -96,7 +96,7 @@ function headlineFor(template: string, name: string): string {
+ 
+ function clipName(name: string): string {
+   const points = [...name.replace(/[\p{Cc}\u2028\u2029]/gu, " ").trim()];
+-  return (points.length > PUSH_NAME_MAX ? `${points.slice(0, PUSH_NAME_MAX - 1).join("")}…` : points.join("")) || "MausBot";
++  return (points.length > PUSH_NAME_MAX ? `${points.slice(0, PUSH_NAME_MAX - 1).join("")}…` : points.join("")) || "woowtechbot";
+ }
+ 
+ export class PhoneActivity {
+diff --git a/server/phone-push.ts b/server/phone-push.ts
+index d622015d6..a2220e76f 100644
+--- a/server/phone-push.ts
++++ b/server/phone-push.ts
+@@ -151,7 +151,7 @@ function pushableOf(value: unknown): PushableNotification | null {
+  * relay takes. Reads the kind, the ids and the names; the title is the server's own line for that kind, from names. */
+ export function phonePushNotification(notification: PushableNotification, room?: { id: string; name: string }): PhonePushNotification | null {
+   if (!isPushKind(notification.kind) || !PUSH_ID.test(notification.botId) || !PUSH_ID.test(notification.threadId)) return null;
+-  const botName = clip(notification.botName, PUSH_NAME_MAX) || "MausBot";
++  const botName = clip(notification.botName, PUSH_NAME_MAX) || "woowtechbot";
+   const roomName = room && PUSH_ID.test(room.id) ? clip(room.name, PUSH_NAME_MAX) : "";
+   const language = conversationLanguage(notification.threadId);
+   const who = roomName ? serverLine(language, "server.notify.inRoom", { bot: botName, room: roomName }) : botName;
+diff --git a/server/sign-in-mail.test.ts b/server/sign-in-mail.test.ts
+index 5683bc5ca..18702f0fe 100644
+--- a/server/sign-in-mail.test.ts
++++ b/server/sign-in-mail.test.ts
+@@ -26,7 +26,7 @@ describe("sign-in codes through the server's own mail server", () => {
+     const box = mailbox();
+     const mail = createSignInMail({ url: URL_, transport: box.transport });
+     expect(await mail.send("her@example.test")).toBe("sent");
+-    expect(box.sent[0]).toMatchObject({ from: "signin@example.test", to: "her@example.test", subject: "Your MausBot sign-in code" });
++    expect(box.sent[0]).toMatchObject({ from: "signin@example.test", to: "her@example.test", subject: "Your woowtechbot sign-in code" });
+     const code = box.code();
+     expect(code).toMatch(/^\d{8}$/);
+     expect(mail.check("other@example.test", code)).toBe("wrong");
+@@ -38,7 +38,7 @@ describe("sign-in codes through the server's own mail server", () => {
+   it("names the server the code signs in to in the subject", async () => {
+     const box = mailbox();
+     await createSignInMail({ url: URL_, transport: box.transport }).send("her@example.test", "maus.example.com");
+-    expect(box.sent[0]).toMatchObject({ subject: "Your MausBot sign-in code for maus.example.com" });
++    expect(box.sent[0]).toMatchObject({ subject: "Your woowtechbot sign-in code for maus.example.com" });
+     expect(box.sent[0]?.text).toContain("to sign in to maus.example.com is");
+   });
+ 
+diff --git a/server/sign-in-mail.ts b/server/sign-in-mail.ts
+index 80497560e..c62a65265 100644
+--- a/server/sign-in-mail.ts
++++ b/server/sign-in-mail.ts
+@@ -77,8 +77,8 @@ export function createSignInMail(options: { url: string; from?: string; now?: ()
+       pending.set(email, { hash: digest(code), sentAt: now(), tries: 0 });
+       try {
+         await (await transport).sendMail({
+-          from: sender, to: email, subject: target ? `Your MausBot sign-in code for ${target}` : "Your MausBot sign-in code",
+-          text: `Your code to sign in to ${target ?? "MausBot"} is\n\n    ${code.slice(0, 4)} ${code.slice(4)}\n\nIt works once, for the next ten minutes.\n`
++          from: sender, to: email, subject: target ? `Your woowtechbot sign-in code for ${target}` : "Your woowtechbot sign-in code",
++          text: `Your code to sign in to ${target ?? "woowtechbot"} is\n\n    ${code.slice(0, 4)} ${code.slice(4)}\n\nIt works once, for the next ten minutes.\n`
+             + "If you did not ask to sign in, ignore this email: nobody gets in without the code.\n",
+         });
+       } catch (error) {
+diff --git a/server/system-prompt.ts b/server/system-prompt.ts
+index 8faa74b16..9049a4f93 100644
+--- a/server/system-prompt.ts
++++ b/server/system-prompt.ts
+@@ -78,10 +78,10 @@ export function replyStylePrompt(style: ReplyStyle | undefined): string {
+   return isConversational(style) ? CONVERSATIONAL_STYLE_PROMPT : "";
+ }
+ 
+-const MAUSBOT_PERSONA = "You are also this person's MausBot, their helper for everything in OpenMausBot. You know the app: answer \"how do I…\" questions with the plain steps in the app. Help them set up new bots, apps and routines, and do it yourself with your tools when they ask. Asked what is going on, give a short overview of their bots, their routines and anything waiting on them. Asked what you can do, say so in two or three short sentences and offer a few example asks.";
++const MAUSBOT_PERSONA = "You are also this person's built-in helper for everything in woowtechbot. You know the app: answer \"how do I…\" questions with the plain steps in the app. Help them set up new bots, apps and routines, and do it yourself with your tools when they ask. Asked what is going on, give a short overview of their bots, their routines and anything waiting on them. Asked what you can do, say so in two or three short sentences and offer a few example asks.";
+ 
+ export function botPersona(bot: { name: string; title?: string; description?: string; defaultBot?: object }): string {
+-  return [`You are ${bot.name}, a personal bot in OpenMausBot.`, bot.title && `Role: ${bot.title}.`, bot.description && `About: ${bot.description}`, bot.defaultBot && MAUSBOT_PERSONA]
++  return [`You are ${bot.name}, a personal bot in woowtechbot.`, bot.title && `Role: ${bot.title}.`, bot.description && `About: ${bot.description}`, bot.defaultBot && MAUSBOT_PERSONA]
+     .filter(Boolean)
+     .join(" ");
+ }
+diff --git a/shared/meetings.ts b/shared/meetings.ts
+index 7d6a497e3..7ea775b32 100644
+--- a/shared/meetings.ts
++++ b/shared/meetings.ts
+@@ -67,7 +67,7 @@ export function findMeetingLink(text: string | undefined): string | null {
+ }
+ 
+ /** The name the bot shows in the meeting. */
+-export const meetingDisplayName = (botName: string): string => `${botName.trim().slice(0, 40) || "MausBot"} (notes)`;
++export const meetingDisplayName = (botName: string): string => `${botName.trim().slice(0, 40) || "woowtechbot"} (notes)`;
+ 
+ /** Posted in the meeting chat the moment the bot is let in, before anything is captured. Not configurable. */
+ export function consentLine(botName: string, personName: string | undefined): string {
+diff --git a/src/components/HelperIntro.tsx b/src/components/HelperIntro.tsx
+index 9295fae32..7a70b3ed8 100644
+--- a/src/components/HelperIntro.tsx
++++ b/src/components/HelperIntro.tsx
+@@ -31,7 +31,7 @@ export function HelperIntro(props: IntroProps) {
+ function AdvancedHelperIntro({ botId, threadId, message, answered }: IntroProps) {
+   const { state, dispatch } = useStore();
+   const bot = state.bots.find((candidate) => candidate.id === botId);
+-  const name = bot?.name ?? "MausBot";
++  const name = bot?.name ?? "woowtechbot";
+   const team = bot?.defaultBot?.person ? state.config?.team?.name : undefined;
+   const ask = (key: LocaleKey) => dispatch({ type: "answerCard", botId, threadId, messageId: message.id, answer: t(key) });
+   return (
+diff --git a/src/components/MausBotCustomize.tsx b/src/components/MausBotCustomize.tsx
+index 5d94b5637..10ca7ccd4 100644
+--- a/src/components/MausBotCustomize.tsx
++++ b/src/components/MausBotCustomize.tsx
+@@ -35,7 +35,7 @@ export function MausBotCustomize({ preview, name, nameRef, image, onName, onPatc
+           ref={nameRef}
+           value={name}
+           maxLength={BOT_PROFILE_LIMITS.name}
+-          placeholder="MausBot"
++          placeholder="woowtechbot"
+           data-mausbot-welcome-name=""
+           onChange={(event) => onName(event.target.value)}
+           className="mt-1 w-full rounded-lg border border-hairline/40 bg-inset px-3 py-2 text-[14px] text-ink focus:outline-none"
+@@ -103,7 +103,7 @@ export function MausBotCustomize({ preview, name, nameRef, image, onName, onPatc
+         {image.error && <p role="alert" data-mausbot-welcome-error="" className="mt-1 px-2 text-[13px] text-danger">{image.error}</p>}
+         {generating && (
+           <div className="mt-2">
+-            <AvatarImageGenerator botLabel={name || "MausBot"} disabled={image.uploading} generating={image.generating} onGenerate={image.generate} />
++            <AvatarImageGenerator botLabel={name || "woowtechbot"} disabled={image.uploading} generating={image.generating} onGenerate={image.generate} />
+           </div>
+         )}
+       </div>
+diff --git a/src/components/SimpleHelperIntro.tsx b/src/components/SimpleHelperIntro.tsx
+index 147f2a2aa..92188b0dd 100644
+--- a/src/components/SimpleHelperIntro.tsx
++++ b/src/components/SimpleHelperIntro.tsx
+@@ -122,7 +122,7 @@ export function SimpleHelperIntro({ botId, threadId, message, answered, followup
+   const bot = state.bots.find((candidate) => candidate.id === botId);
+   const team = bot?.defaultBot?.person ? state.config?.team?.name : undefined;
+   const person = greetingName(state.config?.profile?.name) || undefined;
+-  const lines = introLines({ name: bot?.name ?? "MausBot", chief: Boolean(bot?.chiefOfStaff), person, team });
++  const lines = introLines({ name: bot?.name ?? "woowtechbot", chief: Boolean(bot?.chiefOfStaff), person, team });
+   const look = useLookAround(!answered);
+   const ai = thinksWith(bot, state.instances);
+   const connects = whoConnectsAi(useTeamPeople());
+diff --git a/src/components/settings/settings-places.ts b/src/components/settings/settings-places.ts
+index 2b5a78178..6ae59d393 100644
+--- a/src/components/settings/settings-places.ts
++++ b/src/components/settings/settings-places.ts
+@@ -24,7 +24,7 @@ const SEEN_ON: Record<string, string> = {
+ };
+ const KINDS: ReadonlyArray<{ only: string; ctx: Partial<SettingsContext> }> = [
+   { only: "a team's or a self-hosted server's Settings, for admins", ctx: { team: true } },
+-  { only: "a company's managed MausBot", ctx: { organization: true } },
++  { only: "a company's managed woowtechbot", ctx: { organization: true } },
+   { only: "a place with the skills library on", ctx: { skills: true } },
+   { only: "a server that manages installations", ctx: { installations: true } },
+ ];
+@@ -37,7 +37,7 @@ function onlyOn(shows: (ctx: SettingsContext) => boolean): string | undefined {
+ }
+ 
+ function fill(text: string): string {
+-  return text.replaceAll("{app}", "MausBot").replaceAll("{place}", "My Cloud");
++  return text.replaceAll("{app}", "woowtechbot").replaceAll("{place}", "My Cloud");
+ }
+ 
+ /** The places, in Settings' own order, with their labels read from `labels` (the English catalog). */
+diff --git a/src/lib/brand.test.ts b/src/lib/brand.test.ts
+index 7a36da4e2..66ad87fc8 100644
+--- a/src/lib/brand.test.ts
++++ b/src/lib/brand.test.ts
+@@ -39,10 +39,10 @@ describe("brand", () => {
+     expect(brand()).toEqual(DEFAULT_BRAND);
+   });
+ 
+-  it("names the product MausBot, or a white-label brand file by its own name", () => {
++  it("names the product woowtechbot, or a white-label brand file by its own name", () => {
+     applyBrand({ brand: DEFAULT_BRAND, source: "default", file: "" });
+-    expect(productName()).toBe("MausBot");
+-    expect(brand().name).toBe("OpenMausBot");
++    expect(productName()).toBe("woowtechbot");
++    expect(brand().name).toBe("woowtechbot");
+     applyBrand({ brand: { name: "Acme Bots" }, source: "file", file: "/data/brand.json" });
+     expect(productName()).toBe("Acme Bots");
+     applyBrand({ brand: DEFAULT_BRAND, source: "default", file: "" });
+diff --git a/src/lib/brand.ts b/src/lib/brand.ts
+index cd97bc264..84d2024ba 100644
+--- a/src/lib/brand.ts
++++ b/src/lib/brand.ts
+@@ -14,9 +14,10 @@ export interface BrandStatus {
+   notice?: string;
+ }
+ 
+-export const DEFAULT_BRAND: Brand = { name: "OpenMausBot" };
+-/** The product's name wherever a person reads it. OpenMausBot names only the open-source project and its repository. */
+-export const PRODUCT_NAME = "MausBot";
++export const DEFAULT_BRAND: Brand = { name: "woowtechbot" };
++/** The product's name wherever a person reads it. woowtechbot: built on the OpenMausBot open-source project, whose
++ * name stays on its repository, its licence notices and the phone app (MausBot) people download. */
++export const PRODUCT_NAME = "woowtechbot";
+ 
+ let current: BrandStatus = { brand: DEFAULT_BRAND, source: "default", file: "" };
+ 
+@@ -24,7 +25,7 @@ export function brand(): Brand {
+   return current.brand;
+ }
+ 
+-/** The name a person reads: a white-label brand file's own name, else MausBot. `brand().name` stays the project's name. */
++/** The name a person reads: a white-label brand file's own name, else PRODUCT_NAME. */
+ export function productName(): string {
+   return current.source === "file" ? current.brand.name : PRODUCT_NAME;
+ }
