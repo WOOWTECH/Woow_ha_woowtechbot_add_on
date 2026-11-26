@@ -4,7 +4,9 @@
 
 前一版 **`0.1.7-rc.21`** 沿用 PaaS 的 woowtechbot 圖示與名稱（rc.19）及移除上游廣告的修補（rc.20），補上所有網頁圖示與 manifest 的內容版本，避免瀏覽器／Cloudflare 繼續使用舊圖，並修正帶版本圖示的 HA Ingress 路徑。原 HA 的舊幕僚長也依使用者要求改成 woowtechbot。11/26 實機升級的公開探測約 4 秒中斷；升級前冷備份 `e9225294` 保留，bot／session、設定雜湊及三個 Cloudflare 外掛不變。完整映像工具 36/36、真 Chromium 14 個設定頁與 Ingress 圖示、實際公開網址圖示雜湊均通過。見 [rc.21 驗收](docs/acceptance.md#2026-11-26-rc21-圖示快取與舊幕僚長改名)與[品牌記錄](docs/branding.md)。rc.15–rc.17 曾內建 Hermes 引擎，依使用者決定已移除，那幾版也已刪除；目前仍未安裝 Hermes。
 
-目前原 HA 已升級 **`0.1.7-rc.22`**，帶入 PaaS 共用 0017 頭像修補：十種通用輪廓與表情、黑白五官恢復作用，移除節慶選項與自動節慶裝扮；既存節慶資料僅顯示預設機器人，已上傳照片維持原路徑。完整候選映像工具 36／36、真 Chromium 頭像及頁面驗收、PR CI、正式入口資源雜湊均通過。升級前冷備份 `81dab70d` 保留，原有 2 個 bot、3 個 session、設定雜湊和其他外掛選項不變。見 [rc.22 驗收](docs/acceptance.md#2026-11-26-rc22-頭像表情五官與通用外形)與[實機證據](docs/validation/installed-ha-rc22-20261126.json)。rc.23 推播接線仍是[預設關閉的候選](docs/android-fcm-rc23.md)，尚未部署到原 HA。
+目前原 HA 已升級 **`0.1.7-rc.23`**，Android 推播已在此安裝啟用，[PR #31](https://github.com/WOOWTECH/Woow_ha_woowtechbot_add_on/pull/31) 已合併。POCO 的真 FCM 收件、通知本文導頁、真模型自然完成與冷程序喚起已有手機、HA 與 relay 交叉證據；各 App 版本／來源的結果分開記錄，見 [rc.23 推播驗收及剩餘條件](docs/android-fcm-rc23.md)。新安裝的推播選項仍預設關閉，需自己的 installation identity 與 HTTPS relay。
+
+rc.22 帶入 PaaS 共用 0017 頭像修補：十種通用輪廓與表情、黑白五官恢復作用，移除節慶選項與自動節慶裝扮；既存節慶資料僅顯示預設機器人，已上傳照片維持原路徑。完整候選映像工具 36／36、真 Chromium 頭像及頁面驗收、PR CI、正式入口資源雜湊均通過。升級前冷備份 `81dab70d` 保留，當時原有 2 個 bot、3 個 session、設定雜湊和其他外掛選項不變。見 [rc.22 驗收](docs/acceptance.md#2026-11-26-rc22-頭像表情五官與通用外形)與[實機證據](docs/validation/installed-ha-rc22-20261126.json)。
 
 rc.14 帶入 PaaS 已上線的 `document_read`：bot 可直接讀附件訊息裡的 PDF 文字、XLSX 第一個工作表，以及 CSV／TSV／TXT／MD／JSON 文字，不需要 shell。當時在原 woowtech HA 升級停機約 6 秒；整台主機重啟約 3 分 43 秒後自動恢復。bot／session、設定雜湊與外掛選項都和升級前相同，升級前冷備份 `55fd4308` 保留。真模型（Codex）讀 PDF、XLSX、CSV 都通過。見 [rc.14 實機驗收](docs/rc14-live-acceptance-20261123.md)。
 
@@ -28,7 +30,7 @@ PaaS 已驗證的 Published Apps、安全文件附件下載、OpenAI 相容模�
 
 11/23 在 rc.14 補測平板：原生 App 回答 bot 的選項卡片、點通知開到正確對話、鎖定再解鎖後仍停在原對話，三項都通過；後兩項因為 Mika 的畫面沒有通知列與鎖定畫面，由使用者動手。HA 產生的配對邀請連結可以用，但 App 2.0.0 沒有顯示確認畫面就直接配對，還多建一筆同名連線；已配對過的手機不要再開同一台伺服器的配對連結。詳見 [rc.14 實機驗收](docs/rc14-live-acceptance-20261123.md)。
 
-仍未標成完整商用驗收：用相機掃 QR、FCM 遠端推播與行動網路切換尚未實測。早先 Mika 解鎖／模型額度與舊來源診斷的失敗保留為歷史紀錄。GitHub／GHCR 仍為 private，公開分發範圍尚待產品決定。
+仍未標成完整商用驗收：相機實掃 QR 與可用行動網路切換尚未通過；FCM 已有分版本真機證據，詳見 [rc.23 驗收](docs/android-fcm-rc23.md)。POCO 偵測到一張 SIM，但尚未建立可用行動數據，不能寫成沒有 SIM 或沒有硬體。早先 Mika 解鎖／模型額度與舊來源診斷的失敗保留為歷史紀錄。GitHub／GHCR 分發範圍與多架構產物不由這輪推播測試判定。
 
 同日以 rc.11 完成 5 個隔離測試對話的 30 輪真實 Claude Haiku 商用情境，另加 3 輪修正；首次輸出契約 28／30，修正後全部功能產物可驗。找到數值型別、固定樣板及 Excel PDF 字型問題，亦發現 CF 公開頁的一個 JS 例外。該 HTML `no-transform` 修正其後已隨 rc.12 部署，獨立補驗確認 CF 沒有注入 challenge script，兩個入口皆零網頁例外。見 [30 輪原始驗收](docs/commercial30-acceptance.md)、[rc.12 補驗](docs/rc12-cf-live-acceptance.md)及[交付規則](docs/commercial-delivery-checklist.md)；各輪測試資源均已清理。
 

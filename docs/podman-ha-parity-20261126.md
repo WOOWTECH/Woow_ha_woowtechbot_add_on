@@ -1,5 +1,7 @@
 # HA 與 Podman 實測對齊（2026-11-26）
 
+此表是 **rc.22 時點的歷史比較**。原 HA 其後已部署 rc.23，完成多輪真手機 FCM；新版來源、事件與剩餘設備條件見 [rc.23 推播驗收](android-fcm-rc23.md)。表內「無 FCM」「待通知點擊」與當時控制工具清單不得作為目前三站的總結；Podman 現況應另讀該站自己的新版驗收，不由 HA 代稱通過。
+
 比較以**原安裝的實際行為**為準。HA 使用 `0.1.7-rc.22`，Podman 公開證據使用 HA rc.22 底層的 `0.1.7-rc.22-1/-2`。候選映像、隔離容器、協定模擬與歷史版本的結果會註明，不回填成當前原安裝或原生手機通過。Podman 證據來自其[既有驗收目錄](https://github.com/WOOWTECH/Woow_podman_woowtechbot/tree/main/docs/validation)、[本輪 15 項機器證據](https://github.com/WOOWTECH/Woow_podman_woowtechbot/blob/2d6aa5e1c22afaef3496c19a71d833cdb7292357/docs/validation/podman-ha-parity-20261126.json)與對話 `e79e18a6fdf0411a9767e80e34e4b23a`。
 
 | 項目 | Podman 已做 | HA 已做／本次補做 | 尚待對齊 |
