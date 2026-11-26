@@ -10,6 +10,14 @@
 
 單元測試、模擬 Supervisor、精簡入口映像均不得算成完整商用驗收。
 
+## 2026-11-26 rc.21 圖示快取與舊幕僚長改名
+
+原 HA 已升級 rc.21。四個圖檔保持與 PaaS 逐位元相同；分頁、Apple touch icon、manifest 的 PNG、About／Settings 的 SVG 及 manifest 本身改用內容雜湊作為網址版本，並修正 Ingress 對帶 query／fragment 的圖示路徑處理。本機與 CI 檢查通過，完整映像工具 36/36；真 Chromium 經模擬 Supervisor 配對登入、14 個設定頁、三個主要頁面、兩種瀏覽器串流 URL 及圖示實際內容均通過，沒有網頁例外或脫離 Ingress 的回應。這是候選映像瀏覽器實測，不是實體手機或真 HA 側邊欄重測。
+
+原 HA 升級前冷備份 `e9225294` 完成。公開探測的備份中斷約 19 秒、更新中斷約 4 秒；升級後容器 healthy、無 OOM／重啟。2 個 bot、3 個登入 session、設定檔雜湊、外掛選項及三個 CF 外掛保持相同。從真正 CF 網址下載的四個圖示與 manifest，網址版本和內容雜湊均相符。Claude／Codex API 顯示已登入可用；Hermes 未安裝、0 個可用模型，遠端公告開關仍關閉。本輪沒有新增真模型對話、手機測試、整機重啟或備份還原。
+
+依使用者另行要求，在升級前透過 owner API 把原幕僚長 MausBot 改為 woowtechbot；前後完整 bot 欄位比對只有 `name` 改變，另一個 bot、登入 session 與發布應用不變，升級後再次確認改名保留。此為既存實例的資料改名，映像不會覆蓋使用者自訂 bot 名稱。證據見 [installed-ha-rc21-20261126.json](validation/installed-ha-rc21-20261126.json)。
+
 ## 2026-11-25 rc.20 正式版不顯示上游廣告
 
 使用者要 PaaS、HA、Podman 三邊一起拿掉 MausBot 名字和上游廣告；名字與圖示 rc.19 已換，rc.20 帶入 PaaS 修補 0016（PR #776，逐位元相同）。正式建置不再顯示 Teams 方案、Grok Bot、MausBot Cloud 的彈窗與卡片、Product Hunt、Boat／ModelGo、GitHub 星星、更新消息詢問與公告頁；`OMB_DISABLE_ANNOUNCEMENTS=1` 原本擋不到這些內建在前端的廣告。PaaS 附的 `promotions.test.ts` 在 HA 修補後的原始碼上 4 項全過；同組另有 7 項失敗，rc.19 也一樣，是 HA 入口轉換在測試環境的既有限制。建置機上用全新安裝、真 Chromium 比對：rc.19 帳號選單有「Announcements」，公告頁列出團隊方案、ModelGo、Grok 搬家與 Boat 送 50 美元額度；rc.20 已沒有這一項。原 HA 升級時公開檢查只有 19:57:55、19:57:57 兩次 502（約 4 秒），升級前冷備份 `252d0197`；bot、登入裝置、設定雜湊與外掛選項不變，實機前端就是 rc.20，Codex 真模型回覆正常。MausBot Cloud 設定頁、指到 MausBot 手機 App／Relay／帳號的字，以及帳號選單的說明連結照 PaaS 保留。見[證據](validation/installed-ha-rc20-20261125.json)。
