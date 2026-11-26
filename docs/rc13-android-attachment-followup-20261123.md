@@ -49,3 +49,10 @@
 - 12:57 前後 openmausbot.woowtech.io 回 502：這個網址目前由 PaaS 上的 woowtechbot 服務提供，該服務正在換新版映像（另一條工作線的發版），舊 pod 已停、新 pod 還在下載映像。與本輪測試無關，本輪沒有變更它。
 
 四項中三項已通過；本輪仍未標成完整商用驗收，原因是已安裝 2.0.0 的 CSV 拒收要等上游 App 更新。
+
+## 11/26 上游與實機狀態更新
+
+- 上游維護者於 11/23 **關閉但未合併** [CSV 修正 PR #7084](https://github.com/milind-soni/OpenMausBot/pull/7084)：Android 1.5.0 分支已不維護，現行手機 App 原始碼不在該 repo；維護者表示會將同一個 `text/comma-separated-values` → `text/csv` 修正帶入現行 App。上文「草稿」與 CI 待核准描述是當時狀態，不能當成現在有可合併的修正。
+- 11/26 唯讀查到原 HA 已是 `0.1.7-rc.20`，外掛 started／healthy、零 OOM 與重啟。這次只核對執行狀態，沒有在 rc.20 重跑附件流程。
+- 平板的 Mika 狀態仍為鎖定；兩次解鎖呼叫回 `unsupported_keyguard`，喚醒後狀態不變，已停止重試。因此尚未重讀平板目前安裝的 App 版號，也沒有宣稱官方 App 已修好或重新驗收 CSV。Android Debug Bridge 此時沒有連線裝置。
+- 在官方 App 發布修正並由手機實際選 `.csv` 送到 HA、核對附件雜湊與模型讀取前，原生 CSV 仍列未通過。既有 `.txt`／ZIP 繞過方法維持可用，但不算原生 CSV 完成。
