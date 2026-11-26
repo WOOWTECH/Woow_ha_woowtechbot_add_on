@@ -1,0 +1,371 @@
+From: woowtechbot patches <woowtechbot-patches@woowtech.invalid>
+Subject: [PATCH] woowtechbot: functional neutral robot faces and general-only avatar choices
+
+Layer on 0008: honor saved expression and black/white feature color, expose
+working imperative expression/blink/spin controls, and distinguish the ten
+general shapes. In production, hide festival choices in both avatar editors
+and disable automatic festival dressing. Old festival IDs render the default
+general robot without rewriting stored profiles; uploaded images retain their
+existing rendering. Upstream development/test-mode appearance is unchanged.
+
+diff --git a/src/components/Avatar.neutral.test.ts b/src/components/Avatar.neutral.test.ts
+index f06fdf8..bb19ccc 100644
+--- a/src/components/Avatar.neutral.test.ts
++++ b/src/components/Avatar.neutral.test.ts
+@@ -3,9 +3,10 @@ import { renderToStaticMarkup } from "react-dom/server";
+ import { afterEach, expect, it, vi } from "vitest";
+ 
+ import { BotAvatar, MausAvatar } from "./Avatar";
+-import { MASCOT_BODIES } from "../../shared/mascot-bodies";
++import { PICKABLE_STATES } from "@/lib/mascot";
++import { MASCOT_BODY_IDS, MASCOT_BODIES } from "../../shared/mascot-bodies";
+ 
+-const ROBOT = "M22 14H21C21 10.13";
++const ROBOT = 'data-robot-shell=""';
+ 
+ afterEach(() => vi.unstubAllEnvs());
+ 
+@@ -19,10 +20,10 @@ it("draws the app icon's robot on the bot's colour instead of the mascot in a pr
+   const bot = renderToStaticMarkup(createElement(BotAvatar, { bot: { name: "Scout", color: "green" }, size: 32, animated: false }));
+   expect(bot).toContain('aria-label="Scout"');
+   expect(bot).toContain('fill="#009957"');
+-  expect(bot).toContain('fill="#FFFFFF"');
++  expect(bot).toContain('stroke="#FFFFFF"');
+   expect(bot).toContain(ROBOT);
+   const pale = renderToStaticMarkup(createElement(MausAvatar, { color: "silver" }));
+-  expect(pale).toContain('fill="#111111"');
++  expect(pale).toContain('stroke="#111111"');
+   expect(pale).toContain('aria-hidden="true"');
+ });
+ 
+@@ -32,3 +33,41 @@ it("keeps upstream's mascot outside a production build", () => {
+   expect(mascot).toContain(MASCOT_BODIES.cursor.fit);
+   expect(mascot).not.toContain(ROBOT);
+ });
++
++
++it("renders ten visibly different expressions even with animation paused", () => {
++  vi.stubEnv("MODE", "production");
++  const faces = PICKABLE_STATES.map((state) => {
++    const html = renderToStaticMarkup(createElement(MausAvatar, { color: "coral", state, animated: false }));
++    return [...html.matchAll(/data-robot-(?:eyes|mouth)="" d="([^"]+)"/g)].map((m) => m[1]).join("|");
++  });
++  expect(faces.every(Boolean)).toBe(true);
++  expect(new Set(faces).size).toBe(10);
++});
++
++it("honors both explicit face inks without changing the tile or shell", () => {
++  vi.stubEnv("MODE", "production");
++  for (const color of ["coral", "silver", "chrome"] as const) {
++    const render = (faceColor: "white" | "black") => renderToStaticMarkup(createElement(MausAvatar, { color, faceColor, state: "happy" }));
++    const white = render("white");
++    const black = render("black");
++    expect(white).toContain('data-robot-face="happy" fill="none" stroke="#ffffff"');
++    expect(black).toContain('data-robot-face="happy" fill="none" stroke="#000000"');
++    expect(white.replace('stroke="#ffffff"', 'stroke="#000000"')).toBe(black);
++  }
++});
++
++it("renders distinct general shapes and safely falls back for saved festival bodies", () => {
++  vi.stubEnv("MODE", "production");
++  const render = (bodyId: Parameters<typeof MausAvatar>[0]["bodyId"]) => renderToStaticMarkup(createElement(MausAvatar, { color: "blue", bodyId }));
++  expect(new Set(MASCOT_BODY_IDS.map((id) => render(id))).size).toBe(10);
++  expect(render("pumpkin")).toBe(render("cursor"));
++  expect(render("jalebi")).toBe(render("cursor"));
++});
++
++it("preserves uploaded portraits in production", () => {
++  vi.stubEnv("MODE", "production");
++  const html = renderToStaticMarkup(createElement(BotAvatar, { bot: { color: "green", avatarUrl: "/api/attachments/portrait.png", avatarCrop: "circle", mascotFaceColor: "black" } }));
++  expect(html).toContain('<img src="/api/attachments/portrait.png"');
++  expect(html).not.toContain("data-robot-face");
++});
+diff --git a/src/components/Avatar.tsx b/src/components/Avatar.tsx
+index bcb5ce9..c8c7ea1 100644
+--- a/src/components/Avatar.tsx
++++ b/src/components/Avatar.tsx
+@@ -19,7 +19,7 @@ import { useFestivalDress, wornBody } from "@/lib/festival-dress";
+ import { t } from "@/lib/i18n";
+ import { CarvedAvatar } from "./CarvedAvatar";
+ import { steelBodyImage } from "@/lib/steel-body";
+-import { luminance } from "@/lib/brand";
++import { NeutralRobotAvatar } from "./NeutralRobotAvatar";
+ 
+ export const EYE_SCALE = 1.12;
+ export const MOUTH_WEIGHT = 11;
+@@ -103,30 +103,8 @@ export type MausAvatarProps = {
+   kind?: AvatarKind;
+ };
+ 
+-/** Material Design Icons "robot-happy" (@mdi/svg 7.4.47, Pictogrammers, Apache License 2.0), the glyph of the app icon. */
+-const ROBOT_GLYPH = "M22 14H21C21 10.13 17.87 7 14 7H13V5.73C13.6 5.39 14 4.74 14 4C14 2.9 13.11 2 12 2S10 2.9 10 4C10 4.74 10.4 5.39 11 5.73V7H10C6.13 7 3 10.13 3 14H2C1.45 14 1 14.45 1 15V18C1 18.55 1.45 19 2 19H3V20C3 21.11 3.9 22 5 22H19C20.11 22 21 21.11 21 20V19H22C22.55 19 23 18.55 23 18V15C23 14.45 22.55 14 22 14M9.79 16.5C9.4 15.62 8.53 15 7.5 15S5.6 15.62 5.21 16.5C5.08 16.19 5 15.86 5 15.5C5 14.12 6.12 13 7.5 13S10 14.12 10 15.5C10 15.86 9.92 16.19 9.79 16.5M18.79 16.5C18.4 15.62 17.5 15 16.5 15S14.6 15.62 14.21 16.5C14.08 16.19 14 15.86 14 15.5C14 14.12 15.12 13 16.5 13S19 14.12 19 15.5C19 15.86 18.92 16.19 18.79 16.5Z";
+-/** woowtechbot blue: the default bot (chrome) wears the app icon's own colours. */
+-const NEUTRAL_CHROME = "#6183FC";
+-/** White on the tile unless that falls under 3:1, the contrast WCAG 2.2 (1.4.11) asks of a graphic. */
+-const glyphInk = (fill: string) => (1.05 / (luminance(fill) + 0.05) >= 3 ? "#FFFFFF" : "#111111");
+-
+-/** woowtechbot: the MausBot mascot is a trademark of Supamaus Software (LICENSING.md), so a production build draws every
+- * mascot as this still tile: the app icon's robot on the bot's colour. Motion, faces and bodies have no effect here. */
+-const NeutralAvatar = forwardRef(function NeutralAvatar({ color, size = 44, label, kind, gradient }: MausAvatarProps, ref: React.Ref<MausAvatarHandle>) {
+-  useImperativeHandle(ref, () => ({ blink: () => {}, spin: () => {}, setExpression: () => {} }));
+-  const fill = color === "chrome" && !gradient ? NEUTRAL_CHROME : (gradient ?? gradientFor(color))[1];
+-  return (
+-    <span {...avatarMarks(kind, "mascot")} className="inline-flex shrink-0" style={{ width: size, height: size }}>
+-      <svg width={size} height={size} viewBox="0 0 24 24" {...(label ? { role: "img", "aria-label": label } : { "aria-hidden": true })}>
+-        <rect width="24" height="24" rx="6.5" fill={fill} />
+-        <path transform="translate(4.2 4.2) scale(0.65)" fill={glyphInk(fill)} d={ROBOT_GLYPH} />
+-      </svg>
+-    </span>
+-  );
+-});
+-
+ function MausAvatarComponent(props: MausAvatarProps, ref: React.Ref<MausAvatarHandle>) {
+-  if (import.meta.env?.MODE === "production") return <NeutralAvatar ref={ref} {...props} />;
++  if (import.meta.env?.MODE === "production") return <NeutralRobotAvatar ref={ref} {...props} />;
+   const { bodyId, color, size, state, motion, motionKey, gaze, trackPointer, animated, label, kind } = props;
+   if (isCarvedBody(bodyId)) {
+     return (
+diff --git a/src/components/BotProfileAvatarCard.tsx b/src/components/BotProfileAvatarCard.tsx
+index 09cfd23..bb32a91 100644
+--- a/src/components/BotProfileAvatarCard.tsx
++++ b/src/components/BotProfileAvatarCard.tsx
+@@ -11,7 +11,7 @@ import {
+   type MausState,
+ } from "@/lib/mascot";
+ import { BOT_AVATAR_CROPS } from "../../shared/bot-avatar";
+-import { MASCOT_BODY_IDS } from "../../shared/mascot-bodies";
++import { MASCOT_BODY_IDS, botMascotBody } from "../../shared/mascot-bodies";
+ import { FESTIVAL_IDS, FESTIVALS, type BotBodyId } from "../../shared/bot-body";
+ import { BotAvatar, MausAvatar } from "./Avatar";
+ import { AvatarImageGenerator } from "./AvatarImageGenerator";
+@@ -176,7 +176,7 @@ export function BotProfileAvatarCard({
+                 <BodyButton key={id} id={id} name={bodyName(id)} bot={bot} busy={busy} onPatch={onPatch} />
+               ))}
+             </div>
+-            {FESTIVAL_IDS.map((festival) => (
++            {import.meta.env.MODE !== "production" && FESTIVAL_IDS.map((festival) => (
+               <div key={festival}>
+                 <div className="mb-2 mt-4 text-[12px] font-medium uppercase tracking-[0.08em] text-ink-secondary">
+                   {festivalName(festival)}
+@@ -211,7 +211,8 @@ function BodyButton({ id, name, bot, busy, onPatch }: {
+   busy: boolean;
+   onPatch: (patch: AvatarPatch) => void;
+ }) {
+-  const selected = (bot.mascotBody ?? "cursor") === id;
++  const body = import.meta.env.MODE === "production" ? botMascotBody(bot.mascotBody) : bot.mascotBody ?? "cursor";
++  const selected = body === id;
+   return (
+     <button
+       type="button"
+diff --git a/src/components/BotSettingsDialog.simple.test.ts b/src/components/BotSettingsDialog.simple.test.ts
+index 289e979..784321d 100644
+--- a/src/components/BotSettingsDialog.simple.test.ts
++++ b/src/components/BotSettingsDialog.simple.test.ts
+@@ -508,6 +508,23 @@ describe("the hero", () => {
+ describe("the avatar editor", () => {
+   const editor = (bot: Bot) => capture(() => AvatarEditorCard({ bot, activeState: "idle", onPatch: patch, onClose }));
+ 
++  it("offers only general shapes and directly usable expressions in production", () => {
++    vi.stubEnv("MODE", "production");
++    try {
++      const rendered = editor(makeBot({ mascotBody: "pumpkin" }));
++      expect(rendered.html.match(/aria-label="Use the \w+ body"/g)).toHaveLength(10);
++      expect(rendered.html).not.toContain("data-festival-bodies");
++      expect(rendered.html).not.toContain('data-avatar-more="');
++      expect(find(rendered, "aria-label", "Use the Cursor body").props["aria-pressed"]).toBe(true);
++      for (const expression of ["idle", "happy", "curious", "drowsy", "working", "thinking", "listening", "sleeping", "suspicious", "proud"]) {
++        click(find(rendered, "data-avatar-face", expression));
++        expect(patch).toHaveBeenLastCalledWith({ mascotExpression: expression });
++      }
++    } finally {
++      vi.unstubAllEnvs();
++    }
++  });
++
+   it("shows the ten bodies and twelve colors, with the festival bodies and the faces behind More looks", () => {
+     const bot = makeBot();
+     const rendered = editor(bot);
+diff --git a/src/components/NeutralRobotAvatar.tsx b/src/components/NeutralRobotAvatar.tsx
+new file mode 100644
+index 0000000..300fd4d
+--- /dev/null
++++ b/src/components/NeutralRobotAvatar.tsx
+@@ -0,0 +1,98 @@
++import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
++import { avatarMarks } from "@/lib/avatar-marks";
++import { luminance } from "@/lib/brand";
++import { MAUS_COLORS, PICKABLE_STATES, type MausState } from "@/lib/mascot";
++import { mascotFaceInk } from "../../shared/bot-avatar";
++import { botMascotBody } from "../../shared/mascot-bodies";
++import type { MausAvatarHandle, MausAvatarProps } from "./Avatar";
++
++const TILE_PATHS = {
++  cursor: "M6 1H18Q23 1 23 6V18Q23 23 18 23H6Q1 23 1 18V6Q1 1 6 1Z",
++  blob: "M12 1C20 -1 25 7 22 13C25 21 17 25 11 22C3 25 -1 17 2 11C-1 4 6 -1 12 1Z",
++  circle: "M12 0A12 12 0 1 1 12 24A12 12 0 1 1 12 0Z",
++  squircle: "M6 0H18Q24 0 24 6V18Q24 24 18 24H6Q0 24 0 18V6Q0 0 6 0Z",
++  capsule: "M12 0Q21 0 21 9V15Q21 24 12 24Q3 24 3 15V9Q3 0 12 0Z",
++  drop: "M12 0C16 5 23 10 23 15A11 9 0 0 1 1 15C1 10 8 5 12 0Z",
++  shield: "M1 3L12 0L23 3V13Q22 21 12 24Q2 21 1 13Z",
++  hexagon: "M6 1H18L24 12L18 23H6L0 12Z",
++  diamond: "M12 0L24 12L12 24L0 12Z",
++  star: "M12 0L16 5L23 5L21 12L24 18L16 20L12 24L8 20L0 18L3 12L1 5L8 5Z",
++} as const;
++
++type Face = { eyes: string; mouth: string };
++const FACES = {
++  idle: { eyes: "M8.5 11.5v1M15.5 11.5v1", mouth: "M10 16h4" },
++  happy: { eyes: "M7.5 12q1-2 2 0M14.5 12q1-2 2 0", mouth: "M9.5 15.5q2.5 3 5 0" },
++  curious: { eyes: "M8 10.5v2M15.5 12v.5", mouth: "M11 16q1-1 2 0" },
++  drowsy: { eyes: "M7.5 12.5h2M14.5 12.5h2", mouth: "M11 16a1 1 0 1 0 2 0a1 1 0 1 0 -2 0" },
++  working: { eyes: "M7.5 10.5l2 1v1M16.5 10.5l-2 1v1", mouth: "M9.5 16h5M11 15v2M13 15v2" },
++  thinking: { eyes: "M8 11v1M15.5 10v1", mouth: "M10.5 16h2l1-1" },
++  listening: { eyes: "M8 10.5v2.5M16 10.5v2.5", mouth: "M11.5 16h1" },
++  sleeping: { eyes: "M7.5 11.5q1 2 2 0M14.5 11.5q1 2 2 0", mouth: "M10.5 16q1.5 1 3 0" },
++  suspicious: { eyes: "M7.5 11l2 1M14.5 12l2-1", mouth: "M10 16l4-.5" },
++  proud: { eyes: "M7.5 11q1-1 2 0M14.5 11q1-1 2 0", mouth: "M9.5 15.5q3 2 5-.5" },
++} satisfies Record<string, Face>;
++
++function faceFor(state: MausState): Face {
++  if (state in FACES) return FACES[state as keyof typeof FACES];
++  if (["happy", "celebrate", "excited", "laughing", "playful"].includes(state)) return FACES.happy;
++  if (["working", "writing", "sending", "uploading", "loading", "progress"].includes(state)) return FACES.working;
++  if (["thinking", "searching", "radar", "orbit"].includes(state)) return FACES.thinking;
++  if (["alerting", "angry", "sad", "confused"].includes(state)) return FACES.suspicious;
++  if (["sleeping", "powering-down"].includes(state)) return FACES.sleeping;
++  return FACES.curious;
++}
++
++export const NeutralRobotAvatar = forwardRef<MausAvatarHandle, MausAvatarProps>(function NeutralRobotAvatar(
++  { color, size = 44, label, kind, gradient, faceColor, bodyId, state = "idle", expression, animated = true, showMouth = true }, ref,
++) {
++  const [selected, setSelected] = useState<number>();
++  const [blinking, setBlinking] = useState(false);
++  const blinkTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
++  const robot = useRef<SVGGElement>(null);
++  const animation = useRef<Animation | undefined>(undefined);
++  const reducedMotion = () => globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
++  useEffect(() => () => { clearTimeout(blinkTimer.current); animation.current?.cancel(); }, []);
++  useEffect(() => { setSelected(undefined); }, [state, expression]);
++  useImperativeHandle(ref, () => ({
++    setExpression: (index) => { if (Number.isFinite(index)) setSelected(Math.trunc(index)); },
++    blink: () => {
++      if (!animated || reducedMotion()) return;
++      clearTimeout(blinkTimer.current);
++      setBlinking(true);
++      blinkTimer.current = setTimeout(() => setBlinking(false), 160);
++    },
++    spin: (durationMs = 620) => {
++      if (!animated || reducedMotion() || !robot.current?.animate) return;
++      animation.current?.cancel();
++      animation.current = robot.current.animate([{ transform: "rotate(0deg)" }, { transform: "rotate(360deg)" }], {
++        duration: Number.isFinite(durationMs) ? Math.max(0, durationMs) : 620, easing: "ease-in-out",
++      });
++    },
++  }), [animated]);
++  const index = selected ?? expression;
++  const faceState = index === undefined || !Number.isFinite(index) ? state
++    : PICKABLE_STATES[((Math.trunc(index) % PICKABLE_STATES.length) + PICKABLE_STATES.length) % PICKABLE_STATES.length];
++  const face = faceFor(faceState);
++  const fill = gradient?.[1] ?? (color === "chrome" ? "#6183FC" : MAUS_COLORS[color] ?? MAUS_COLORS.green);
++  const outline = 1.05 / (luminance(fill) + 0.05) >= 3 ? "#FFFFFF" : "#111111";
++  const ink = mascotFaceInk(faceColor) ?? outline;
++  return (
++    <span {...avatarMarks(kind, "mascot")} className="inline-flex shrink-0" style={{ width: size, height: size }}>
++      <svg width={size} height={size} viewBox="0 0 24 24" {...(label ? { role: "img", "aria-label": label } : { "aria-hidden": true })}>
++        <path data-robot-tile="" d={TILE_PATHS[botMascotBody(bodyId)]} fill={fill} />
++        <g ref={robot} style={{ transformOrigin: "12px 12px" }}>
++          <g data-robot-shell="" fill="none" stroke={outline} strokeWidth="1.1" strokeLinecap="round" strokeLinejoin="round">
++            <rect x="5" y="7" width="14" height="12" rx="4" />
++            <path d="M12 7V4M3 11v4M21 11v4" />
++            <circle cx="12" cy="3.5" r=".7" fill={outline} />
++          </g>
++          <g data-robot-face={faceState} fill="none" stroke={ink} strokeWidth="1.25" strokeLinecap="round" strokeLinejoin="round">
++            <path data-robot-eyes="" d={blinking ? "M7.5 12h2M14.5 12h2" : face.eyes} />
++            {showMouth && <path data-robot-mouth="" d={face.mouth} />}
++          </g>
++        </g>
++      </svg>
++    </span>
++  );
++});
+diff --git a/src/components/SkinPicker.tsx b/src/components/SkinPicker.tsx
+index d3ad29b..cd61f2c 100644
+--- a/src/components/SkinPicker.tsx
++++ b/src/components/SkinPicker.tsx
+@@ -62,6 +62,7 @@ const DRESS_UP_PREVIEW: Record<FestivalId, readonly CostumeColor[]> = {
+ 
+ export function DressUpRow({ festival }: { festival: FestivalId }) {
+   const dressed = useDressUp();
++  if (import.meta.env.MODE === "production") return null;
+   const title = t("settings.skin.dressUp.title");
+   return (
+     <div data-dress-up className="mt-4 flex items-center gap-4 rounded-xl border border-accent-border/40 bg-accent/[0.06] p-3">
+diff --git a/src/components/bot-panel/AvatarEditorCard.tsx b/src/components/bot-panel/AvatarEditorCard.tsx
+index 7fdc57d..87c2604 100644
+--- a/src/components/bot-panel/AvatarEditorCard.tsx
++++ b/src/components/bot-panel/AvatarEditorCard.tsx
+@@ -8,7 +8,7 @@ import type { LocaleKey } from "@/locales";
+ import { colorSwatch, MAUS_COLOR_LABEL, MAUS_COLOR_NAMES, PICKABLE_STATES, type MausState } from "@/lib/mascot";
+ import { useStore, type Bot } from "@/state/store";
+ import { mayRename, useTeamPeople } from "@/state/team-people";
+-import { MASCOT_BODY_IDS } from "../../../shared/mascot-bodies";
++import { MASCOT_BODY_IDS, botMascotBody } from "../../../shared/mascot-bodies";
+ import { FESTIVAL_IDS, FESTIVALS, isCarvedBody, type BotBodyId } from "../../../shared/bot-body";
+ import { useFestivalDress, wornBody } from "@/lib/festival-dress";
+ import { MausAvatar } from "../Avatar";
+@@ -66,7 +66,8 @@ export function AvatarEditorCard({ bot, activeState, onPatch, onClose }: {
+     tabsRef.current?.querySelector<HTMLElement>('[aria-selected="true"]')?.focus();
+   }, []);
+   const pickMascot = (patch: AvatarPatch) => onPatch(crop === "mascot" ? patch : { ...patch, avatarCrop: "mascot" });
+-  const body = bot.mascotBody ?? "cursor";
++  const neutral = import.meta.env.MODE === "production";
++  const body = neutral ? botMascotBody(bot.mascotBody) : bot.mascotBody ?? "cursor";
+   const { state, dispatch } = useStore();
+   const team = useTeamPeople();
+   const othersToMatch = state.bots.filter((other) => other.id !== bot.id && (other.mascotBody ?? "cursor") !== body
+@@ -89,7 +90,7 @@ export function AvatarEditorCard({ bot, activeState, onPatch, onClose }: {
+         !showsImage && body === id ? "bg-ink/[0.08] ring-[1.5px] ring-inset ring-ink/25" : "hover:bg-ink/[0.05]",
+       )}
+     >
+-      <MausAvatar color={bot.color} faceColor={bot.mascotFaceColor} bodyId={id} size={40} animated={false} trackPointer={false} />
++      <MausAvatar color={bot.color} faceColor={bot.mascotFaceColor} bodyId={id} state={activeState} size={40} animated={false} trackPointer={false} />
+     </button>
+   );
+ 
+@@ -174,7 +175,7 @@ export function AvatarEditorCard({ bot, activeState, onPatch, onClose }: {
+               ))}
+             </div>
+             <MascotFaceColorPicker bot={bot} disabled={busy} onPatch={pickMascot} />
+-            <button
++            {!neutral && <button
+               type="button"
+               data-avatar-more
+               aria-expanded={moreLooks}
+@@ -183,10 +184,10 @@ export function AvatarEditorCard({ bot, activeState, onPatch, onClose }: {
+             >
+               {t("botPanel.avatar.more")}
+               <ChevronDown size={13} aria-hidden="true" className={cn("transition-transform", moreLooks && "rotate-180")} />
+-            </button>
+-            {moreLooks && (
++            </button>}
++            {(neutral || moreLooks) && (
+               <div data-avatar-more-looks>
+-                {FESTIVAL_IDS.map((id) => (
++                {!neutral && FESTIVAL_IDS.map((id) => (
+                   <div key={id}>
+                     <div className="flex flex-wrap items-baseline gap-x-2 px-1 pb-1.5 pt-2 text-[12px] text-ink-tertiary">
+                       <span>{festivalName(id)}</span>
+diff --git a/src/lib/festival-dress.ts b/src/lib/festival-dress.ts
+index eb413bb..e7d8d9a 100644
+--- a/src/lib/festival-dress.ts
++++ b/src/lib/festival-dress.ts
+@@ -27,7 +27,7 @@ export function readDressUp(): boolean {
+ }
+ 
+ function readFestival(): FestivalId | null {
+-  if (typeof document === "undefined") return null;
++  if (import.meta.env.MODE === "production" || typeof document === "undefined") return null;
+   const skin = document.documentElement.dataset.skin;
+   return isFestival(skin) && readDressUp() ? skin : null;
+ }

@@ -2,6 +2,15 @@
 
 Derived from OpenMausBot v0.1.169, commit b832de78c43c8d76e92d6f50fb1a8d33be364480.
 
+- 0.1.7-rc.22 aligns 0008 with the PaaS original and adds PaaS patch 0017
+  byte for byte after 0008 and 0016.
+  The neutral robot now responds to ten general body shapes, ten expressions,
+  and black/white facial features. Both production avatar editors hide festival
+  choices and automatic festival dressing is disabled. Existing festival body
+  IDs render the default robot without changing saved data; uploaded portraits
+  keep their existing path. PaaS source: commit
+  9bdcbf675d10d82b6dfa6e34f14056e3813de032, patch SHA256
+  b63bba9e4771b35ed432f3b6acca40c1ee69af32beb13c82ebbc5ad1b995fbe9.
 - 0.1.7-rc.21 versions all web icon URLs using the PaaS artwork hashes,
   including About and Settings, and keeps versioned icons inside HA Ingress.
   The manifest link is versioned too. Artwork remains byte-identical to PaaS.

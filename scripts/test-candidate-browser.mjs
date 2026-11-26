@@ -159,6 +159,57 @@ try {
   const created = await api('/api/bots', 'POST', { name: 'Candidate isolated browser' });
   assert.equal(created.status, 201); const botId = created.body.bot.id;
   assert.equal((await api(`/api/bots/${botId}`, 'PATCH', { computer: 'browser' })).status, 200);
+  report.step = 'avatar-editor'; checkpoint();
+  const avatarSection = '[data-bot-settings-section="identity"]';
+  const avatarPreview = `${avatarSection} [data-robot-tile]`;
+  const openAvatarEditor = async () => {
+    await until(() => evaluate(`Boolean(document.querySelector('[data-bot-actions="${botId}"]'))`));
+    await evaluate(`document.querySelector('[data-bot-actions="${botId}"]').click()`);
+    const editProfile = 'Array.from(document.querySelectorAll("[data-bot-menu] [role=menuitem]")).find(e=>/^edit profile$/i.test(e.innerText.trim()))';
+    if (!(await evaluate(`Boolean(${editProfile})`))) {
+      await until(() => evaluate('Boolean(document.querySelector("[data-bot-menu-more]"))'));
+      await evaluate('document.querySelector("[data-bot-menu-more]").click()');
+    }
+    await until(() => evaluate(`Boolean(${editProfile})`));
+    await evaluate(`${editProfile}.click()`);
+    await until(() => evaluate(`Boolean(document.querySelector('${avatarSection} button'))`));
+    if (!(await evaluate(`document.querySelector('${avatarSection} button').getAttribute('aria-expanded')==='true'`))) {
+      await evaluate(`document.querySelector('${avatarSection} button').click()`);
+    }
+    await until(() => evaluate(`Boolean(document.querySelector('${avatarPreview}'))`));
+  };
+  await openAvatarEditor();
+  report.step = 'avatar-choices'; checkpoint();
+  const avatarChoices = await evaluate(`(()=>{const e=document.querySelector('${avatarSection}');return {bodies:e.querySelectorAll('button[aria-label^="Use the "][aria-label$=" body"]').length,expressions:e.querySelectorAll('button[aria-label^="Use "][aria-label$=" expression"]').length,festivalRows:e.querySelectorAll('[data-festival-bodies]').length,festivalNames:/Halloween|Diwali/.test(e.innerText)}})()`);
+  assert.deepEqual(avatarChoices, { bodies: 10, expressions: 10, festivalRows: 0, festivalNames: false });
+  const beforeFace = await evaluate(`document.querySelector('${avatarSection} [data-robot-eyes]').getAttribute('d')`);
+  const beforeTile = await evaluate(`document.querySelector('${avatarPreview}').getAttribute('d')`);
+  await evaluate(`document.querySelector('${avatarSection} [data-avatar-face-color="black"]').click()`);
+  await until(() => evaluate(`document.querySelector('${avatarSection} [data-robot-face]')?.getAttribute('stroke')==='#000000'`));
+  await evaluate(`document.querySelector('${avatarSection} [data-avatar-face-color="white"]').click()`);
+  await until(() => evaluate(`document.querySelector('${avatarSection} [data-robot-face]')?.getAttribute('stroke')==='#ffffff'`));
+  report.step = 'avatar-expression'; checkpoint();
+  await evaluate(`Array.from(document.querySelectorAll('${avatarSection} button[aria-label]')).find(e=>e.getAttribute('aria-label').toLowerCase()==='use happy expression').click()`);
+  await until(() => evaluate(`document.querySelector('${avatarSection} [data-robot-face]')?.getAttribute('data-robot-face')==='happy'`));
+  const afterFace = await evaluate(`document.querySelector('${avatarSection} [data-robot-eyes]').getAttribute('d')`);
+  assert.notEqual(afterFace, beforeFace, 'Choosing an expression did not change the rendered eyes');
+  await evaluate(`document.querySelector('${avatarSection} button[aria-label="Use the Star body"]').click()`);
+  report.step = 'avatar-persistence'; checkpoint();
+  await until(() => evaluate(`document.querySelector('${avatarPreview}')?.getAttribute('d')!==${JSON.stringify(beforeTile)}`));
+  const afterTile = await evaluate(`document.querySelector('${avatarPreview}').getAttribute('d')`);
+  await until(async () => { const row = (await api('/api/bots?messages=0')).body?.bots?.find(b => b.id === botId); return row?.mascotBody === 'star' && row?.mascotExpression === 'happy' && row?.mascotFaceColor === 'white'; });
+  await evaluate(`document.querySelector('aside[role="dialog"] button[aria-label="Close settings"]').click()`);
+  await until(() => evaluate('!document.querySelector("aside[role=dialog]")'));
+  await openAvatarEditor();
+  const reopenedAvatar = await evaluate(`(()=>{const e=document.querySelector('${avatarSection}');return {face:e.querySelector('[data-robot-face]')?.getAttribute('data-robot-face'),ink:e.querySelector('[data-robot-face]')?.getAttribute('stroke'),tile:e.querySelector('[data-robot-tile]')?.getAttribute('d'),star:e.querySelector('button[aria-label="Use the Star body"]')?.getAttribute('aria-pressed'),happy:Array.from(e.querySelectorAll('button[aria-label]')).find(b=>b.getAttribute('aria-label').toLowerCase()==='use happy expression')?.getAttribute('aria-pressed'),white:e.querySelector('[data-avatar-face-color="white"]')?.getAttribute('aria-pressed')}})()`);
+  assert.deepEqual(reopenedAvatar, { face: 'happy', ink: '#ffffff', tile: afterTile, star: 'true', happy: 'true', white: 'true' });
+  const cursorTile = await evaluate(`document.querySelector('${avatarSection} button[aria-label="Use the Cursor body"] [data-robot-tile]').getAttribute('d')`);
+  assert.equal((await api(`/api/bots/${botId}`, 'PATCH', { mascotBody: 'pumpkin' })).status, 200);
+  await until(() => evaluate(`document.querySelector('${avatarPreview}')?.getAttribute('d')===${JSON.stringify(cursorTile)}`));
+  const legacy = (await api('/api/bots?messages=0')).body?.bots?.find(b => b.id === botId);
+  assert.equal(legacy?.mascotBody, 'pumpkin', 'Legacy festival ID was overwritten');
+  assert.equal((await api(`/api/bots/${botId}`, 'PATCH', { mascotBody: 'star' })).status, 200);
+  report.avatar = { ...avatarChoices, blackWhite: true, expressionChanged: true, bodyChanged: true, reopened: true, legacyFestivalFallback: true, result: 'PASS' }; checkpoint();
   for (const kind of ['relative-string', 'absolute-url-object']) {
     const path = `/api/bots/${botId}/browser/stream?maxWidth=640&maxHeight=480`;
     const constructor = kind === 'relative-string' ? JSON.stringify(path) : `new URL(${JSON.stringify('ws://ha.test:8123' + path)})`;
