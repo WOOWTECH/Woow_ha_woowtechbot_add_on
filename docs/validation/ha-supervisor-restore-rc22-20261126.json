@@ -16,6 +16,7 @@
   },
   "originalBotCount": 2,
   "originalSessionCount": 3,
+  "snapshotScope": "selected bot profile fields and the first API message page of each original main thread (24 messages for one bot; 50 with hasMore=true for the other); not a byte-for-byte comparison of complete chat history",
   "checks": {
     "botIds": true,
     "profilesSha256": true,
