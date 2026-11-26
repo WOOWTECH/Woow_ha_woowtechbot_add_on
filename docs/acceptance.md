@@ -16,6 +16,8 @@ PaaS [PR #780](https://git-prod.woowtech.io/woow-paas/paas-odoo-ci/pulls/780) �
 
 本機完整來源準備及封裝檢查通過；外部建置機來源共 8,689 個檔案與本機雜湊相同。完整候選映像 `sha256:10ef3f1fd69f55359dcdfa6d60e3818cd2d4bdab8da684a09b66c5ed47f8d4fc` 的工具檢查 36／36、應用健康與非授權入口拒絕通過。真 Chromium 經模擬 Supervisor 配對登入，驗證 10 種輪廓、10 種表情、黑白五官、重開後保留選項、舊節慶 ID 畫面回退；14 個設定頁、3 個主要頁、兩種瀏覽器串流皆通過，無網頁例外或錯誤 Ingress 路徑。這是候選映像測試，尚非原 HA 實機或原生手機重測。HA 的 Ingress 原始碼轉換讓部分 Vitest 在 Node 環境缺少瀏覽器 `location`，改用 DOM 環境又碰到既有 `node:sqlite` 客戶端打包限制；不把這些測試記為通過。PaaS 原始修補自身的 143 項相關測試、TypeScript、oxlint、正式 Vite build 和真 Chrome 驗收由 PaaS 完成；原 HA 升級及舊資料保留另行記錄。
 
+原 HA 已從 rc.21 升級 rc.22，升級前冷備份 `81dab70d` 完成。已安裝容器的 config digest 與 GHCR 固定映像相符，健康狀態正常、無 OOM 或重啟。升級前後 2 個 bot、3 個 session、應用資料檔雜湊、bot 頭像欄位、外掛選項及三個 Cloudflare 外掛均相同；舊幕僚長仍叫 woowtechbot。真正 CF 網址的前端 App 與頭像 JS 資源雜湊和執行中容器逐位元一致。公開健康探測在切換時短暫出現一次 502，隨後恢復 200。這輪沒有重新操作原生手機、真 HA 側邊欄、真模型或已上傳的照片；完整範圍見[實機證據](validation/installed-ha-rc22-20261126.json)。
+
 ## 2026-11-26 rc.21 圖示快取與舊幕僚長改名
 
 原 HA 已升級 rc.21。四個圖檔保持與 PaaS 逐位元相同；分頁、Apple touch icon、manifest 的 PNG、About／Settings 的 SVG 及 manifest 本身改用內容雜湊作為網址版本，並修正 Ingress 對帶 query／fragment 的圖示路徑處理。本機與 CI 檢查通過，完整映像工具 36/36；真 Chromium 經模擬 Supervisor 配對登入、14 個設定頁、三個主要頁面、兩種瀏覽器串流 URL 及圖示實際內容均通過，沒有網頁例外或脫離 Ingress 的回應。這是候選映像瀏覽器實測，不是實體手機或真 HA 側邊欄重測。
