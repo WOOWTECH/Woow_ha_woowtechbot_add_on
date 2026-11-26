@@ -50,6 +50,20 @@ test("DOM URL attributes preserve native coercion for non-string values", () => 
   assert.deepEqual(calls.attrs.slice(-2), [["src", "null"], ["href", "42"]]);
 });
 
+test("versioned icons stay inside Ingress with query and fragment intact", () => {
+  for (const file of ["app-icon.svg", "app-icon-192.png", "app-icon-512.png", "apple-touch-icon.png", "manifest.webmanifest"]) {
+    const path = `/${file}?v=d9f7d603282c#icon`;
+    assert.equal(runtime.appPath(path), prefix + path);
+    assert.equal(String(runtime.appUrl(new URL(path, location.origin))), location.origin + prefix + path);
+    assert.equal(runtime.appPath(prefix + path), prefix + path);
+    const element = new Element(); element.setAttribute("src", path);
+    assert.deepEqual(calls.attrs.at(-1), ["src", prefix + path]);
+  }
+  assert.equal(runtime.appPath("/app-icon.svg/foreign"), "/app-icon.svg/foreign");
+  assert.equal(runtime.appPath("/app-icon.svg.evil?v=x"), "/app-icon.svg.evil?v=x");
+  assert.equal(runtime.appUrl("https://outside.example/app-icon.svg?v=x"), "https://outside.example/app-icon.svg?v=x");
+});
+
 test("theme CSS root URLs are scoped without touching external or data URLs", () => {
   assert.equal(
     runtime.ingressCss('a{background:url("/api/theme-assets/x.png")}b{src:url(https://cdn.example/x)}c{src:url(data:image/png;base64,x)}'),
