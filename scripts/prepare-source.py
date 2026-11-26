@@ -89,6 +89,7 @@ def main():
             if marker not in (context / relpath).read_text():
                 raise RuntimeError(f"PaaS parity patch was not applied: {relpath}")
         subprocess.run(["node", str(ROOT / "frontend/transform.mjs"), str(context)], check=True)
+        subprocess.run(["node", str(ROOT / "frontend/version-brand-assets.mjs"), str(context)], check=True)
         # rebrand.sh needs the build stage's node_modules, so it runs inside the image build, as on PaaS.
         staged = context / ".woowtechbot"
         staged.mkdir()

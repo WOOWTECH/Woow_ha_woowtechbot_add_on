@@ -2,6 +2,9 @@
 
 Derived from OpenMausBot v0.1.169, commit b832de78c43c8d76e92d6f50fb1a8d33be364480.
 
+- 0.1.7-rc.21 versions all web icon URLs using the PaaS artwork hashes,
+  including About and Settings, and keeps versioned icons inside HA Ingress.
+  The manifest link is versioned too. Artwork remains byte-identical to PaaS.
 - 0.1.7-rc.20 adds the PaaS patch 0016 byte for byte: a production build never
   shows upstream's promotions (Teams plan, Grok Bot and MausBot Cloud popups and
   cards, Product Hunt, Boat/ModelGo offers, the GitHub star card, the

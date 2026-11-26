@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { createHash } from 'node:crypto';
 import { spawn } from 'node:child_process';
 import { setTimeout as delay } from 'node:timers/promises';
 
@@ -93,6 +94,31 @@ try {
   await evaluate('document.querySelector("#open-app").click()');
   report.step = 'wait-for-app-shell'; checkpoint();
   await until(async () => { await selectFrame(); return evaluate(`Boolean(document.querySelector('[data-sidebar-account]')?.closest('button') || Array.from(document.querySelectorAll('button')).find(e=>(e.getAttribute('aria-label')||'').startsWith('You')))`); });
+  report.brandAssets = [];
+  const links = await evaluate(`Array.from(document.querySelectorAll('link[rel=icon],link[rel=apple-touch-icon],link[rel=manifest]')).map(e=>e.href)`);
+  assert.equal(links.length, 3, 'Expected favicon, touch icon and manifest');
+  const getBytes = (url) => evaluate(`fetch(${JSON.stringify(url)}).then(async r=>({status:r.status,bytes:[...new Uint8Array(await r.arrayBuffer())]}))`);
+  const checkAsset = async (url) => {
+    const parsed = new URL(url);
+    assert(parsed.pathname.startsWith(prefix + '/'), 'Brand asset escaped Ingress');
+    const name = parsed.pathname.split('/').pop();
+    const expectedBytes = fs.readFileSync('/app/dist/' + name);
+    const expectedHash = createHash('sha256').update(expectedBytes).digest('hex');
+    assert.equal(parsed.searchParams.get('v'), expectedHash.slice(0,12), 'Asset URL hash does not match shipped bytes');
+    const served = await getBytes(url);
+    assert.equal(served.status, 200);
+    assert.equal(createHash('sha256').update(Buffer.from(served.bytes)).digest('hex'), expectedHash);
+    report.brandAssets.push({name,version:parsed.searchParams.get('v'),status:served.status});
+    return served;
+  };
+  for (const url of links) {
+    const served = await checkAsset(url);
+    if (new URL(url).pathname.endsWith('/manifest.webmanifest')) {
+      const manifest = JSON.parse(Buffer.from(served.bytes).toString());
+      for (const icon of manifest.icons) await checkAsset(new URL(icon.src, url).href);
+    }
+  }
+  checkpoint();
   report.step = 'open-settings'; checkpoint();
   await evaluate(`(()=>{const b=document.querySelector('[data-sidebar-account]')?.closest('button')||Array.from(document.querySelectorAll('button')).find(e=>(e.getAttribute('aria-label')||'').startsWith('You'));if(!b)throw new Error('Profile menu button absent');b.click()})()`);
   await until(() => evaluate(`Boolean(Array.from(document.querySelectorAll('button,[role=menuitem]')).find(e=>/^Settings/.test(e.innerText.trim())))`));
@@ -101,6 +127,9 @@ try {
   report.step = 'enable-advanced-settings'; checkpoint();
   await evaluate(`(()=>{const s=document.querySelector('[data-settings-advanced-switch]');if(s?.getAttribute('aria-checked')==='false')s.click()})()`);
   await until(() => evaluate('Boolean(document.querySelector("[data-settings-page=general]"))'));
+  const settingsIcon = await evaluate(`document.querySelector('img[src*="app-icon.svg"]')?.src`);
+  assert(settingsIcon, 'Settings brand icon is absent');
+  await checkAsset(settingsIcon);
   const pages = await evaluate(`Array.from(document.querySelectorAll('[data-settings-page]')).filter(e=>e.getClientRects().length).map(e=>({id:e.dataset.settingsPage,label:e.innerText.trim()}))`);
   assert(pages.length >= 8, 'Expected at least eight settings pages');
   for (const page of pages) {

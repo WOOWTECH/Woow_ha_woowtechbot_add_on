@@ -13,6 +13,8 @@ Since 0.1.7-rc.19 the add-on uses the woowtech PaaS image's branding, byte for b
 - **Upstream promotions**, `patches/0016-promotions-off.patch` (since rc.20, PaaS PR #776, byte for byte): a production build hides upstream's paid-plan, sponsor, Product Hunt, GitHub star and announcement popups and cards, as a white-label build would. `OMB_DISABLE_ANNOUNCEMENTS=1` only stops the remote feed and never hid the built-in ones.
 - **HA only**: `icon.png` (128 px: app store and apps list) and `logo.png` (256 px: the add-on's page), rendered from `branding/assets/woowtechbot-icon.svg` by `branding/render-store-icons.sh`. The sidebar uses `mdi:robot-happy`, the glyph in the icon.
 
+Since rc.21, HA appends a content hash to the four web icon URLs and the manifest link. About and Settings use the same versioned SVG URL. Ingress preserves the query string and keeps each request under its session prefix; direct URLs use the same artwork. This changes references only: the PaaS assets and rebrand script remain byte-identical. Existing home-screen shortcuts may retain an OS-owned copy of an older icon.
+
 The icon is a woowtech blue `#6183FC` tile with the Material Design Icons "robot-happy" glyph (@mdi/svg 7.4.47, Pictogrammers, Apache License 2.0).
 
 ## Kept on purpose
@@ -20,7 +22,7 @@ The icon is a woowtech blue `#6183FC` tile with the Material Design Icons "robot
 - **The MausBot phone app.** Sentences that tell people to install or open the app from the App Store or Google Play keep its store name, and so does the pairing page ("MausBot App"). The app's own icon, splash screen and mascot are inside the app and cannot be changed here.
 - **Upstream's services and accounts**: MausBot Cloud, MausBot Relay, upstream's accounts, developers and partner offers.
 - **Identifiers**: the OpenMausBot repository, licence and docs links, the `openmausbot` command, URI schemes, API routes, storage keys and protocol fields.
-- **Existing data**: a bot already called MausBot keeps its name; only a new install's first bot is called woowtechbot. Rename it in the bot's settings if wanted.
+- **Existing data**: upgrades do not rename user data. On 2026-11-26, the original HA chief of staff was explicitly renamed from MausBot to woowtechbot at the owner's request; only its name changed. New installs already use woowtechbot.
 - **Unused upstream images** that stay in the source: `src/assets/mausbot-steel/cursor-*.webp` (no longer drawn after 0008) and `src/assets/whats-new/cloud-home-*.webp` (a MausBot Cloud announcement that needs a Cloud account).
 - `LICENSE` and `NOTICE` stay verbatim.
 

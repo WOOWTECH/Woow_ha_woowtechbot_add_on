@@ -1,5 +1,5 @@
 const INGRESS_PATH = /^\/api\/hassio_ingress\/[A-Za-z0-9_-]+(?=\/|$)/;
-const LOCAL_ROOT = /^(?:\/api(?:\/|$)|\/vps-viewer(?:\/|$)|\/\.well-known\/openmausbot(?:\/|$)|\/assets(?:\/|$)|\/(?:app-icon\.svg|apple-touch-icon\.png|manifest\.webmanifest|novnc-NOTICE\.txt)$)/;
+const LOCAL_ROOT = /^(?:\/api(?:\/|$)|\/vps-viewer(?:\/|$)|\/\.well-known\/openmausbot(?:\/|$)|\/assets(?:\/|$)|\/(?:app-icon\.svg|app-icon-(?:192|512)\.png|apple-touch-icon\.png|manifest\.webmanifest|novnc-NOTICE\.txt)(?=[?#]|$))/;
 
 export const ingressPrefix = (): string => location.pathname.match(INGRESS_PATH)?.[0] ?? "";
 
