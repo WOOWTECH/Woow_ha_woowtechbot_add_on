@@ -30,6 +30,15 @@ configuration:
   llm_gw_max_tokens:
     name: OpenAI 相容模型輸出上限
     description: 直接模型連線與選用輸出閘道都會使用；預設 32000，避免長回覆或大型工具呼叫在 4096 tokens 被截斷。
+  android_push_enabled:
+    name: 啟用 Android 直裝版遠端推播
+    description: 預設關閉。需先部署相符的 Firebase 中繼，設定專用 HTTPS 網址與安裝權杖；一般持續連線通知不受影響。
+  android_push_relay_url:
+    name: Android 推播中繼網址
+    description: 僅接受專用 HTTPS /v1/android-push 網址；不得包含帳密或查詢參數。
+  android_push_credential:
+    name: Android 推播安裝權杖
+    description: 由中繼為這個 HA 安裝獨立核發，與其他服務不得共用；只供伺服器對中繼驗證。
   apporo_odoo_mcp_url:
     name: Apporo Odoo MCP 私密網址
     description: 選填。只接受 Apporo 專用 HTTPS /private_…/mcp 網址；外掛會自動建立本機唯讀閘道，bot 不會取得原始私密網址。

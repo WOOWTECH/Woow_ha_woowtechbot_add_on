@@ -16,6 +16,8 @@ node --check scripts/test-candidate-document-read.mjs
 node --check scripts/test-installed-engine-application.cjs
 python3 -m py_compile scripts/prepare-store-distribution.py
 node --check addon/launcher.cjs
+node --check addon/android-push-settings.cjs
+node --test addon/test-android-push-settings.cjs
 node --check addon/supervisor.cjs
 node --check addon/hosting-relay.mjs
 node --check addon/published-edge.cjs

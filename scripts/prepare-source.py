@@ -13,6 +13,7 @@ from pathlib import Path, PurePosixPath
 
 ROOT = Path(__file__).resolve().parents[1]
 PAAS_AVATAR_PATCH_SHA256 = "b63bba9e4771b35ed432f3b6acca40c1ee69af32beb13c82ebbc5ad1b995fbe9"
+PAAS_ANDROID_PUSH_PATCH_SHA256 = "f53bca4f04622d5718fc01f3fcc2b85c7c1de1931aae9be1a7ac0edffdae322a"
 
 
 def main():
@@ -66,10 +67,14 @@ def main():
             "0016-promotions-off.patch",
             # PaaS: neutral robot keeps general shapes, expressions and black/white features; festival choices are hidden.
             "0017-neutral-avatar-controls.patch",
+            # PaaS: isolated Android Direct device registration and durable relay outbox.
+            "0018-android-push.patch",
         ):
             patch = ROOT / "patches" / patch_name
             if patch_name == "0017-neutral-avatar-controls.patch" and hashlib.sha256(patch.read_bytes()).hexdigest() != PAAS_AVATAR_PATCH_SHA256:
                 raise RuntimeError("PaaS avatar patch digest mismatch")
+            if patch_name == "0018-android-push.patch" and hashlib.sha256(patch.read_bytes()).hexdigest() != PAAS_ANDROID_PUSH_PATCH_SHA256:
+                raise RuntimeError("PaaS Android push patch digest mismatch")
             subprocess.run(["git", "apply", "--check", str(patch)], cwd=context, env=patch_env, check=True)
             subprocess.run(["git", "apply", str(patch)], cwd=context, env=patch_env, check=True)
         if not (context / "server/sign-in-relay.ts").is_file() or 'from "./sign-in-relay.ts"' not in (context / "server/account-signin.ts").read_text():
@@ -94,6 +99,8 @@ def main():
             "src/components/BotProfileAvatarCard.tsx": 'import.meta.env.MODE !== "production" && FESTIVAL_IDS.map',
             "src/components/bot-panel/AvatarEditorCard.tsx": '!neutral && FESTIVAL_IDS.map',
             "src/lib/festival-dress.ts": 'import.meta.env.MODE === "production"',
+            "server/routes/woowtech-android-push.ts": "createAndroidPushRoutes",
+            "server/woowtech-android-push.ts": "androidRelayFromEnv",
         }
         for relpath, marker in required_markers.items():
             if marker not in (context / relpath).read_text():

@@ -11,12 +11,14 @@ const { parseManagedMcp, syncManagedMcpWhenReady } = require('./managed-mcp.cjs'
 const { rewriteAuthCacheHeaders } = require('./auth-cache.cjs');
 const { publicationSettings, managementOriginAllowed } = require('./publication-settings.cjs');
 const { createPublishedEdge } = require('./published-edge.cjs');
+const { androidPushSettings } = require('./android-push-settings.cjs');
 
 function start() {
   const options = JSON.parse(fs.readFileSync('/data/options.json', 'utf8'));
   const publication = publicationSettings(options);
   const managedMcp = parseManagedMcp(process.env.WOOWTECHBOT_MANAGED_MCP_JSON);
   const mail = mailSettings(options, process.env);
+  const androidPush = androidPushSettings(options);
   const configuredIngressOrigin = ingressOrigin(options.ingress_origin);
   const hostingInternal = process.env.WOOWTECHBOT_HOSTING_INTERNAL_URL || '';
   if (hostingInternal && hostingInternal !== 'http://127.0.0.1:8788') throw new Error('invalid internal hosting relay URL');
@@ -51,7 +53,10 @@ function start() {
   const hookSocket = path.join(run, 'hooks.sock');
   const childEnvironment = { ...process.env };
   delete childEnvironment.WOOWTECHBOT_MANAGED_MCP_JSON;
-  const env = { ...childEnvironment, ...mail.env, HOME: '/data', OMB_DATA_DIR: '/data/.openmausbot',
+  delete childEnvironment.WOOWTECH_ANDROID_PUSH;
+  delete childEnvironment.WOOWTECH_ANDROID_PUSH_RELAY;
+  delete childEnvironment.WOOWTECH_ANDROID_PUSH_CREDENTIAL;
+  const env = { ...childEnvironment, ...mail.env, ...androidPush.env, HOME: '/data', OMB_DATA_DIR: '/data/.openmausbot',
     OMB_TUNNEL_SOCKET: mainSocket, OMB_WEBHOOK_SOCKET: hookSocket,
     OMB_PUBLIC_URL: publicUrl, OMB_WEBHOOK_PUBLIC_URL: publicUrl, OMB_CONTROL_PLANE_URL: '',
     OMB_OPENAI_COMPAT_MAX_TOKENS: String(options.llm_gw_max_tokens ?? 32000) };
