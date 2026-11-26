@@ -1,0 +1,17 @@
+# HA 與 Podman 實測對齊（2026-11-26）
+
+比較以**原安裝的實際行為**為準。HA 使用 `0.1.7-rc.22`，Podman 公開證據使用 HA rc.22 底層的 `0.1.7-rc.22-1/-2`。候選映像、隔離容器、協定模擬與歷史版本的結果會註明，不回填成當前原安裝或原生手機通過。Podman 證據來自其[公開驗收目錄](https://github.com/WOOWTECH/Woow_podman_woowtechbot/tree/main/docs/validation)與對話 `e79e18a6fdf0411a9767e80e34e4b23a`；該對話仍在補測，以下是截至本文件撰寫時能核對的範圍。
+
+| 項目 | Podman 已做 | HA 已做／本次補做 | 尚待對齊 |
+| --- | --- | --- | --- |
+| 原有 bot 真回覆 | [兩個原有 Claude bot](https://github.com/WOOWTECH/Woow_podman_woowtechbot/blob/main/docs/validation/podman-original-claude-20261126.json) 各在自己的主對話短答，原設定保留 | 原有兩個 **Codex** bot 各在自己的主對話精確短答，[還原前](validation/ha-existing-bots-rc22-20261126.json)與[還原後](validation/ha-existing-bots-after-restore-rc22-20261126.json)皆通過 | 功能與資料保留已對齊；兩邊原有 bot 的模型不同，不宣稱同模型重測。Podman Claude OAuth 到期後續用未驗。 |
+| 長回覆 | [原生 Pixel Tablet 上臨時 Codex bot](https://github.com/WOOWTECH/Woow_podman_woowtechbot/blob/main/docs/validation/podman-codex-phone-20261126.json) 回覆 20 段、2,969 字 | 原 HA 安裝臨時 Codex bot 經應用完成 [20 段、1,881 字](validation/ha-codex-long-rc22-20261126.json)，單一終態、無工具事件 | HA 本次是服務端 CLI／應用主對話，未在 rc.22 原生 App 重做長回覆；Podman 原生已做。 |
+| 真上游 LLM gateway | [Podman 原安裝](https://github.com/WOOWTECH/Woow_podman_woowtechbot/blob/main/docs/validation/podman-real-provider-20261126.json) 測 50 段／5,227 output tokens、重啟保存；直接 gateway 串流工具參數 18,821 字元 | HA rc.6 隔離候選曾測真 LiteLLM 及重啟；目前原 HA rc.22 的 gateway 未啟用、無上游；`llm_gw_max_tokens` 預設 32,000 | HA 現行原安裝的真上游測試待使用者決定金鑰來源。Podman 大工具參數是直接 gateway 請求，未宣稱完整 bot 工具鏈。 |
+| 頭像與節慶回退 | [原安裝真 Chromium](https://github.com/WOOWTECH/Woow_podman_woowtechbot/blob/main/docs/validation/podman-rc22-avatar-20261126.json)：簡易／進階、10 種輪廓與表情、黑白五官、重載、舊 `pumpkin`、PNG | [原 HA 公開 CF 網址真 Chromium](validation/ha-avatar-live-rc22-20261126.json)：兩種編輯器同項通過，真表單配對、API 存檔／重載、舊 ID 不改寫、PNG 重載；測試 bot/session 已清理 | 此項已對齊；HA 的 PNG 經公開附件 API 上傳並重載讀取，沒有宣稱用系統檔案選擇器點選。 |
+| 同版冷備份／還原 | [Podman rc.22-2](https://github.com/WOOWTECH/Woow_podman_woowtechbot/blob/main/docs/validation/podman-rc22-backup-restore-20261126.json) 原實例完整冷備份／同機還原，兩 bot／三 session 保留；加密與異機僅合成資料 | [HA rc.22](validation/ha-supervisor-restore-rc22-20261126.json) Supervisor 74.31 MiB **add-on partial** 冷備份／還原；兩 bot／三 session、主對話、設定雜湊及測試標記恢復；還原後兩原 bot 真回覆 | 依各平台正式還原機制對齊；HA 本次不是整台 HAOS 完整還原，Podman 加密／異機未在正式資料測。 |
+| 30 輪商用情境與附件 | Podman 對話正在跑同一類合成資料的真模型與工具回合；尚待最終獨立產物驗證與公開證據 | [HA rc.11 的 30 輪](validation/commercial30-ha-20261122.json) 首次 28/30、修正後完成，涵蓋 Office、PDF、OCR、資料庫、影音、HTML、附件、問題卡；[rc.13 原生附件](validation/installed-ha-rc13-attachments-20261122.json)另驗系統選檔器、相機與下載 | Podman 最終 30 輪與原生附件結果待交付；HA 此項為歷史 rc.11／rc.13，不能稱 rc.22 重新跑完。 |
+| 手機通知點擊 | [Podman 原生 App](https://github.com/WOOWTECH/Woow_podman_woowtechbot/blob/main/docs/validation/podman-codex-phone-20261126.json) 已看到完成通知；點擊導頁仍待實體平板操作 | [HA rc.14](validation/installed-ha-rc14-20261123.json) 原生 App 真點通知，導到正確對話；rc.22 尚未重做 | Podman 等待實際點擊及伺服器對話交叉核對。兩邊目前的通知證據都**不是 FCM 斷線推播**。 |
+| QR 相機配對與行動網路 | Podman 對話在處理 Cockpit QR；相機實掃尚無通過證據 | HA 先前有 QR 內容解碼及手機手動碼／邀請連結配對；[rc.14 記錄](validation/installed-ha-rc14-20261123.json)明列相機掃描未驗 | 兩邊都需真正用原生 App 相機掃 QR，再核對配對與收發；行動網路切換亦未實測。此 Codex 工作階段的 REA／ADB 裝置清單為空，無法代做實體操作。 |
+| 真 FCM 遠端推播 | 無斷線情境及 FCM 服務端到 App 的完整實測 | 無；HA 既有背景通知依靠保持連線，不能推論斷線推播 | 需先完成 App、Firebase 與服務端整合，再在 App 無常駐連線時測投遞與點擊導頁。 |
+
+HA 另有平台專屬的真 Supervisor 安裝／Ingress／主機重啟、Mailcow 一次性登入與 Published Apps 公開路由驗收；Podman 需以自己的安裝、反向代理、系統服務及授權模式驗對應流程，不能把 HA 的通過直接視為 Podman 通過。Podman 對話正在補這些項目。HA 這輪沒有改產品程式或原有 bot 設定；所有短暫測試 bot、配對、瀏覽器 session 和還原標記均清理，新的 Supervisor 回復點 `6d223b02` 保留。

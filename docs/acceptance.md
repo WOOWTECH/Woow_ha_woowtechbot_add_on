@@ -18,6 +18,8 @@ PaaS [PR #780](https://git-prod.woowtech.io/woow-paas/paas-odoo-ci/pulls/780) �
 
 原 HA 已從 rc.21 升級 rc.22，升級前冷備份 `81dab70d` 完成。已安裝容器的 config digest 與 GHCR 固定映像相符，健康狀態正常、無 OOM 或重啟。升級前後 2 個 bot、3 個 session、應用資料檔雜湊、bot 頭像欄位、外掛選項及三個 Cloudflare 外掛均相同；舊幕僚長仍叫 woowtechbot。真正 CF 網址的前端 App 與頭像 JS 資源雜湊和執行中容器逐位元一致。公開健康探測在切換時短暫出現一次 502，隨後恢復 200。這輪沒有重新操作原生手機、真 HA 側邊欄、真模型或已上傳的照片；完整範圍見[實機證據](validation/installed-ha-rc22-20261126.json)。
 
+其後在同一原安裝 rc.22 補做 Podman 對齊實測。原有兩個 Codex bot 各在自己的主對話收到並精確回覆一次性識別字；另建短暫測試 bot，真 Codex `gpt-6.2-sol` 完成 20 段、1,881 字長回覆。公開 CF 網址用真 Chromium 配對後，簡易與進階頭像編輯器各自點選並驗證十種通用輪廓／十種表情、黑白五官、重載保存；舊 `pumpkin` ID 顯示通用款而不改寫資料，PNG 上傳後重載仍能讀取。原安裝的 Supervisor 同版局部冷備份 `6d223b02` 與還原工作均完成、零錯誤；測試標記恢復，兩個原 bot、三個 session、主對話、設定與資料格式雜湊一致。還原後兩個原 bot 再各自真回覆，測試 bot／配對／瀏覽器 session 與標記已清理。證據見[原 bot 回覆](validation/ha-existing-bots-rc22-20261126.json)、[長回覆](validation/ha-codex-long-rc22-20261126.json)、[公開頭像操作](validation/ha-avatar-live-rc22-20261126.json)、[冷還原](validation/ha-supervisor-restore-rc22-20261126.json)及[還原後回覆](validation/ha-existing-bots-after-restore-rc22-20261126.json)。這些是網頁與服務端測試，不宣稱原生手機 rc.22 已重測；兩邊差異與待補項見[HA／Podman 對齊表](podman-ha-parity-20261126.md)。
+
 ## 2026-11-26 rc.21 圖示快取與舊幕僚長改名
 
 原 HA 已升級 rc.21。四個圖檔保持與 PaaS 逐位元相同；分頁、Apple touch icon、manifest 的 PNG、About／Settings 的 SVG 及 manifest 本身改用內容雜湊作為網址版本，並修正 Ingress 對帶 query／fragment 的圖示路徑處理。本機與 CI 檢查通過，完整映像工具 36/36；真 Chromium 經模擬 Supervisor 配對登入、14 個設定頁、三個主要頁面、兩種瀏覽器串流 URL 及圖示實際內容均通過，沒有網頁例外或脫離 Ingress 的回應。這是候選映像瀏覽器實測，不是實體手機或真 HA 側邊欄重測。
