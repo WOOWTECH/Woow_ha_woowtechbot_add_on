@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Export the exact OSS revision into a disposable build context."""
 import argparse
+import hashlib
 import json
 import os
 import re
@@ -11,6 +12,7 @@ import tempfile
 from pathlib import Path, PurePosixPath
 
 ROOT = Path(__file__).resolve().parents[1]
+PAAS_AVATAR_PATCH_SHA256 = "b63bba9e4771b35ed432f3b6acca40c1ee69af32beb13c82ebbc5ad1b995fbe9"
 
 
 def main():
@@ -62,8 +64,12 @@ def main():
             "0013-document-read-text-formats.patch",
             # PaaS: upstream's promotions (paid plans, sponsors, Product Hunt, announcements) never show in a production build.
             "0016-promotions-off.patch",
+            # PaaS: neutral robot keeps general shapes, expressions and black/white features; festival choices are hidden.
+            "0017-neutral-avatar-controls.patch",
         ):
             patch = ROOT / "patches" / patch_name
+            if patch_name == "0017-neutral-avatar-controls.patch" and hashlib.sha256(patch.read_bytes()).hexdigest() != PAAS_AVATAR_PATCH_SHA256:
+                raise RuntimeError("PaaS avatar patch digest mismatch")
             subprocess.run(["git", "apply", "--check", str(patch)], cwd=context, env=patch_env, check=True)
             subprocess.run(["git", "apply", str(patch)], cwd=context, env=patch_env, check=True)
         if not (context / "server/sign-in-relay.ts").is_file() or 'from "./sign-in-relay.ts"' not in (context / "server/account-signin.ts").read_text():
@@ -76,7 +82,7 @@ def main():
             "server/routes/update-check.ts": "managedInstall",
             "server/devs-report-send.ts": "DEVS_REPORTS_OFF",
             "src/components/AboutDialog.tsx": 't("about.builtOn"',
-            "src/components/Avatar.tsx": "NeutralAvatar",
+            "src/components/Avatar.tsx": "NeutralRobotAvatar",
             "server/drivers/openai-compat.ts": "OMB_OPENAI_COMPAT_MAX_TOKENS",
             "server/drivers/agents-helper-tools.ts": "document_read",
             "server/document-formats.ts": "TEXT_DOCUMENT_FORMATS",
@@ -84,6 +90,10 @@ def main():
             "server/brand.ts": 'export const PRODUCT_NAME = "woowtechbot";',
             "packages/phone-protocol/src/default-bot.ts": 'export const DEFAULT_BOT_NAME = "woowtechbot";',
             "src/lib/promotions.ts": "export function promotionsOff(): boolean {",
+            "src/components/NeutralRobotAvatar.tsx": 'data-robot-face={faceState}',
+            "src/components/BotProfileAvatarCard.tsx": 'import.meta.env.MODE !== "production" && FESTIVAL_IDS.map',
+            "src/components/bot-panel/AvatarEditorCard.tsx": '!neutral && FESTIVAL_IDS.map',
+            "src/lib/festival-dress.ts": 'import.meta.env.MODE === "production"',
         }
         for relpath, marker in required_markers.items():
             if marker not in (context / relpath).read_text():
