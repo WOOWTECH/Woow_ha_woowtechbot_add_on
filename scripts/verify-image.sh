@@ -37,9 +37,22 @@ for(let n=0;n<120;n++) {
   await setTimeout(250);
 }
 assert(healthy,'server did not become healthy');
-const session=await (await fetch(base+'/api/auth/session')).json();
-assert.equal(session.capabilities?.woowtechAndroidPush,1,'Android Direct push patch is missing');
+const pairing=await (await fetch(base+'/api/auth/pairing',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({scopes:['client']})})).json();
+const pairedResponse=await fetch(base+'/api/auth/pair',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({code:pairing.code,cookie:true})});
+assert.equal(pairedResponse.status,200,'synthetic client pairing failed');
+const paired=await pairedResponse.json();
+const cookie=pairedResponse.headers.get('set-cookie')?.split(';')[0];
+assert(cookie && paired.session?.id,'synthetic client session is missing');
+const sessionHeaders={cookie,'x-woowtech-session-id':paired.session.id};
+const session=await (await fetch(base+'/api/auth/session',{headers:sessionHeaders})).json();
+assert.equal(session.kind,'session','synthetic client is not authenticated');
+assert.equal(session.id,paired.session.id,'session ID changed after pairing');
+assert.equal(session.capabilities?.woowtechAndroidPush,1,'Android Direct push patch is missing from client sessions');
 assert.equal(session.woowtechAndroidPush?.enabled,false,'Android push must be disabled by default');
+const logout=await fetch(base+'/api/auth/logout',{method:'POST',headers:{...sessionHeaders,'content-type':'application/json'},body:'{}'});
+assert.equal(logout.status,200,'synthetic client logout failed');
+const afterLogout=await (await fetch(base+'/api/auth/session',{headers:sessionHeaders})).json();
+assert.notEqual(afterLogout.kind,'session','synthetic client session survived logout');
 for (const port of [8093,8094]) {
   const gateway=await fetch(`http://127.0.0.1:${port}/healthz`);
   assert.equal(gateway.status,200,`isolated MCP gateway ${port} did not start`);
