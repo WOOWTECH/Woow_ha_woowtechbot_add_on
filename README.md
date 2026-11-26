@@ -4,7 +4,7 @@
 
 前一版 **`0.1.7-rc.21`** 沿用 PaaS 的 woowtechbot 圖示與名稱（rc.19）及移除上游廣告的修補（rc.20），補上所有網頁圖示與 manifest 的內容版本，避免瀏覽器／Cloudflare 繼續使用舊圖，並修正帶版本圖示的 HA Ingress 路徑。原 HA 的舊幕僚長也依使用者要求改成 woowtechbot。11/26 實機升級的公開探測約 4 秒中斷；升級前冷備份 `e9225294` 保留，bot／session、設定雜湊及三個 Cloudflare 外掛不變。完整映像工具 36/36、真 Chromium 14 個設定頁與 Ingress 圖示、實際公開網址圖示雜湊均通過。見 [rc.21 驗收](docs/acceptance.md#2026-11-26-rc21-圖示快取與舊幕僚長改名)與[品牌記錄](docs/branding.md)。rc.15–rc.17 曾內建 Hermes 引擎，依使用者決定已移除，那幾版也已刪除；目前仍未安裝 Hermes。
 
-目前原 HA 已升級 **`0.1.7-rc.22`**，帶入 PaaS 共用 0017 頭像修補：十種通用輪廓與表情、黑白五官恢復作用，移除節慶選項與自動節慶裝扮；既存節慶資料僅顯示預設機器人，已上傳照片維持原路徑。完整候選映像工具 36／36、真 Chromium 頭像及頁面驗收、PR CI、正式入口資源雜湊均通過。升級前冷備份 `81dab70d` 保留，原有 2 個 bot、3 個 session、設定雜湊和其他外掛選項不變。見 [rc.22 驗收](docs/acceptance.md#2026-11-26-rc22-頭像表情五官與通用外形)與[實機證據](docs/validation/installed-ha-rc22-20261126.json)。
+目前原 HA 已升級 **`0.1.7-rc.22`**，帶入 PaaS 共用 0017 頭像修補：十種通用輪廓與表情、黑白五官恢復作用，移除節慶選項與自動節慶裝扮；既存節慶資料僅顯示預設機器人，已上傳照片維持原路徑。完整候選映像工具 36／36、真 Chromium 頭像及頁面驗收、PR CI、正式入口資源雜湊均通過。升級前冷備份 `81dab70d` 保留，原有 2 個 bot、3 個 session、設定雜湊和其他外掛選項不變。見 [rc.22 驗收](docs/acceptance.md#2026-11-26-rc22-頭像表情五官與通用外形)與[實機證據](docs/validation/installed-ha-rc22-20261126.json)。rc.23 推播接線仍是[預設關閉的候選](docs/android-fcm-rc23.md)，尚未部署到原 HA。
 
 rc.14 帶入 PaaS 已上線的 `document_read`：bot 可直接讀附件訊息裡的 PDF 文字、XLSX 第一個工作表，以及 CSV／TSV／TXT／MD／JSON 文字，不需要 shell。當時在原 woowtech HA 升級停機約 6 秒；整台主機重啟約 3 分 43 秒後自動恢復。bot／session、設定雜湊與外掛選項都和升級前相同，升級前冷備份 `55fd4308` 保留。真模型（Codex）讀 PDF、XLSX、CSV 都通過。見 [rc.14 實機驗收](docs/rc14-live-acceptance-20261123.md)。
 
