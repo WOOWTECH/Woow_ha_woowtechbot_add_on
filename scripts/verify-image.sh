@@ -37,6 +37,9 @@ for(let n=0;n<120;n++) {
   await setTimeout(250);
 }
 assert(healthy,'server did not become healthy');
+const session=await (await fetch(base+'/api/auth/session')).json();
+assert.equal(session.capabilities?.woowtechAndroidPush,1,'Android Direct push patch is missing');
+assert.equal(session.woowtechAndroidPush?.enabled,false,'Android push must be disabled by default');
 for (const port of [8093,8094]) {
   const gateway=await fetch(`http://127.0.0.1:${port}/healthz`);
   assert.equal(gateway.status,200,`isolated MCP gateway ${port} did not start`);
