@@ -2,6 +2,15 @@
 
 Derived from OpenMausBot v0.1.169, commit b832de78c43c8d76e92d6f50fb1a8d33be364480.
 
+- 0.1.7-rc.24 names the server woowtechbot (OMB_SERVER_NAME), as PaaS does.
+  The sign-in page said "Connect to local-woowtechbot", the container
+  hostname, and the phone apps got that name when pairing. A name the
+  installation passes in itself, such as the Podman edition's
+  WTB_SERVER_NAME, is kept. The app layer is unchanged from rc.23.
+- 0.1.7-rc.23 adds the PaaS patch 0018 byte for byte: Android Direct device
+  registration for client sessions and a durable relay outbox. It stays off
+  until android_push_enabled is set together with this installation's own
+  relay credential and HTTPS relay URL.
 - 0.1.7-rc.22 aligns 0008 with the PaaS original and adds PaaS patch 0017
   byte for byte after 0008 and 0016.
   The neutral robot now responds to ten general body shapes, ten expressions,
