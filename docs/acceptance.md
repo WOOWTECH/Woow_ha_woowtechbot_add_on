@@ -1,6 +1,6 @@
 # 驗收範圍
 
-最新狀態（2026-11-26 UTC／台北 11-27）：原 HA 已執行 `0.1.7-rc.23`、推播啟用，PR #31 已合併。真手機 FCM 的普通背景、自然模型完成與冷程序喚起已有分 App 來源的證據；詳細事件、離線測試進度及剩餘條件集中在 [rc.23 Android 推播驗收](android-fcm-rc23.md)。下列各日期段落保留當時版本的結果，不把其中「FCM 未驗」當作目前狀態。
+最新狀態（2026-11-27）：原 HA 已執行 `0.1.7-rc.24`（伺服器名稱與 PaaS 一致，見下節），推播自 rc.23 起啟用，PR #31 已合併。真手機 FCM 的普通背景、自然模型完成與冷程序喚起已有分 App 來源的證據；詳細事件、離線測試進度及剩餘條件集中在 [rc.23 Android 推播驗收](android-fcm-rc23.md)。下列各日期段落保留當時版本的結果，不把其中「FCM 未驗」當作目前狀態。
 
 本次為 HAOS 外掛。Odoo bot 身分隔離已由使用者取消；使用者其後提供兩個 Odoo MCP 私密端點，rc.10 以外掛層唯讀閘道隔離，這是選填整合而非 HA 外掛的啟動前置條件。PaaS chart 與平台發布亦不屬於本案。
 
@@ -11,6 +11,16 @@
 11/22 已補完 Claude 真實訂閱恢復、公開 CF 協定續接、隔離私有商店流程與原生 Android 部分實測；其後使用者完成 HA 內 Codex 裝置登入，rc.12 的 Codex 真實模型與重啟／冷還原亦已通過。當時通知點擊、問題選項、FCM、原生 QR／deep-link、行動網路切換及鎖定後自動回到原對話尚未完成；11/23 rc.14 補測後，通知點擊、問題選項與鎖定後回原對話已通過，deep-link 可用但 App 沒有確認畫面（見下節）；FCM、QR 相機掃描與行動網路切換仍未完成。GitHub／GHCR 公開範圍定案後也需對應分發驗收。Mailcow 真正投遞與一次性登入、選填 Odoo MCP 的 rc.11 安裝／重啟／還原已完成，不再列為未驗項。
 
 單元測試、模擬 Supervisor、精簡入口映像均不得算成完整商用驗收。
+
+## 2026-11-27 rc.24 伺服器名稱與 PaaS 一致
+
+三邊功能比對時發現，HA 外掛沒設定 `OMB_SERVER_NAME`，應用程式就用容器主機名當伺服器名稱：登入頁標題顯示「連線至 local-woowtechbot」，手機配對時收到的伺服器名稱也是它；PaaS 則設為 woowtechbot。依使用者決定，rc.24 預設 woowtechbot。安裝環境自己傳入名稱時沿用：Podman 版用 `WTB_SERVER_NAME` 傳入 woowtechbot-openclaw，不受影響。環境 ID、登入 session 和推播註冊都不依賴這個名稱。
+
+rc.24 以 rc.23 映像為底，只覆蓋 `/opt/omb-addon/launcher.cjs` 與新增的 `server-name.cjs`，並寫入版本標籤。rc.23 的 41 層原樣沿用，所以應用層與 rc.23 相同；映像 `sha256:53b28e25963f41c9882df31cd05155084585fa0bd5ba867ed8f8db55b886506f` 內的 43 個外掛檔案與 PR 提交逐位元相同。`scripts/check.sh`（含新的 `addon/test-server-name.cjs`）在本機與 PR CI 通過。在全新資料、無網路的隔離容器中試跑：預設名稱為 woowtechbot；傳入 `OMB_SERVER_NAME=woowtechbot-openclaw` 時保留原值；兩次都健康、零錯誤。工具層與 rc.23 相同，所以沒有重跑完整 36 項工具檢查。
+
+原 HA 升級前做了只含本外掛的冷備份 `2e6fdb0d`（74.42 MB）。備份期間外掛停止，公開健康檢查在 14:45:35–14:45:52Z 回 502，約 20 秒。本機 manifest 先存成 `config.rc23-before-rc24.yaml.bak`，只改版本那一行。升級本身只在 14:46:46Z 出現一次 502，約 4–6 秒。升級後容器 healthy、零重啟；3 個 bot、4 個 session、發布應用、資料檔雜湊、本外掛和三個 Cloudflare 外掛的選項都與升級前相同。公開環境資訊的名稱變成 woowtechbot，環境 ID 不變；真 Chromium 在桌機與手機、中英文都看到「連線至 woowtechbot」，按鈕和欄位不變，零網頁錯誤。owner API 的設定與 32 個引擎快照和升級前完全相同，Claude、Codex、ChatGPT 仍可用。原手機的 client session、裝置註冊 rev1 和 relay 綁定都仍有效，佇列為 0；這輪沒有發送事件，也沒有發模型請求。已配對手機的 App 是否改顯示新名稱，這輪沒有測。
+
+rc.24 目前只放在 HA 主機的本機 registry：`127.0.0.1:55000/woowtechbot-full-verify-amd64:0.1.7-rc.24`，digest `sha256:132759570bc387413a38b16156d68570109f49320f306640ff13a217ee02c546`。GHCR 仍只有到 rc.23。見[機器證據](validation/installed-ha-rc24-20261127.json)。
 
 ## 2026-11-26 rc.22 頭像表情、五官與通用外形
 

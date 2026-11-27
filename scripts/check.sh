@@ -18,6 +18,8 @@ python3 -m py_compile scripts/prepare-store-distribution.py
 node --check addon/launcher.cjs
 node --check addon/android-push-settings.cjs
 node --test addon/test-android-push-settings.cjs
+node --check addon/server-name.cjs
+node --test addon/test-server-name.cjs
 node --check addon/supervisor.cjs
 node --check addon/hosting-relay.mjs
 node --check addon/published-edge.cjs

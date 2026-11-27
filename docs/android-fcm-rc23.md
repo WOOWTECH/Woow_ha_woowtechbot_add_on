@@ -1,6 +1,6 @@
 # HA rc.23 Android 推播驗收（2026-11-26 UTC）
 
-原 HA 已執行 **`0.1.7-rc.23`**，本安裝的 Android 推播已啟用；[PR #31](https://github.com/WOOWTECH/Woow_ha_woowtechbot_add_on/pull/31) 已合併。這頁取代先前「rc.22／push OFF／rc.23 尚未部署」的候選狀態。時間均為 UTC，台北時間為隔日 11-27。公開機器證據見 [ha-android-fcm-20261127.json](validation/ha-android-fcm-20261127.json)。
+原 HA 於 2026-11-27 升級 rc.24。這版只改伺服器名稱，應用層與 rc.23 相同；升級後原手機註冊 rev1 與 relay 綁定仍然有效。本安裝的 Android 推播自 **`0.1.7-rc.23`** 起啟用；[PR #31](https://github.com/WOOWTECH/Woow_ha_woowtechbot_add_on/pull/31) 已合併。這頁取代先前「rc.22／push OFF／rc.23 尚未部署」的候選狀態。時間均為 UTC，台北時間為隔日 11-27。公開機器證據見 [ha-android-fcm-20261127.json](validation/ha-android-fcm-20261127.json)。
 
 ## 原安裝與接線
 

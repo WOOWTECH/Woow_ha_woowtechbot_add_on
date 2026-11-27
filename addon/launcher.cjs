@@ -12,6 +12,7 @@ const { rewriteAuthCacheHeaders } = require('./auth-cache.cjs');
 const { publicationSettings, managementOriginAllowed } = require('./publication-settings.cjs');
 const { createPublishedEdge } = require('./published-edge.cjs');
 const { androidPushSettings } = require('./android-push-settings.cjs');
+const { serverName } = require('./server-name.cjs');
 
 function start() {
   const options = JSON.parse(fs.readFileSync('/data/options.json', 'utf8'));
@@ -59,6 +60,7 @@ function start() {
   const env = { ...childEnvironment, ...mail.env, ...androidPush.env, HOME: '/data', OMB_DATA_DIR: '/data/.openmausbot',
     OMB_TUNNEL_SOCKET: mainSocket, OMB_WEBHOOK_SOCKET: hookSocket,
     OMB_PUBLIC_URL: publicUrl, OMB_WEBHOOK_PUBLIC_URL: publicUrl, OMB_CONTROL_PLANE_URL: '',
+    OMB_SERVER_NAME: serverName(process.env),
     OMB_OPENAI_COMPAT_MAX_TOKENS: String(options.llm_gw_max_tokens ?? 32000) };
   const emailReady = mail.enabled;
   const portal = createPortal({ origin: configuredIngressOrigin.origin, publicUrl,
