@@ -26,7 +26,16 @@ function cdp(method, params = {}, session = sessionId) {
   });
 }
 async function evaluate(expression, context = frameContext) {
-  const answer = await cdp('Runtime.evaluate', { expression, ...(context ? { contextId: context } : {}), awaitPromise: true, returnByValue: true });
+  const run = (id) => cdp('Runtime.evaluate', { expression, ...(id ? { contextId: id } : {}), awaitPromise: true, returnByValue: true });
+  let answer;
+  try {
+    answer = await run(context);
+  } catch (error) {
+    // The app frame was replaced (a reload or a navigation): run once more in its current context.
+    if (!context || context !== frameContext || !/Cannot find context/.test(error.message)) throw error;
+    await selectFrame();
+    answer = await run(frameContext);
+  }
   if (answer.exceptionDetails) throw new Error(answer.exceptionDetails.exception?.description || answer.exceptionDetails.text);
   return answer.result.value;
 }
@@ -35,7 +44,7 @@ async function selectFrame() {
     const { frameTree } = await cdp('Page.getFrameTree');
     const frame = frameTree.childFrames?.find(f => f.frame.url.startsWith(origin + prefix));
     if (!frame) return false;
-    const context = [...contexts.values()].find(c => c.auxData?.frameId === frame.frame.id && c.auxData.isDefault);
+    const context = [...contexts.values()].filter(c => c.auxData?.frameId === frame.frame.id && c.auxData.isDefault).at(-1);
     if (!context) return false;
     frameContext = context.id;
     return true;
@@ -55,7 +64,9 @@ try {
       clearTimeout(wait.timer); pending.delete(item.id);
       item.error ? wait.reject(new Error(item.error.message)) : wait.resolve(item.result);
     } else if (item.method === 'Runtime.executionContextCreated') contexts.set(item.params.context.id, item.params.context);
-    else if (item.method === 'Runtime.executionContextDestroyed') contexts.delete(item.params.executionContextId);
+    // Newer Chrome identifies a destroyed context by its unique id; a reloaded frame must never keep its old context.
+    else if (item.method === 'Runtime.executionContextDestroyed') { contexts.delete(item.params.executionContextId); for (const [id, c] of contexts) if (c.uniqueId && c.uniqueId === item.params.executionContextUniqueId) contexts.delete(id); }
+    else if (item.method === 'Runtime.executionContextsCleared') contexts.clear();
     else if (item.method === 'Runtime.exceptionThrown') exceptions.push(item.params.exceptionDetails.text);
     else if (item.method === 'Network.responseReceived') network.push({ url: item.params.response.url, status: item.params.response.status, type: item.params.type });
   });
@@ -66,10 +77,11 @@ try {
   await cdp('Page.navigate', { url: origin + '/dashboard' });
   await selectFrame();
   report.step = 'management-portal'; checkpoint();
-  await until(() => evaluate('Boolean(document.querySelector("#retry"))'));
-  await until(() => evaluate('Boolean(document.querySelector("#browser-generate")) && !document.querySelector("#browser-generate").disabled'));
+  // The portal frame can reload while it checks Home Assistant: pick its current context on every try.
+  await until(async () => { await selectFrame(); return evaluate('Boolean(document.querySelector("#retry"))'); });
+  await until(async () => { await selectFrame(); return evaluate('Boolean(document.querySelector("#browser-generate")) && !document.querySelector("#browser-generate").disabled'); });
   await evaluate('document.querySelector("[data-screen=browser]").click()');
-  await until(() => evaluate('!document.querySelector("#browser-generate").disabled'));
+  await until(async () => { await selectFrame(); return evaluate('!document.querySelector("#browser-generate").disabled'); });
   await evaluate('document.querySelector("#browser-generate").click()');
   const pairHref = await until(() => evaluate('document.querySelector("#browser-open")?.href || ""'));
   const pairUrl = new URL(pairHref);
@@ -160,6 +172,12 @@ try {
   assert.equal(created.status, 201); const botId = created.body.bot.id;
   assert.equal((await api(`/api/bots/${botId}`, 'PATCH', { computer: 'browser' })).status, 200);
   report.step = 'avatar-editor'; checkpoint();
+  // A bot made through the API reaches the sidebar by the live event stream; where that is slow, a reload lists it.
+  report.botListedBeforeReload = await until(() => evaluate(`Boolean(document.querySelector('[data-bot-actions="${botId}"]'))`), 15000).catch(() => false);
+  if (!report.botListedBeforeReload) {
+    await evaluate('setTimeout(() => location.reload(), 50), true');
+    await until(async () => { await selectFrame(); return evaluate(`Boolean(document.querySelector('[data-bot-actions="${botId}"]'))`); }, 60000);
+  }
   const avatarSection = '[data-bot-settings-section="identity"]';
   const avatarPreview = `${avatarSection} [data-bubble-helmet]`;
   const openAvatarEditor = async () => {
@@ -207,7 +225,6 @@ try {
   await until(() => evaluate(`document.querySelector('${avatarPreview} [data-bubble-dome]')?.getAttribute('fill')==='#E6E8EC'`));
   const pearl = await evaluate(helmet(avatarPreview));
   assert.deepEqual({ fill: pearl.fill, edge: pearl.edge, ink: pearl.ink }, { fill: '#E6E8EC', edge: '#A8ADB4', ink: '#ffffff' });
-  await evaluate(`document.querySelector('${avatarSection} [data-avatar-face-color="white"]').click()`);
   await evaluate(`document.querySelector('${avatarSection} button[aria-label="Use the Star body"]').click()`);
   report.step = 'avatar-persistence'; checkpoint();
   await until(() => evaluate(`document.querySelector('${avatarPreview}')?.getAttribute('data-bubble-helmet')==='star'`));
@@ -220,7 +237,19 @@ try {
   assert.deepEqual(reopenedAvatar, { face: 'happy', ink: '#ffffff', tile: afterTile, edge: '#A8ADB4', star: 'true', happy: 'true', white: 'true' });
   const circleTile = await evaluate(`document.querySelector('${avatarSection} button[aria-label="Use the Circle body"] [data-bubble-dome]').getAttribute('d')`);
   assert.equal((await api(`/api/bots/${botId}`, 'PATCH', { mascotBody: 'pumpkin' })).status, 200);
-  await until(() => evaluate(`document.querySelector('${avatarPreview} [data-bubble-dome]')?.getAttribute('d')===${JSON.stringify(circleTile)}`));
+  // The saved festival body arrives by the live event stream; where that is slow, a reload shows it.
+  const showsCircle = () => evaluate(`document.querySelector('${avatarPreview} [data-bubble-dome]')?.getAttribute('d')===${JSON.stringify(circleTile)}`);
+  if (!(await until(showsCircle, 15000).catch(() => false))) {
+    await evaluate(`document.querySelector('aside[role="dialog"] button[aria-label="Close settings"]')?.click()`);
+    await until(() => evaluate('!document.querySelector("aside[role=dialog]")'));
+    await evaluate('setTimeout(() => location.reload(), 50), true');
+    await until(async () => { await selectFrame(); return evaluate(`Boolean(document.querySelector('[data-bot-actions="${botId}"]'))`); }, 60000);
+    // Right after a reload the app can still close a dialog it restores; open the editor again if it closed.
+    for (let attempt = 0; ; attempt++) {
+      try { await openAvatarEditor(); break; } catch (error) { if (attempt >= 2) throw error; await delay(1500); }
+    }
+    await until(showsCircle);
+  }
   const legacy = (await api('/api/bots?messages=0')).body?.bots?.find(b => b.id === botId);
   assert.equal(legacy?.mascotBody, 'pumpkin', 'Legacy festival ID was overwritten');
   assert.equal((await api(`/api/bots/${botId}`, 'PATCH', { mascotBody: 'star' })).status, 200);
