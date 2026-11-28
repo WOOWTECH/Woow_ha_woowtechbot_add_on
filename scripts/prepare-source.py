@@ -14,6 +14,9 @@ from pathlib import Path, PurePosixPath
 ROOT = Path(__file__).resolve().parents[1]
 PAAS_AVATAR_PATCH_SHA256 = "b63bba9e4771b35ed432f3b6acca40c1ee69af32beb13c82ebbc5ad1b995fbe9"
 PAAS_ANDROID_PUSH_PATCH_SHA256 = "f53bca4f04622d5718fc01f3fcc2b85c7c1de1931aae9be1a7ac0edffdae322a"
+# Written here and taken byte for byte into the PaaS series and the Podman base, as 0017 and 0018 came from PaaS.
+SHARED_BUBBLE_HELMET_PATCH_SHA256 = "2666de0a7cb5c93a64b1f1abadafaa3ec2e8e3a069cda1c1685c074e06d63290"
+SHARED_ZH_TW_PATCH_SHA256 = "87129d6322acdc3952168b3be475f56a26a4cbbf471e13cc3942ee6ff07813df"
 
 
 def main():
@@ -69,12 +72,20 @@ def main():
             "0017-neutral-avatar-controls.patch",
             # PaaS: isolated Android Direct device registration and durable relay outbox.
             "0018-android-push.patch",
+            # Shared: the bubble helmet replaces the robot (owner 2026-11-28, decisions 2026-11-29), as on iOS and Android.
+            "0019-bubble-helmet-avatar.patch",
+            # Shared: the 458 Traditional Chinese strings the owner approved, released with the helmet.
+            "0020-zh-tw-translations.patch",
         ):
             patch = ROOT / "patches" / patch_name
             if patch_name == "0017-neutral-avatar-controls.patch" and hashlib.sha256(patch.read_bytes()).hexdigest() != PAAS_AVATAR_PATCH_SHA256:
                 raise RuntimeError("PaaS avatar patch digest mismatch")
             if patch_name == "0018-android-push.patch" and hashlib.sha256(patch.read_bytes()).hexdigest() != PAAS_ANDROID_PUSH_PATCH_SHA256:
                 raise RuntimeError("PaaS Android push patch digest mismatch")
+            if patch_name == "0019-bubble-helmet-avatar.patch" and hashlib.sha256(patch.read_bytes()).hexdigest() != SHARED_BUBBLE_HELMET_PATCH_SHA256:
+                raise RuntimeError("shared bubble helmet patch digest mismatch")
+            if patch_name == "0020-zh-tw-translations.patch" and hashlib.sha256(patch.read_bytes()).hexdigest() != SHARED_ZH_TW_PATCH_SHA256:
+                raise RuntimeError("shared Traditional Chinese patch digest mismatch")
             subprocess.run(["git", "apply", "--check", str(patch)], cwd=context, env=patch_env, check=True)
             subprocess.run(["git", "apply", str(patch)], cwd=context, env=patch_env, check=True)
         if not (context / "server/sign-in-relay.ts").is_file() or 'from "./sign-in-relay.ts"' not in (context / "server/account-signin.ts").read_text():
@@ -87,7 +98,7 @@ def main():
             "server/routes/update-check.ts": "managedInstall",
             "server/devs-report-send.ts": "DEVS_REPORTS_OFF",
             "src/components/AboutDialog.tsx": 't("about.builtOn"',
-            "src/components/Avatar.tsx": "NeutralRobotAvatar",
+            "src/components/Avatar.tsx": "BubbleHelmetAvatar",
             "server/drivers/openai-compat.ts": "OMB_OPENAI_COMPAT_MAX_TOKENS",
             "server/drivers/agents-helper-tools.ts": "document_read",
             "server/document-formats.ts": "TEXT_DOCUMENT_FORMATS",
@@ -95,7 +106,11 @@ def main():
             "server/brand.ts": 'export const PRODUCT_NAME = "woowtechbot";',
             "packages/phone-protocol/src/default-bot.ts": 'export const DEFAULT_BOT_NAME = "woowtechbot";',
             "src/lib/promotions.ts": "export function promotionsOff(): boolean {",
-            "src/components/NeutralRobotAvatar.tsx": 'data-robot-face={faceState}',
+            "src/components/BubbleHelmetAvatar.tsx": "data-bubble-helmet={outline}",
+            "src/lib/bubble-helmet.ts": 'export const DEFAULT_BUBBLE_OUTLINE: MascotBodyId = "circle";',
+            "src/components/avatar-editing.tsx": 'mascotBody: "circle", mascotFaceColor: null };',
+            "server/bot-look.ts": 'export const NEW_BOT_BODY: MascotBodyId = "circle";',
+            "src/locales/zh-tw.json": '"pair.team.open": "用 MausBot Cloud 開啟 {team}"',
             "src/components/BotProfileAvatarCard.tsx": 'import.meta.env.MODE !== "production" && FESTIVAL_IDS.map',
             "src/components/bot-panel/AvatarEditorCard.tsx": '!neutral && FESTIVAL_IDS.map',
             "src/lib/festival-dress.ts": 'import.meta.env.MODE === "production"',
