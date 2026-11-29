@@ -18,13 +18,18 @@ const PAAS_FILES = {
   "patches/0006-brand-code.patch": "d7e5ec8ecc63c77a67e9e97542f774959ca95701ebd7466bacc610f93c1e53f7",
   "branding/rebrand.sh": "7b41f3fc9d79c19fc7d7e193684a06b67f9e02322e566b72cb3b0f98a635c61b",
   "branding/rebrand/rebrand.mjs": "d1167f4574227558efe90d33cb8cdf460b3c13a353c1be9dbfd75f8e621a017e",
-  "branding/assets/app-icon.svg": "d9f7d603282c81a3a6645cbffdd4427ac1c5613d71fe1b994c6bb79689ab5f39",
-  "branding/assets/app-icon-192.png": "18e0662796488c75f37a1f9962886d422f001d0abe1271ddc23042eeca259ca1",
-  "branding/assets/app-icon-512.png": "5f13e4046b1014d25c5689da4a47cacba3bf7ef5223df08d237985315cb69c6e",
-  "branding/assets/apple-touch-icon.png": "217fe540639eabae893ba14d284d913f2bd31b76a545d1d1612ef56ef3f8e1ac",
-  "branding/assets/woowtechbot-icon.svg": "d9f7d603282c81a3a6645cbffdd4427ac1c5613d71fe1b994c6bb79689ab5f39",
   "branding/assets/src/render-icons.sh": "dba6021d80126bdf33ee8fb19bb8ed810f0cbe0beeed9eb893cf6b7e7b296a58",
-  "branding/assets/src/tile-square.svg": "8eee8509f2c3461ce55254810ddd7941087b4ae3dd245654bf831f93a09a0094",
+};
+// The bubble helmet icons (owner 2026-11-29), which all three editions ship: byte for byte the files of
+// Woow_podman_woowtechbot 22811f15 image/rootfs/opt/woowtechbot-podman/brand/, drawn by its image/brand/make-icons.mjs.
+// The SVG sources are the same drawing: the rounded tile (the same file as app-icon.svg) and the full-bleed square.
+const HELMET_ICON_FILES = {
+  "branding/assets/app-icon.svg": "da902053b84000f0fb35fa80dfd94b431232c80bbcad1e8922b0edb9e6c09cae",
+  "branding/assets/app-icon-192.png": "155278417865a75afb228e600980aa9f06454e1ea32260c368e5ebf52f62e639",
+  "branding/assets/app-icon-512.png": "cfb61700608f9e8f0f6788062c38ada11f5dbbc066ffd04513ea69a542c3041d",
+  "branding/assets/apple-touch-icon.png": "0316ef5e3ec4d9b1d3ddf66b843834eee9a16795225aa4d72e59c532fb9d3a7f",
+  "branding/assets/woowtechbot-icon.svg": "da902053b84000f0fb35fa80dfd94b431232c80bbcad1e8922b0edb9e6c09cae",
+  "branding/assets/src/tile-square.svg": "f82f0919d2d93883a919c83deee14a10d7d3454de6123256faaa25856a087af4",
 };
 const ICONS = ["app-icon.svg", "app-icon-192.png", "app-icon-512.png", "apple-touch-icon.png"];
 
@@ -45,6 +50,10 @@ async function treeDigest(dir) {
 
 test("the branding files are PaaS's, byte for byte", async () => {
   for (const [file, digest] of Object.entries(PAAS_FILES)) assert.equal(sha256(await readFile(resolve(root, file))), digest, file);
+});
+
+test("the icons are the shared bubble helmet ones, byte for byte", async () => {
+  for (const [file, digest] of Object.entries(HELMET_ICON_FILES)) assert.equal(sha256(await readFile(resolve(root, file))), digest, file);
 });
 
 test("0006 and rebrand.sh rename the product, keep the MausBot phone app's name and swap the icons, once", async () => {
