@@ -21,14 +21,16 @@ const PAAS_FILES = {
   "branding/assets/src/render-icons.sh": "dba6021d80126bdf33ee8fb19bb8ed810f0cbe0beeed9eb893cf6b7e7b296a58",
 };
 // The bubble helmet icons (owner 2026-11-29), which all three editions ship: byte for byte the files of
-// Woow_podman_woowtechbot 22811f15 image/rootfs/opt/woowtechbot-podman/brand/, drawn by its image/brand/make-icons.mjs.
-// The SVG sources are the same drawing: the rounded tile (the same file as app-icon.svg) and the full-bleed square.
+// Woow_podman_woowtechbot e2f38936 image/rootfs/opt/woowtechbot-podman/brand/, drawn by its image/brand/make-icons.mjs.
+// Since rc.27 the helmet stands alone on a transparent background (owner: "favicon圖例都要去用去背的"); the iPhone
+// icon keeps its white square, because iOS fills transparent pixels with black. The SVG sources are the same
+// drawings: the transparent icon (the same file as app-icon.svg) and the full-bleed white square.
 const HELMET_ICON_FILES = {
-  "branding/assets/app-icon.svg": "da902053b84000f0fb35fa80dfd94b431232c80bbcad1e8922b0edb9e6c09cae",
-  "branding/assets/app-icon-192.png": "155278417865a75afb228e600980aa9f06454e1ea32260c368e5ebf52f62e639",
-  "branding/assets/app-icon-512.png": "cfb61700608f9e8f0f6788062c38ada11f5dbbc066ffd04513ea69a542c3041d",
+  "branding/assets/app-icon.svg": "72a72a6a16cbc3f94492fcfa151b8186c3279b005b570d8eb823ab1ce38c256a",
+  "branding/assets/app-icon-192.png": "fab3d0f4f8896961cb3222d85e1eb3346f2ce9e9f8d803e30c0c09ce518520e8",
+  "branding/assets/app-icon-512.png": "76e139269bcb2202723956e45a317bbf5bb49c736fe67fc992c74c8222359f81",
   "branding/assets/apple-touch-icon.png": "0316ef5e3ec4d9b1d3ddf66b843834eee9a16795225aa4d72e59c532fb9d3a7f",
-  "branding/assets/woowtechbot-icon.svg": "da902053b84000f0fb35fa80dfd94b431232c80bbcad1e8922b0edb9e6c09cae",
+  "branding/assets/woowtechbot-icon.svg": "72a72a6a16cbc3f94492fcfa151b8186c3279b005b570d8eb823ab1ce38c256a",
   "branding/assets/src/tile-square.svg": "f82f0919d2d93883a919c83deee14a10d7d3454de6123256faaa25856a087af4",
 };
 const ICONS = ["app-icon.svg", "app-icon-192.png", "app-icon-512.png", "apple-touch-icon.png"];
