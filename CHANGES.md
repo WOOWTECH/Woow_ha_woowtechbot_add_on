@@ -2,6 +2,15 @@
 
 Derived from OpenMausBot v0.1.169, commit b832de78c43c8d76e92d6f50fb1a8d33be364480.
 
+- 0.1.7-rc.27 takes the bubble helmet off its white tile (owner 2026-11-29:
+  "favicon圖例都要去用去背的", like the website's avatars): the browser tab,
+  About and Settings, the web manifest and the add-on store's icon.png and
+  logo.png show the helmet alone on a transparent background, so a dark tab
+  strip no longer shows a white square. The iPhone home-screen icon keeps its
+  white square, because iOS fills transparent pixels with black. The web
+  icons are the Podman edition's files byte for byte again
+  (Woow_podman_woowtechbot e2f38936), which PaaS takes as well. Nothing
+  outside the front end's icons changes.
 - 0.1.7-rc.26 makes the web app's icons the bubble helmet too: the browser
   tab, About and Settings, the web manifest (Android home screen and splash
   screen) and the iPhone home-screen icon, plus the add-on store's icon.png
