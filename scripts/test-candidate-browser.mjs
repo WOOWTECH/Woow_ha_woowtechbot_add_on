@@ -7,6 +7,13 @@ import { setTimeout as delay } from 'node:timers/promises';
 const origin = 'http://ha.test:8123';
 const prefix = '/api/hassio_ingress/candidate-browser-1120';
 const portalUrl = origin + prefix + '/_woowtechbot/';
+// The bubble helmet icons all three editions ship; branding/test-branding.mjs pins the same files.
+const HELMET_ICONS = {
+  'app-icon.svg': 'da902053b84000f0fb35fa80dfd94b431232c80bbcad1e8922b0edb9e6c09cae',
+  'app-icon-192.png': '155278417865a75afb228e600980aa9f06454e1ea32260c368e5ebf52f62e639',
+  'app-icon-512.png': 'cfb61700608f9e8f0f6788062c38ada11f5dbbc066ffd04513ea69a542c3041d',
+  'apple-touch-icon.png': '0316ef5e3ec4d9b1d3ddf66b843834eee9a16795225aa4d72e59c532fb9d3a7f',
+};
 const report = { scope: 'Full candidate image; real Chromium and app; simulated Supervisor transport; synthetic data; no real HA/phone/provider', version: process.env.CANDIDATE_VERSION, imageId: process.env.CANDIDATE_IMAGE_ID, result: 'FAIL', pages: [], websockets: [], blocked: [] };
 const chrome = spawn('/opt/openmausbot-browser/chrome', ['--headless=new', '--no-sandbox', '--disable-gpu', '--disable-dev-shm-usage', '--no-proxy-server', '--remote-debugging-port=9222', '--remote-debugging-address=127.0.0.1', '--user-data-dir=/tmp/browser-acceptance', '--host-resolver-rules=MAP ha.test 172.30.32.2', 'about:blank'], { stdio: 'ignore' });
 const contexts = new Map(), pending = new Map(), network = [], exceptions = [];
@@ -116,6 +123,7 @@ try {
     const name = parsed.pathname.split('/').pop();
     const expectedBytes = fs.readFileSync('/app/dist/' + name);
     const expectedHash = createHash('sha256').update(expectedBytes).digest('hex');
+    if (HELMET_ICONS[name]) assert.equal(expectedHash, HELMET_ICONS[name], `${name} is not the bubble helmet icon`);
     assert.equal(parsed.searchParams.get('v'), expectedHash.slice(0,12), 'Asset URL hash does not match shipped bytes');
     const served = await getBytes(url);
     assert.equal(served.status, 200);
