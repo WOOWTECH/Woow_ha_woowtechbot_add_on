@@ -2,6 +2,15 @@
 
 Derived from OpenMausBot v0.1.169, commit b832de78c43c8d76e92d6f50fb1a8d33be364480.
 
+- 0.1.7-rc.25 replaces the robot with the bubble helmet (owner 2026-11-28,
+  decisions 2026-11-29), drawn as the iOS and Android apps draw it, and adds
+  458 Traditional Chinese strings the owner approved. Both are shared
+  patches written here, 0019 and 0020, which PaaS takes byte for byte and
+  Podman gets with this image. Chrome is drawn and named pearl white with a
+  silver edge; new bots, a reset and a missing or unknown outline are the
+  circle; with no saved expression a bot rests idle. Saved outlines,
+  colours, faces and uploaded pictures are kept; old festival bodies show
+  the circle without changing saved data.
 - 0.1.7-rc.24 names the server woowtechbot (OMB_SERVER_NAME), as PaaS does.
   The sign-in page said "Connect to local-woowtechbot", the container
   hostname, and the phone apps got that name when pairing. A name the

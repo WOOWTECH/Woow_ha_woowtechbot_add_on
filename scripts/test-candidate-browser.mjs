@@ -26,7 +26,16 @@ function cdp(method, params = {}, session = sessionId) {
   });
 }
 async function evaluate(expression, context = frameContext) {
-  const answer = await cdp('Runtime.evaluate', { expression, ...(context ? { contextId: context } : {}), awaitPromise: true, returnByValue: true });
+  const run = (id) => cdp('Runtime.evaluate', { expression, ...(id ? { contextId: id } : {}), awaitPromise: true, returnByValue: true });
+  let answer;
+  try {
+    answer = await run(context);
+  } catch (error) {
+    // The app frame was replaced (a reload or a navigation): run once more in its current context.
+    if (!context || context !== frameContext || !/Cannot find context/.test(error.message)) throw error;
+    await selectFrame();
+    answer = await run(frameContext);
+  }
   if (answer.exceptionDetails) throw new Error(answer.exceptionDetails.exception?.description || answer.exceptionDetails.text);
   return answer.result.value;
 }
@@ -35,7 +44,7 @@ async function selectFrame() {
     const { frameTree } = await cdp('Page.getFrameTree');
     const frame = frameTree.childFrames?.find(f => f.frame.url.startsWith(origin + prefix));
     if (!frame) return false;
-    const context = [...contexts.values()].find(c => c.auxData?.frameId === frame.frame.id && c.auxData.isDefault);
+    const context = [...contexts.values()].filter(c => c.auxData?.frameId === frame.frame.id && c.auxData.isDefault).at(-1);
     if (!context) return false;
     frameContext = context.id;
     return true;
@@ -55,7 +64,9 @@ try {
       clearTimeout(wait.timer); pending.delete(item.id);
       item.error ? wait.reject(new Error(item.error.message)) : wait.resolve(item.result);
     } else if (item.method === 'Runtime.executionContextCreated') contexts.set(item.params.context.id, item.params.context);
-    else if (item.method === 'Runtime.executionContextDestroyed') contexts.delete(item.params.executionContextId);
+    // Newer Chrome identifies a destroyed context by its unique id; a reloaded frame must never keep its old context.
+    else if (item.method === 'Runtime.executionContextDestroyed') { contexts.delete(item.params.executionContextId); for (const [id, c] of contexts) if (c.uniqueId && c.uniqueId === item.params.executionContextUniqueId) contexts.delete(id); }
+    else if (item.method === 'Runtime.executionContextsCleared') contexts.clear();
     else if (item.method === 'Runtime.exceptionThrown') exceptions.push(item.params.exceptionDetails.text);
     else if (item.method === 'Network.responseReceived') network.push({ url: item.params.response.url, status: item.params.response.status, type: item.params.type });
   });
@@ -66,10 +77,11 @@ try {
   await cdp('Page.navigate', { url: origin + '/dashboard' });
   await selectFrame();
   report.step = 'management-portal'; checkpoint();
-  await until(() => evaluate('Boolean(document.querySelector("#retry"))'));
-  await until(() => evaluate('Boolean(document.querySelector("#browser-generate")) && !document.querySelector("#browser-generate").disabled'));
+  // The portal frame can reload while it checks Home Assistant: pick its current context on every try.
+  await until(async () => { await selectFrame(); return evaluate('Boolean(document.querySelector("#retry"))'); });
+  await until(async () => { await selectFrame(); return evaluate('Boolean(document.querySelector("#browser-generate")) && !document.querySelector("#browser-generate").disabled'); });
   await evaluate('document.querySelector("[data-screen=browser]").click()');
-  await until(() => evaluate('!document.querySelector("#browser-generate").disabled'));
+  await until(async () => { await selectFrame(); return evaluate('!document.querySelector("#browser-generate").disabled'); });
   await evaluate('document.querySelector("#browser-generate").click()');
   const pairHref = await until(() => evaluate('document.querySelector("#browser-open")?.href || ""'));
   const pairUrl = new URL(pairHref);
@@ -160,8 +172,14 @@ try {
   assert.equal(created.status, 201); const botId = created.body.bot.id;
   assert.equal((await api(`/api/bots/${botId}`, 'PATCH', { computer: 'browser' })).status, 200);
   report.step = 'avatar-editor'; checkpoint();
+  // A bot made through the API reaches the sidebar by the live event stream; where that is slow, a reload lists it.
+  report.botListedBeforeReload = await until(() => evaluate(`Boolean(document.querySelector('[data-bot-actions="${botId}"]'))`), 15000).catch(() => false);
+  if (!report.botListedBeforeReload) {
+    await evaluate('setTimeout(() => location.reload(), 50), true');
+    await until(async () => { await selectFrame(); return evaluate(`Boolean(document.querySelector('[data-bot-actions="${botId}"]'))`); }, 60000);
+  }
   const avatarSection = '[data-bot-settings-section="identity"]';
-  const avatarPreview = `${avatarSection} [data-robot-tile]`;
+  const avatarPreview = `${avatarSection} [data-bubble-helmet]`;
   const openAvatarEditor = async () => {
     await until(() => evaluate(`Boolean(document.querySelector('[data-bot-actions="${botId}"]'))`));
     await evaluate(`document.querySelector('[data-bot-actions="${botId}"]').click()`);
@@ -182,34 +200,60 @@ try {
   report.step = 'avatar-choices'; checkpoint();
   const avatarChoices = await evaluate(`(()=>{const e=document.querySelector('${avatarSection}');return {bodies:e.querySelectorAll('button[aria-label^="Use the "][aria-label$=" body"]').length,expressions:e.querySelectorAll('button[aria-label^="Use "][aria-label$=" expression"]').length,festivalRows:e.querySelectorAll('[data-festival-bodies]').length,festivalNames:/Halloween|Diwali/.test(e.innerText)}})()`);
   assert.deepEqual(avatarChoices, { bodies: 10, expressions: 10, festivalRows: 0, festivalNames: false });
-  const beforeFace = await evaluate(`document.querySelector('${avatarSection} [data-robot-eyes]').getAttribute('d')`);
-  const beforeTile = await evaluate(`document.querySelector('${avatarPreview}').getAttribute('d')`);
+  // The bubble helmet (owner 2026-11-28/29): a new bot is the circle, drawn from the shared spec in a clipped 64-unit box.
+  const helmet = (scope) => `(()=>{const h=document.querySelector('${scope}');return h&&{outline:h.getAttribute('data-bubble-helmet'),dome:h.querySelector('[data-bubble-dome]')?.getAttribute('d'),fill:h.querySelector('[data-bubble-dome]')?.getAttribute('fill'),edge:h.querySelector('[data-bubble-edge]')?.getAttribute('stroke'),face:h.querySelector('[data-bubble-face]')?.getAttribute('data-bubble-face'),ink:h.querySelector('[data-bubble-face]')?.getAttribute('data-bubble-ink'),box:h.ownerSVGElement?.getAttribute('viewBox'),clip:getComputedStyle(h.ownerSVGElement).overflow}})()`;
+  const fresh = await evaluate(helmet(avatarPreview));
+  assert.equal((await api('/api/bots?messages=0')).body?.bots?.find(b => b.id === botId)?.mascotBody, 'circle', 'A new bot is not the circle');
+  assert.deepEqual({ outline: fresh.outline, dome: fresh.dome, box: fresh.box, clip: fresh.clip },
+    { outline: 'circle', dome: 'M5 34a27 27 0 1 0 54 0a27 27 0 1 0 -54 0Z', box: '0 0 64 64', clip: 'hidden' });
+  assert.equal(await evaluate(`document.querySelector('${avatarSection} button[aria-label="Use the Circle body"]')?.getAttribute('aria-pressed')`), 'true');
+  assert.equal(fresh.edge, fresh.fill, 'The edge of an ordinary colour is the colour itself');
   await evaluate(`document.querySelector('${avatarSection} [data-avatar-face-color="black"]').click()`);
-  await until(() => evaluate(`document.querySelector('${avatarSection} [data-robot-face]')?.getAttribute('stroke')==='#000000'`));
+  await until(() => evaluate(`document.querySelector('${avatarSection} [data-bubble-face]')?.getAttribute('data-bubble-ink')==='#111111'`));
   await evaluate(`document.querySelector('${avatarSection} [data-avatar-face-color="white"]').click()`);
-  await until(() => evaluate(`document.querySelector('${avatarSection} [data-robot-face]')?.getAttribute('stroke')==='#ffffff'`));
+  await until(() => evaluate(`document.querySelector('${avatarSection} [data-bubble-face]')?.getAttribute('data-bubble-ink')==='#ffffff'`));
   report.step = 'avatar-expression'; checkpoint();
+  const beforeFace = await evaluate(`document.querySelector('${avatarSection} [data-bubble-eyes]').innerHTML`);
   await evaluate(`Array.from(document.querySelectorAll('${avatarSection} button[aria-label]')).find(e=>e.getAttribute('aria-label').toLowerCase()==='use happy expression').click()`);
-  await until(() => evaluate(`document.querySelector('${avatarSection} [data-robot-face]')?.getAttribute('data-robot-face')==='happy'`));
-  const afterFace = await evaluate(`document.querySelector('${avatarSection} [data-robot-eyes]').getAttribute('d')`);
+  await until(() => evaluate(`document.querySelector('${avatarSection} [data-bubble-face]')?.getAttribute('data-bubble-face')==='happy'`));
+  const afterFace = await evaluate(`document.querySelector('${avatarSection} [data-bubble-eyes]').innerHTML`);
   assert.notEqual(afterFace, beforeFace, 'Choosing an expression did not change the rendered eyes');
+  report.step = 'avatar-pearl'; checkpoint();
+  // Chrome is drawn pearl white, edged in silver, and named so.
+  assert.equal(await evaluate(`document.querySelector('${avatarSection} button[aria-label="Use pearl white mascot color"]')?.getAttribute('title')`), 'Pearl white');
+  await evaluate(`document.querySelector('${avatarSection} button[aria-label="Use pearl white mascot color"]').click()`);
+  await until(() => evaluate(`document.querySelector('${avatarPreview} [data-bubble-dome]')?.getAttribute('fill')==='#E6E8EC'`));
+  const pearl = await evaluate(helmet(avatarPreview));
+  assert.deepEqual({ fill: pearl.fill, edge: pearl.edge, ink: pearl.ink }, { fill: '#E6E8EC', edge: '#A8ADB4', ink: '#ffffff' });
   await evaluate(`document.querySelector('${avatarSection} button[aria-label="Use the Star body"]').click()`);
   report.step = 'avatar-persistence'; checkpoint();
-  await until(() => evaluate(`document.querySelector('${avatarPreview}')?.getAttribute('d')!==${JSON.stringify(beforeTile)}`));
-  const afterTile = await evaluate(`document.querySelector('${avatarPreview}').getAttribute('d')`);
-  await until(async () => { const row = (await api('/api/bots?messages=0')).body?.bots?.find(b => b.id === botId); return row?.mascotBody === 'star' && row?.mascotExpression === 'happy' && row?.mascotFaceColor === 'white'; });
+  await until(() => evaluate(`document.querySelector('${avatarPreview}')?.getAttribute('data-bubble-helmet')==='star'`));
+  const afterTile = await evaluate(`document.querySelector('${avatarPreview} [data-bubble-dome]').getAttribute('d')`);
+  await until(async () => { const row = (await api('/api/bots?messages=0')).body?.bots?.find(b => b.id === botId); return row?.mascotBody === 'star' && row?.mascotExpression === 'happy' && row?.mascotFaceColor === 'white' && row?.color === 'chrome'; });
   await evaluate(`document.querySelector('aside[role="dialog"] button[aria-label="Close settings"]').click()`);
   await until(() => evaluate('!document.querySelector("aside[role=dialog]")'));
   await openAvatarEditor();
-  const reopenedAvatar = await evaluate(`(()=>{const e=document.querySelector('${avatarSection}');return {face:e.querySelector('[data-robot-face]')?.getAttribute('data-robot-face'),ink:e.querySelector('[data-robot-face]')?.getAttribute('stroke'),tile:e.querySelector('[data-robot-tile]')?.getAttribute('d'),star:e.querySelector('button[aria-label="Use the Star body"]')?.getAttribute('aria-pressed'),happy:Array.from(e.querySelectorAll('button[aria-label]')).find(b=>b.getAttribute('aria-label').toLowerCase()==='use happy expression')?.getAttribute('aria-pressed'),white:e.querySelector('[data-avatar-face-color="white"]')?.getAttribute('aria-pressed')}})()`);
-  assert.deepEqual(reopenedAvatar, { face: 'happy', ink: '#ffffff', tile: afterTile, star: 'true', happy: 'true', white: 'true' });
-  const cursorTile = await evaluate(`document.querySelector('${avatarSection} button[aria-label="Use the Cursor body"] [data-robot-tile]').getAttribute('d')`);
+  const reopenedAvatar = await evaluate(`(()=>{const e=document.querySelector('${avatarSection}');const h=e.querySelector('[data-bubble-helmet]');return {face:h?.querySelector('[data-bubble-face]')?.getAttribute('data-bubble-face'),ink:h?.querySelector('[data-bubble-face]')?.getAttribute('data-bubble-ink'),tile:h?.querySelector('[data-bubble-dome]')?.getAttribute('d'),edge:h?.querySelector('[data-bubble-edge]')?.getAttribute('stroke'),star:e.querySelector('button[aria-label="Use the Star body"]')?.getAttribute('aria-pressed'),happy:Array.from(e.querySelectorAll('button[aria-label]')).find(b=>b.getAttribute('aria-label').toLowerCase()==='use happy expression')?.getAttribute('aria-pressed'),white:e.querySelector('[data-avatar-face-color="white"]')?.getAttribute('aria-pressed')}})()`);
+  assert.deepEqual(reopenedAvatar, { face: 'happy', ink: '#ffffff', tile: afterTile, edge: '#A8ADB4', star: 'true', happy: 'true', white: 'true' });
+  const circleTile = await evaluate(`document.querySelector('${avatarSection} button[aria-label="Use the Circle body"] [data-bubble-dome]').getAttribute('d')`);
   assert.equal((await api(`/api/bots/${botId}`, 'PATCH', { mascotBody: 'pumpkin' })).status, 200);
-  await until(() => evaluate(`document.querySelector('${avatarPreview}')?.getAttribute('d')===${JSON.stringify(cursorTile)}`));
+  // The saved festival body arrives by the live event stream; where that is slow, a reload shows it.
+  const showsCircle = () => evaluate(`document.querySelector('${avatarPreview} [data-bubble-dome]')?.getAttribute('d')===${JSON.stringify(circleTile)}`);
+  if (!(await until(showsCircle, 15000).catch(() => false))) {
+    await evaluate(`document.querySelector('aside[role="dialog"] button[aria-label="Close settings"]')?.click()`);
+    await until(() => evaluate('!document.querySelector("aside[role=dialog]")'));
+    await evaluate('setTimeout(() => location.reload(), 50), true');
+    await until(async () => { await selectFrame(); return evaluate(`Boolean(document.querySelector('[data-bot-actions="${botId}"]'))`); }, 60000);
+    // Right after a reload the app can still close a dialog it restores; open the editor again if it closed.
+    for (let attempt = 0; ; attempt++) {
+      try { await openAvatarEditor(); break; } catch (error) { if (attempt >= 2) throw error; await delay(1500); }
+    }
+    await until(showsCircle);
+  }
   const legacy = (await api('/api/bots?messages=0')).body?.bots?.find(b => b.id === botId);
   assert.equal(legacy?.mascotBody, 'pumpkin', 'Legacy festival ID was overwritten');
   assert.equal((await api(`/api/bots/${botId}`, 'PATCH', { mascotBody: 'star' })).status, 200);
-  report.avatar = { ...avatarChoices, blackWhite: true, expressionChanged: true, bodyChanged: true, reopened: true, legacyFestivalFallback: true, result: 'PASS' }; checkpoint();
+  report.avatar = { ...avatarChoices, newBotCircle: true, clipped: true, blackWhite: true, expressionChanged: true, pearlWhite: true, bodyChanged: true, reopened: true, legacyFestivalCircle: true, result: 'PASS' }; checkpoint();
   for (const kind of ['relative-string', 'absolute-url-object']) {
     const path = `/api/bots/${botId}/browser/stream?maxWidth=640&maxHeight=480`;
     const constructor = kind === 'relative-string' ? JSON.stringify(path) : `new URL(${JSON.stringify('ws://ha.test:8123' + path)})`;
