@@ -1,7 +1,7 @@
 name: HA application candidate layer
 on:
   push:
-    branches: [fix/ha-avatar-controls-20261126, feat/ha-android-push-parity-20261126, feat/ha-bubble-helmet-20261129]
+    branches: [fix/ha-avatar-controls-20261126, feat/ha-android-push-parity-20261126, feat/ha-bubble-helmet-20261129, feat/ha-helmet-icons-20261129]
   workflow_dispatch:
 permissions:
   contents: read

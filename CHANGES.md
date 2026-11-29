@@ -2,6 +2,14 @@
 
 Derived from OpenMausBot v0.1.169, commit b832de78c43c8d76e92d6f50fb1a8d33be364480.
 
+- 0.1.7-rc.26 makes the web app's icons the bubble helmet too: the browser
+  tab, About and Settings, the web manifest (Android home screen and splash
+  screen) and the iPhone home-screen icon, plus the add-on store's icon.png
+  and logo.png. The four web icons are the Podman edition's files byte for
+  byte (Woow_podman_woowtechbot 22811f15), which PaaS takes as well, so all
+  three editions ship the same icons. Their URLs carry the new content hash,
+  so browsers and Cloudflare fetch the new artwork. The Home Assistant
+  sidebar keeps mdi:robot-happy, as it takes only Material Design Icons.
 - 0.1.7-rc.25 replaces the robot with the bubble helmet (owner 2026-11-28,
   decisions 2026-11-29), drawn as the iOS and Android apps draw it, and adds
   458 Traditional Chinese strings the owner approved. Both are shared
