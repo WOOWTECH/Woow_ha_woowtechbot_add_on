@@ -53,6 +53,8 @@ owner 11-29：「favicon圖例都要去用去背的」。在 Podman 對話又補
 - Supervisor 送出的商店 `icon`、`logo` 和新檔相同。
 - 已加到主畫面的捷徑，作業系統可能還留著白底舊圖，要重新加入才會換。
 
+發布：owner 同意後，從 HA 主機推上 `ghcr.io/woowtech/amd64-woowtechbot:0.1.7-rc.27`，manifest `sha256:6d31d890f2a253687f3b32537174c2c6e87e408d11cdefad9da6368d94bffb1f`，config 就是上面驗收過、原 HA 正在跑的 `sha256:9748a396…`。推完立刻登出，HA 主機沒有留下登入。Podman 換到這個底層後，它的 brand.cjs 會發現底層已經是這組去背圖示，只檢查、不再替換。
+
 見[證據](validation/installed-ha-rc27-20261129.json)。
 
 ## 2026-11-29 rc.26 網頁與商店圖示換成泡泡頭盔

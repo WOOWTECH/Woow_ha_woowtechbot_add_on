@@ -369,5 +369,14 @@
  "notes": [
   "Home-screen shortcuts added earlier may keep an OS-owned copy of the white-tile icon until they are added again.",
   "No phone, model or push event was sent by these checks."
- ]
+ ],
+ "ghcr": {
+  "at": "2026-11-29T10:5xZ",
+  "ownerConsent": "owner chose 「推，用 rc.26 的方式（建議）」 in the HA conversation",
+  "tag": "ghcr.io/woowtech/amd64-woowtechbot:0.1.7-rc.27",
+  "manifestDigest": "sha256:6d31d890f2a253687f3b32537174c2c6e87e408d11cdefad9da6368d94bffb1f",
+  "configDigest": "sha256:9748a39624820e09522168ebaef66ec356210b265d16dd9374e94cdbaab4427d",
+  "layers": 57,
+  "method": "from the HA host: gh token over stdin to docker login, push of the local-registry image whose id was checked first, logout by trap; no registry login left on the HA host; manifest and config read back from cluster1"
+ }
 }
