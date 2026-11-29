@@ -48,6 +48,28 @@ owner 11-29：「瀏覽器的favicon的圖例還沒有換成泡泡頭盔，你�
 - Supervisor 送出的商店 `icon`、`logo` 和新檔相同。
 - 已加到主畫面的捷徑，作業系統可能還留著舊圖，要重新加入才會換。
 
+發布：owner 同意後，從 HA 主機推上 `ghcr.io/woowtech/amd64-woowtechbot:0.1.7-rc.26`，manifest `sha256:db5a71e1a3e175dca72c1c3df097ac566cdbfead5d11302e448da1962baed734`，config 就是上面驗收過、原 HA 正在跑的 `sha256:15726ba4…`。推完立刻登出，HA 主機沒有留下登入。Podman 換到這個底層後，它的 brand.cjs 會發現底層已經是這 4 個檔，只檢查、不再替換。
+
+### 清掉測試留下的機器人限制（同日）
+
+Podman 線轉達 owner 的要求：清掉測試時留在機器人上的限制。Podman 的機器人因為測試時設的工具白名單，叫不到新加的 MCP 工具。HA 唯讀查了原 HA：
+- 幕僚長 woowtechbot 全是預設值，沒有限制。
+- 沒有測試用的模型供應商（`openaiCompat` 是空的），`llm_gw_enabled` 關閉。
+- 登入名單只有 1 位管理員，沒有測試信箱。
+- 新機器人預設值是空的，安全底線關閉，沒有暫停或扣住的機器人。
+- 兩個 HA 測試機器人（`android-qa-ha-20261126`、`HA R7 通知測試`）建立時帶了限制，至今都還在：
+  - 工具白名單只有 `native:*`（R7 另有 `mcp:ogb:*`）。
+  - `composio`、`helperModel`、瀏覽器關閉，`computer: off`。
+  - `mcpServers: []`，意思是不能用任何 MCP 伺服器。
+- 我第一次要改時被自動模式擋下，owner 選了「清掉限制、保留機器人」。
+
+在所有機器人閒置時，經本機管理介面把兩個測試機器人改成和幕僚長一樣：
+- 不設工具白名單。
+- `composio`、`helperModel`、瀏覽器打開，`computer` 為自動。
+- `mcpServers` 不設，也就是可用所有已啟用的 MCP 伺服器。
+
+名字、顏色、模型都沒改；android-qa 的「先詢問再執行」也照舊。前後值都記在證據檔裡。
+
 見[證據](validation/installed-ha-rc26-20261129.json)。
 
 ## 2026-11-29 rc.25 泡泡頭盔頭像與 458 句繁中

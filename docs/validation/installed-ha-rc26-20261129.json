@@ -336,6 +336,107 @@
         "logo": "0f381534… (new)",
         "infoIconLogo": true
       }
+    },
+    "ghcr": {
+      "reference": "ghcr.io/woowtech/amd64-woowtechbot:0.1.7-rc.26",
+      "manifestDigest": "sha256:db5a71e1a3e175dca72c1c3df097ac566cdbfead5d11302e448da1962baed734",
+      "configDigest": "sha256:15726ba475b78537a8e3468324c82623b76ecc61a04ed1faacfea2688fa4c5f1",
+      "pushedFrom": "HA host with owner consent (2026-11-29); docker logout right after, no saved login left"
     }
+  },
+  "testLimitCleanup": {
+    "request": "Podman line relayed the owner (2026-11-29): remove settings test runs left on bots; owner chose: clear the limits, keep the bots",
+    "checked": {
+      "bots": 3,
+      "openaiCompat": "empty",
+      "llm_gw_enabled": false,
+      "signInAdmins": 1,
+      "signInMembers": 0,
+      "newBotsDefaults": {},
+      "safetyFloor": "off",
+      "heldOrPausedBots": 0,
+      "toolGroups": "available groups computed from the instance (data, pages), not a test limit"
+    },
+    "before": [
+      {
+        "id": "e6763931",
+        "name": "android-qa-ha-20261126",
+        "toolScope": {
+          "allow": [
+            "native:*"
+          ]
+        },
+        "composio": false,
+        "helperModel": false,
+        "browser": false,
+        "computer": "off",
+        "mcpServers": [],
+        "approvalMode": "ask"
+      },
+      {
+        "id": "78b7b703",
+        "name": "HA R7 通知測試",
+        "toolScope": {
+          "allow": [
+            "native:*",
+            "mcp:ogb:*"
+          ]
+        },
+        "composio": false,
+        "helperModel": false,
+        "browser": false,
+        "computer": "off",
+        "mcpServers": [],
+        "approvalMode": "full"
+      },
+      {
+        "id": "43e54ca3",
+        "name": "woowtechbot",
+        "toolScope": null,
+        "composio": null,
+        "helperModel": null,
+        "browser": null,
+        "computer": null,
+        "mcpServers": null,
+        "approvalMode": "full"
+      }
+    ],
+    "after": [
+      {
+        "id": "e6763931",
+        "name": "android-qa-ha-20261126",
+        "toolScope": null,
+        "composio": true,
+        "helperModel": true,
+        "browser": true,
+        "computer": null,
+        "mcpServers": null,
+        "approvalMode": "ask"
+      },
+      {
+        "id": "78b7b703",
+        "name": "HA R7 通知測試",
+        "toolScope": null,
+        "composio": true,
+        "helperModel": true,
+        "browser": true,
+        "computer": null,
+        "mcpServers": null,
+        "approvalMode": "full"
+      },
+      {
+        "id": "43e54ca3",
+        "name": "woowtechbot",
+        "toolScope": null,
+        "composio": null,
+        "helperModel": null,
+        "browser": null,
+        "computer": null,
+        "mcpServers": null,
+        "approvalMode": "full"
+      }
+    ],
+    "changed": "two test bots only: toolScope null, composio true, helperModel true, browser true, computer null (Auto), mcpServers null (every enabled server); loopback PATCH with every bot idle",
+    "kept": "chief of staff untouched (already default); approval mode ask on android-qa; test bot models; names, colours"
   }
 }
