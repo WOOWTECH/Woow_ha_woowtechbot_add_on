@@ -16,6 +16,12 @@ node --check scripts/test-candidate-document-read.mjs
 node --check scripts/test-installed-engine-application.cjs
 python3 -m py_compile scripts/prepare-store-distribution.py
 node --check addon/launcher.cjs
+node --check addon/pairing-audit.cjs
+node --test addon/test-pairing-audit.cjs
+node --check addon/pairing-observer.cjs
+node --test addon/test-pairing-observer.cjs
+node --check scripts/test-candidate-pairing-audit.cjs
+bash -n scripts/test-candidate-pairing-audit.sh
 node --check addon/android-push-settings.cjs
 node --test addon/test-android-push-settings.cjs
 node --check addon/server-name.cjs

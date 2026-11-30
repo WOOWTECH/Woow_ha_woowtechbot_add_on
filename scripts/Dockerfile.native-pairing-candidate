@@ -1,0 +1,7 @@
+ARG BASE_IMAGE=ghcr.io/woowtech/amd64-woowtechbot@sha256:07acf41da71759b6243f9bd356da72794f3d179330fdb0416efde1c50dcddb26
+FROM ${BASE_IMAGE}
+USER root
+COPY --chown=maus:maus index.js /app/dist-server/index.js
+COPY launcher.cjs pairing-audit.cjs pairing-observer.cjs /opt/omb-addon/
+LABEL io.woowtech.validation-candidate="native-push-audio-pairing-audit" \
+      org.opencontainers.image.description="Isolated validation overlay; not a released HA update"
