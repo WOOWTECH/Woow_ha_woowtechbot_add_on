@@ -2,6 +2,8 @@
 
 Derived from OpenMausBot v0.1.169, commit b832de78c43c8d76e92d6f50fb1a8d33be364480.
 
+- 0.1.7-rc.29: use woowtech brand blue #6183FC for the shared bubble helmet favicon, PWA icons, iPhone icon and HA store icon/logo. PaaS and Podman use the same artwork. Web and store backgrounds stay transparent; iPhone keeps its white square.
+
 - 0.1.7-rc.28: the HA phone QR encodes the configured public /pair#code link
   accepted by the woowtech scanner. The explicit Open App action keeps the
   legacy invitation, and manual pairing uses the same single-use code.
