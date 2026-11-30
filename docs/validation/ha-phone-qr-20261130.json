@@ -213,6 +213,50 @@
         "cleanup_session": true,
         "cleanup_pair": true,
         "ended": "2026-11-30T05:58:41.875Z"
+      },
+      "rendered_viewports": {
+        "site": "ha",
+        "scope": "Live HTTPS app in isolated Chromium container; DOM activation; real rendering and resize; no configuration saves",
+        "pages": [],
+        "checks": {
+          "pair_form": true,
+          "logout": true,
+          "logout_refused": true
+        },
+        "browser": "Chrome/158.0.8127.36",
+        "viewports": [
+          {
+            "width": 1440,
+            "scroll": 1440,
+            "mirror": 840,
+            "textarea": 840,
+            "screenshot_captured": true
+          },
+          {
+            "width": 390,
+            "scroll": 390,
+            "mirror": 198,
+            "textarea": 198,
+            "screenshot_captured": true
+          },
+          {
+            "width": 320,
+            "scroll": 320,
+            "mirror": 128,
+            "textarea": 128,
+            "screenshot_captured": true
+          },
+          {
+            "width": 1440,
+            "scroll": 1440,
+            "mirror": 840,
+            "textarea": 840,
+            "screenshot_captured": true
+          }
+        ],
+        "complete": true,
+        "time": "2026-11-30T06:05:22.229Z",
+        "cleanup_session": true
       }
     },
     "paas": {
@@ -381,6 +425,50 @@
         "cleanup_session": true,
         "cleanup_pair": true,
         "ended": "2026-11-30T05:58:38.439Z"
+      },
+      "rendered_viewports": {
+        "site": "paas",
+        "scope": "Live HTTPS app in isolated Chromium container; DOM activation; real rendering and resize; no configuration saves",
+        "pages": [],
+        "checks": {
+          "pair_form": true,
+          "logout": true,
+          "logout_refused": true
+        },
+        "browser": "Chrome/158.0.8127.36",
+        "viewports": [
+          {
+            "width": 1440,
+            "scroll": 1440,
+            "mirror": 840,
+            "textarea": 840,
+            "screenshot_captured": true
+          },
+          {
+            "width": 390,
+            "scroll": 390,
+            "mirror": 198,
+            "textarea": 198,
+            "screenshot_captured": true
+          },
+          {
+            "width": 320,
+            "scroll": 320,
+            "mirror": 128,
+            "textarea": 128,
+            "screenshot_captured": true
+          },
+          {
+            "width": 1440,
+            "scroll": 1440,
+            "mirror": 840,
+            "textarea": 840,
+            "screenshot_captured": true
+          }
+        ],
+        "complete": true,
+        "time": "2026-11-30T06:05:51.851Z",
+        "cleanup_session": true
       }
     }
   },
@@ -394,5 +482,5 @@
     "complete three-edition page/button/settings persistence parity",
     "customer clean install/update/rollback"
   ],
-  "local_rendering_limit": "Local Chromium pointer stability/screenshot stalled; viewport resize produced a stale mention mirror. This observation is not yet a confirmed product layout defect."
+  "local_rendering_limit": "Local Chromium failed to render frames reliably and left a stale mention mirror during resize. Rechecked both live services in isolated Chrome 158: actual frames/screenshots at 1440,390,320,1440; mirror matched textarea and no horizontal overflow. Local observation was a harness artifact, not a confirmed product bug."
 }

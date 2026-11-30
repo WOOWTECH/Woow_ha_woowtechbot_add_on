@@ -35,6 +35,8 @@ HA 管理入口原本把上游的 `inviteUrl` 畫成 QR。今天從 HA、PaaS �
 | 配對頁排版 | 320、360、1440 像素無橫向溢出 | HA 專用配對頁 |
 | HA／PaaS 公開登入 | 真瀏覽器配對表單、碼不可重用、登出後拒絕存取 | 每站自己的短效測試 session，已清理 |
 | HA／PaaS 權杖 | 真實等待至少 61 秒；到期碼／token、登出舊 token、管理員撤銷均拒絕 | 伺服器存取 token；不是 FCM token |
+| HA／PaaS 六個設定頁 | 手機與裝置、AI、Vault、匯入匯出、成員、外觀的頁名與內容符合 | 真 Chromium DOM 操作；未改設定或驗全部按鈕 |
+| HA／PaaS 主畫面縮放 | 隔離 Chrome 158 真實產生畫面與截圖，1440→390→320→1440 均無溢出 | 已排除本機 Chromium 停幀造成的 mirror 假象 |
 | HA／PaaS CSV | 上傳 201、同 uploadId 重試同檔、下載位元組一致、未授權拒絕、刪除後 404 | 合成繁中/BOM/逗號/引號/跨行 CSV；不是手機選檔或分享 |
 
 隔離容器使用 `--network none`，只在自己的 network namespace 設定
