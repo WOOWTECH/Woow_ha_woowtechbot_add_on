@@ -372,5 +372,46 @@
     "healthy": true,
     "no_oom": true,
     "zero_restarts": true
+  },
+  "installedCsv": {
+    "site": "ha",
+    "scope": "Live authenticated CSV upload/download; synthetic file; no message sent; not native Android picker/share",
+    "checks": {
+      "upload": true,
+      "retry_same_file": true,
+      "download": true,
+      "exact_utf8_bom_quotes_multiline": true,
+      "private_no_store": true,
+      "unauthenticated_denied": true,
+      "delete_own_unused": true,
+      "deleted_file_404": true
+    },
+    "complete": true,
+    "session_cleanup": true,
+    "pair_cleanup": true,
+    "time": "2026-11-30T06:51:27.365Z"
+  },
+  "installedAccessToken": {
+    "site": "ha",
+    "started": "2026-11-30T06:51:27.453Z",
+    "scope": "Live public HTTPS API; actual wall clock expiry; short-lived test tokens; not Android FCM token lifecycle",
+    "checks": {
+      "initial_token_accepted": true,
+      "logout_old_token_denied": true,
+      "admin_revocation_old_token_denied": true,
+      "cancelled_pair_denied": true,
+      "expired_pair_denied": true,
+      "expired_token_denied": true,
+      "expired_auth_no_store": true
+    },
+    "complete": true,
+    "wall_clock_wait_ms": 61464,
+    "cleanup": true,
+    "ended": "2026-11-30T06:52:48.205Z"
+  },
+  "baseProvenance": {
+    "base_rootfs_layers_preserved": true,
+    "added_layers": 2,
+    "runtime_config_unchanged": true
   }
 }
