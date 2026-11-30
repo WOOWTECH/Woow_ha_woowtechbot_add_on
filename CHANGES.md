@@ -2,6 +2,11 @@
 
 Derived from OpenMausBot v0.1.169, commit b832de78c43c8d76e92d6f50fb1a8d33be364480.
 
+- Unreleased: the HA phone QR encodes the configured public /pair#code link
+  accepted by the woowtech scanner. The explicit Open App action keeps the
+  legacy invitation, and manual pairing uses the same single-use code.
+  See docs/phone-qr-acceptance-20261130.md for candidate and live evidence.
+
 - 0.1.7-rc.27 takes the bubble helmet off its white tile (owner 2026-11-29:
   "favicon圖例都要去用去背的", like the website's avatars): the browser tab,
   About and Settings, the web manifest and the add-on store's icon.png and
