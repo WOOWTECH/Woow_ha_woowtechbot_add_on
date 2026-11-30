@@ -1,0 +1,297 @@
+{
+  "counterAndObserver": {
+    "scope": "network-none synthetic HA candidate",
+    "phoneTested": false,
+    "checks": {
+      "server_ready": true,
+      "observer_arms_without_creating_pairing": true,
+      "observer_baseline_with_new_invitation": true,
+      "idle_and_owner_invitation_zero_received_posts": true,
+      "idle_invitation_still_pending": true,
+      "idle_session_set_unchanged": true,
+      "joint_observer_idle_zero_posts_and_sets_match": true,
+      "observer_still_requires_app_and_positive_control": true,
+      "observer_fresh_positive_control_arm": true,
+      "observer_positive_control_baseline": true,
+      "actual_auth_pair_exchange_succeeded": true,
+      "positive_control_exactly_one_received_post": true,
+      "auth_pair_path_counted": true,
+      "joint_observer_successful_positive_control": true,
+      "used_code_rejected": true,
+      "rejected_reuse_also_counted": true,
+      "actual_alias_exchange_succeeded": true,
+      "alias_path_counted": true,
+      "untrusted_ingress_rejected": true,
+      "denied_ingress_also_counted": true,
+      "four_received_posts_total": true,
+      "audit_snapshot_not_public": true,
+      "private_socket_permissions": true,
+      "snapshot_excludes_credentials": true
+    },
+    "delta": {
+      "schemaVersion": 1,
+      "uninterrupted": true,
+      "receivedExchangePosts": 4,
+      "byEntry": {
+        "public": {
+          "/api/auth/pair": 2,
+          "/api/pair": 1
+        },
+        "ingress": {
+          "/api/auth/pair": 1,
+          "/api/pair": 0
+        }
+      },
+      "scope": "ha_public_and_ingress_edges",
+      "provesAppDidNotSend": false
+    },
+    "complete": true,
+    "finishedAt": "2026-11-30T13:00:13.876Z"
+  },
+  "nativeBearer": {
+    "version": "rc.28 + unreleased native push candidate",
+    "scope": "rc.28 release image with rebuilt server index mounted read-only; network-none synthetic data/provider",
+    "checks": {
+      "unpaired_bots_denied": true,
+      "pending_probe_does_not_redeem": true,
+      "no_exchange_session_set_unchanged": true,
+      "pair_returns_bearer_and_session": true,
+      "used_pair_no_longer_pending": true,
+      "used_pair_rejected": true,
+      "bearer_session_accepted": true,
+      "bearer_bots_200": true,
+      "sse_http_200": true,
+      "sse_content_type": true,
+      "bearer_message_post_202": true,
+      "bearer_history_has_synthetic_reply": true,
+      "local_provider_called": true,
+      "sse_delivers_synthetic_reply": true,
+      "replay_http_200": true,
+      "sse_last_event_id_resumed": true,
+      "sse_replay_delivers_reply": true,
+      "push_bearer_rejected_403": true,
+      "native_contract_advertised": true,
+      "native_bearer_device_get_200": true,
+      "native_wrong_environment_409": true,
+      "native_disabled_relay_503": true,
+      "logged_out_bearer_rejected": true
+    },
+    "observations": {
+      "sessionVia": "bearer",
+      "pushAdvertisedAuth": "cookie",
+      "pushAdvertisedPath": "/api/woowtech/android-push/device",
+      "messagePostStatus": 202,
+      "sseKinds": [
+        "hello",
+        "bot",
+        "message",
+        "message.patch",
+        "runtime",
+        "notify"
+      ],
+      "pushBearerStatus": 403,
+      "pushBearerError": "android_push_forbidden"
+    },
+    "nativePhoneTested": false,
+    "complete": true,
+    "finishedAt": "2026-11-30T13:00:22.948Z"
+  },
+  "audioAttachments": {
+    "scope": "Isolated rc.28 audio upload/download/range; no phone",
+    "formats": {
+      "wav": {
+        "uploadStatus": 201,
+        "downloadStatus": 200,
+        "mime": "audio/wav",
+        "exactBytes": true,
+        "noStore": true,
+        "rangeStatus": 206,
+        "rangeExact": true,
+        "unauthDenied": true,
+        "deleteStatus": 200
+      },
+      "mp3": {
+        "uploadStatus": 201,
+        "downloadStatus": 200,
+        "mime": "audio/mpeg",
+        "exactBytes": true,
+        "noStore": true,
+        "rangeStatus": 206,
+        "rangeExact": true,
+        "unauthDenied": true,
+        "deleteStatus": 200
+      },
+      "m4a": {
+        "uploadStatus": 201,
+        "downloadStatus": 200,
+        "mime": "audio/mp4",
+        "exactBytes": true,
+        "noStore": true,
+        "rangeStatus": 206,
+        "rangeExact": true,
+        "unauthDenied": true,
+        "deleteStatus": 200
+      },
+      "ogg": {
+        "uploadStatus": 201,
+        "downloadStatus": 200,
+        "mime": "audio/ogg",
+        "exactBytes": true,
+        "noStore": true,
+        "rangeStatus": 206,
+        "rangeExact": true,
+        "unauthDenied": true,
+        "deleteStatus": 200
+      },
+      "flac": {
+        "uploadStatus": 201,
+        "downloadStatus": 200,
+        "mime": "audio/flac",
+        "exactBytes": true,
+        "noStore": true,
+        "rangeStatus": 206,
+        "rangeExact": true,
+        "unauthDenied": true,
+        "deleteStatus": 200
+      },
+      "aac": {
+        "uploadStatus": 201,
+        "downloadStatus": 200,
+        "mime": "audio/aac",
+        "exactBytes": true,
+        "noStore": true,
+        "rangeStatus": 206,
+        "rangeExact": true,
+        "unauthDenied": true,
+        "deleteStatus": 200
+      },
+      "opus": {
+        "uploadStatus": 201,
+        "downloadStatus": 200,
+        "mime": "audio/opus",
+        "exactBytes": true,
+        "noStore": true,
+        "rangeStatus": 206,
+        "rangeExact": true,
+        "unauthDenied": true,
+        "deleteStatus": 200
+      }
+    },
+    "productionPairingCreated": false,
+    "complete": true
+  },
+  "provenance": {
+    "baseImage": "sha256:447bffad2b5014ba0adab4dd9d37bcd1536b04efbfb07f45f5b43e086bf61b2d",
+    "network": "none",
+    "disposableData": true,
+    "files": {
+      "pairing-audit-fixture.cjs": "44fb118d90261ab9bd0794429db2d65541464ef2556d6db4a66220d91a35380a",
+      "native-bearer-fixture.cjs": "be14d269d190486e932d2527da2553408ce7d1949e45c1d5f61e882ca066173f",
+      "audio-download-fixture.cjs": "06bd7eb600e40f3496633c5be0a6b18830757db6b99376bcb9d3dd2f0a1bc266",
+      "index.js": "d0501e0cf4073362a882a7faf4f1ea2df1008bacea3db9c6c13fd34f28facb5b",
+      "launcher.cjs": "6477c4c55c896e980435f3692714cf88c0b1668050a018987d3ffe072f2d1e7f",
+      "pairing-audit.cjs": "d303af377e283268145b9bfdc330c8819426bcd3f64fca0fed07abb99e3ab3b9",
+      "pairing-observer.cjs": "2572534fb90d5fd92a80839f04a3d004aae85f1ef45da93e83b96bfad40ec585"
+    }
+  },
+  "cleanup": {
+    "removed": true,
+    "oomKilled": false,
+    "productionPairingCreated": false,
+    "phoneOperated": false
+  },
+  "localChecks": {
+    "nodeTests": 317,
+    "nodeFailures": 0,
+    "proxyIntegration": "passed",
+    "pythonAndDistribution": "passed",
+    "pinnedUpstream": "b832de78c43c8d76e92d6f50fb1a8d33be364480"
+  },
+  "deviceReadiness": {
+    "controlHostTrustedHttpsVerified": true,
+    "ipadTrustedHttpsReachabilityVerified": false,
+    "ipadSignedInstalledBuildReady": false,
+    "slotAgreed": false,
+    "safeInvitationDisplayAgreed": false,
+    "productionChanged": false,
+    "temporaryTestEndpointRunning": false
+  },
+  "candidateImage": {
+    "imageId": "sha256:f9c07fcce17af815c974c1d90af81c5bb204d235524b0ba32239c2364ec4f0e0",
+    "localTag": "woowtechbot-ha-pairing-audit:20261130",
+    "candidateLabel": "native-push-audio-pairing-audit",
+    "published": false,
+    "deployed": false,
+    "realImageHarness": {
+      "scope": "network-none synthetic HA candidate",
+      "phoneTested": false,
+      "checks": {
+        "server_ready": true,
+        "observer_arms_without_creating_pairing": true,
+        "observer_baseline_with_new_invitation": true,
+        "idle_and_owner_invitation_zero_received_posts": true,
+        "idle_invitation_still_pending": true,
+        "idle_session_set_unchanged": true,
+        "joint_observer_idle_zero_posts_and_sets_match": true,
+        "observer_still_requires_app_and_positive_control": true,
+        "observer_fresh_positive_control_arm": true,
+        "observer_positive_control_baseline": true,
+        "actual_auth_pair_exchange_succeeded": true,
+        "positive_control_exactly_one_received_post": true,
+        "auth_pair_path_counted": true,
+        "joint_observer_successful_positive_control": true,
+        "used_code_rejected": true,
+        "rejected_reuse_also_counted": true,
+        "actual_alias_exchange_succeeded": true,
+        "alias_path_counted": true,
+        "untrusted_ingress_rejected": true,
+        "denied_ingress_also_counted": true,
+        "four_received_posts_total": true,
+        "audit_snapshot_not_public": true,
+        "private_socket_permissions": true,
+        "snapshot_excludes_credentials": true
+      },
+      "delta": {
+        "schemaVersion": 1,
+        "uninterrupted": true,
+        "receivedExchangePosts": 4,
+        "byEntry": {
+          "public": {
+            "/api/auth/pair": 2,
+            "/api/pair": 1
+          },
+          "ingress": {
+            "/api/auth/pair": 1,
+            "/api/pair": 0
+          }
+        },
+        "scope": "ha_public_and_ingress_edges",
+        "provesAppDidNotSend": false
+      },
+      "complete": true,
+      "finishedAt": "2026-11-30T13:01:46.053Z"
+    }
+  },
+  "privateHttpsProbe": {
+    "scope": "private tailnet HTTPS connectivity probe; no pairing created",
+    "phoneOperated": false,
+    "ipadConnectivityVerified": false,
+    "certificateVerificationDisabled": false,
+    "checks": {
+      "ssh_forward_reaches_candidate": true,
+      "trusted_https_health_200": true,
+      "unpaired_bots_denied": true,
+      "private_counter_not_exposed": true,
+      "existing_https_handlers_preserved": true,
+      "only_public_edge_bound_to_loopback": true
+    },
+    "imageId": "sha256:f9c07fcce17af815c974c1d90af81c5bb204d235524b0ba32239c2364ec4f0e0",
+    "complete": true,
+    "cleanup": {
+      "testContainerRemoved": true,
+      "temporaryHttpsRemoved": true,
+      "existingServeConfigRestored": true,
+      "tunnelsStopped": true
+    }
+  }
+}

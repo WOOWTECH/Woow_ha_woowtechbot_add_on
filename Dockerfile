@@ -25,6 +25,7 @@ COPY addon/auth-cache.cjs addon/publication-settings.cjs addon/published-edge.cj
 COPY addon/admin-email.cjs addon/ha-admin.cjs addon/pairing-portal.cjs addon/qr.cjs /opt/omb-addon/
 COPY addon/mail-settings.cjs /opt/omb-addon/
 COPY addon/android-push-settings.cjs addon/server-name.cjs /opt/omb-addon/
+COPY addon/pairing-audit.cjs addon/pairing-observer.cjs /opt/omb-addon/
 COPY addon/managed-mcp.cjs addon/odoo-mcp-settings.cjs addon/odoo-mcp-readonly.mjs /opt/omb-addon/
 COPY addon/pairing-ui /opt/omb-addon/pairing-ui
 COPY addon/vendor /opt/omb-addon/vendor

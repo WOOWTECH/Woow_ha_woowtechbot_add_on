@@ -13,6 +13,7 @@ const { publicationSettings, managementOriginAllowed } = require('./publication-
 const { createPublishedEdge } = require('./published-edge.cjs');
 const { androidPushSettings } = require('./android-push-settings.cjs');
 const { serverName } = require('./server-name.cjs');
+const { createPairingAudit, createAuditServer } = require('./pairing-audit.cjs');
 
 function start() {
   const options = JSON.parse(fs.readFileSync('/data/options.json', 'utf8'));
@@ -52,6 +53,13 @@ function start() {
   const seedStatus = seedAdminEmail({ dataDir: statePath, email: options.first_admin_email }).status;
   const mainSocket = path.join(run, 'http.sock');
   const hookSocket = path.join(run, 'hooks.sock');
+  const pairingAudit = createPairingAudit();
+  const auditServer = createAuditServer(pairingAudit);
+  const auditSocket = path.join(run, 'pairing-audit.sock');
+  auditServer.listen(auditSocket, () => {
+    try { fs.chmodSync(auditSocket, 0o600); }
+    catch { auditServer.close(); console.error('pairing audit unavailable'); }
+  });
   const childEnvironment = { ...process.env };
   delete childEnvironment.WOOWTECHBOT_MANAGED_MCP_JSON;
   delete childEnvironment.WOOWTECH_ANDROID_PUSH;
@@ -84,6 +92,7 @@ function start() {
   function createEdge(isIngress) {
   const allowed = req => !isIngress || req.socket.remoteAddress === '172.30.32.2' || req.socket.remoteAddress === '::ffff:172.30.32.2';
   const edge = http.createServer((req, res) => {
+    pairingAudit.observe(req, isIngress ? 'ingress' : 'public');
     const reject = status => { res.writeHead(status, rewriteAuthCacheHeaders({ 'cache-control': 'no-store' }, req.url)); res.end(); };
     if (!allowed(req) || !managementOriginAllowed(req.headers, publication)) { reject(403); return; }
     const prefix = isIngress ? trustedIngressRequest(req, configuredIngressOrigin) : null;
@@ -125,6 +134,7 @@ function start() {
     }
   });
   edge.on('upgrade', (req, client, head) => {
+    pairingAudit.observe(req, isIngress ? 'ingress' : 'public');
     if (!allowed(req) || !managementOriginAllowed(req.headers, publication)) { client.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n'); return; }
     if (isIngress && !trustedIngressRequest(req, configuredIngressOrigin)) { client.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n'); return; }
     if (publication && req.url.startsWith('/published/')) { client.end('HTTP/1.1 404 Not Found\r\nConnection: close\r\n\r\n'); return; }
@@ -158,6 +168,7 @@ function start() {
     stopping = true;
     edge.close();
     ingress.close();
+    auditServer.close();
     if (published) published.close();
     child.kill(signal);
     setTimeout(() => child.kill('SIGKILL'), 25000).unref();
@@ -175,11 +186,13 @@ function start() {
   });
   edge.on('error', error => { console.error('edge:', error.message); process.exitCode = 1; stop('SIGTERM'); });
   ingress.on('error', error => { console.error('ingress:', error.message); process.exitCode = 1; stop('SIGTERM'); });
+  auditServer.on('error', () => { console.error('pairing audit unavailable'); auditServer.close(); });
   if (published) published.on('error', error => { console.error('published:', error.message); process.exitCode = 1; stop('SIGTERM'); });
-  child.on('error', error => { console.error('server:', error.message); edge.close(); ingress.close(); if (published) published.close(); process.exitCode = 1; });
+  child.on('error', error => { console.error('server:', error.message); edge.close(); ingress.close(); auditServer.close(); if (published) published.close(); process.exitCode = 1; });
   child.on('exit', code => {
     edge.close();
     ingress.close();
+    auditServer.close();
     if (published) published.close();
     fs.rmSync(run, { recursive: true, force: true });
     process.exit(stopping ? (process.exitCode || 0) : (code || 1));

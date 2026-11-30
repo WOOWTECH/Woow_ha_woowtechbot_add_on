@@ -47,6 +47,7 @@ async function main() {
   source = source.replace("const { parseManagedMcp, syncManagedMcpWhenReady } = require('./managed-mcp.cjs');",
       "const parseManagedMcp = () => []; const syncManagedMcpWhenReady = async () => [];")
     .replace("  ingress.listen(8099, '0.0.0.0');", "  globalThis.testIngress = ingress; ingress.listen(0, '127.0.0.1');")
+    .replace('const auditServer = createAuditServer(pairingAudit);', 'const auditServer = createAuditServer(pairingAudit); globalThis.testAuditServer = auditServer; globalThis.testPairingAudit = pairingAudit;')
     .replace("const { spawn, execFileSync } = require('node:child_process');", 'const spawn = fakeSpawn; const execFileSync = () => { throw new Error("unexpected ownership repair in mock test"); };')
     .replace("JSON.parse(fs.readFileSync('/data/options.json', 'utf8'))", "({public_url: 'https://example.test', ingress_origin: 'https://ha.example.test'})")
     .replace("fs.readFileSync('/etc/passwd', 'utf8')", "'maus:x:1000:1000::/data:/bin/sh'")
@@ -162,7 +163,37 @@ async function main() {
     const c = net.connect(ctx.testIngress.address().port, '127.0.0.1', () => c.write('GET /ws HTTP/1.1\r\nHost: example.test\r\nConnection: Upgrade\r\nUpgrade: test\r\nX-Forwarded-For: 172.30.32.2\r\n\r\n'));
     let data = ''; c.on('data', d => data += d); c.on('end', () => { try { assert.match(data, /^HTTP\/1\.1 403/); resolve(); } catch (e) { reject(e); } }); c.on('error', reject);
   });
-  console.log('PASS: main and webhook sockets, bearer and header handling, WebSocket, ingress allow/deny');
+  const { compareSnapshots, readSnapshot } = require('./pairing-audit.cjs');
+  const beforeAudit = await readSnapshot(ctx.testAuditServer.address());
+  const post = (targetPort, route, headers = {}, localAddress) => new Promise((resolve, reject) => {
+    const req = http.request({ host: '127.0.0.1', port: targetPort, method: 'POST', path: route,
+      headers, ...(localAddress ? { localAddress } : {}) }, res => { res.resume(); res.on('end', () => resolve(res.statusCode)); });
+    req.on('error', reject); req.end('{"code":"fixture-secret"}');
+  });
+  await post(port, '/api/auth/pair?code=fixture-query');
+  await post(port, '/api/auth/pair');
+  await post(port, '/api/pair');
+  await post(ctx.testIngress.address().port, '/api/pair',
+    { host: 'ha.example.test', 'x-ingress-path': '/api/hassio_ingress/test-token' }, '127.0.0.2');
+  assert.equal(await post(ctx.testIngress.address().port, '/api/auth/pair'), 403);
+  const afterAudit = await readSnapshot(ctx.testAuditServer.address());
+  const auditDelta = compareSnapshots(beforeAudit, afterAudit);
+  assert.equal(auditDelta.receivedExchangePosts, 5);
+  assert.equal(auditDelta.byEntry.public['/api/auth/pair'], 2);
+  assert.equal(auditDelta.byEntry.ingress['/api/auth/pair'], 1);
+  assert.doesNotMatch(JSON.stringify(afterAudit), /fixture-secret|fixture-query|test-token/);
+  const publicSnapshot = await raw(port, '/snapshot');
+  assert.doesNotMatch(publicSnapshot.body, /generation|schemaVersion|receivedExchangePosts/);
+  await new Promise((resolve, reject) => {
+    const client = net.connect(port, '127.0.0.1', () => client.write('POST /api/pair HTTP/1.1\r\nHost: example.test\r\nConnection: Upgrade\r\nUpgrade: test\r\nContent-Length: 0\r\n\r\n'));
+    let received = '';
+    client.on('data', chunk => { received += chunk; if (received.includes('101 Switching Protocols')) { client.destroy(); resolve(); } });
+    client.on('error', reject);
+  });
+  assert.equal(compareSnapshots(afterAudit, await readSnapshot(ctx.testAuditServer.address())).byEntry.public['/api/pair'], 1);
+  console.log('PASS: proxy, WebSocket, ingress allow/deny and six received pairing POSTs including rejection/retry/upgrade');
+  ctx.testAuditServer.closeAllConnections();
+  ctx.testAuditServer.close();
   ctx.testIngress.closeAllConnections();
   ctx.testIngress.close();
   ctx.testEdge.closeAllConnections();

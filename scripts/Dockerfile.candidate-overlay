@@ -7,4 +7,5 @@ COPY --chown=maus:maus dist-server /app/dist-server
 COPY --chown=maus:maus dist /app/dist
 COPY --chown=maus:maus skills /app/skills
 COPY addon/launcher.cjs addon/android-push-settings.cjs addon/server-name.cjs /opt/omb-addon/
+COPY addon/pairing-audit.cjs addon/pairing-observer.cjs /opt/omb-addon/
 LABEL io.hass.version="${BUILD_VERSION}" org.opencontainers.image.version="${BUILD_VERSION}"
