@@ -21,17 +21,19 @@ const PAAS_FILES = {
   "branding/assets/src/render-icons.sh": "dba6021d80126bdf33ee8fb19bb8ed810f0cbe0beeed9eb893cf6b7e7b296a58",
 };
 // The bubble helmet icons (owner 2026-11-29), which all three editions ship: byte for byte the files of
-// Woow_podman_woowtechbot e2f38936 image/rootfs/opt/woowtechbot-podman/brand/, drawn by its image/brand/make-icons.mjs.
+// Woow_podman_woowtechbot brand-blue-icons-20261201 image/rootfs/opt/woowtechbot-podman/brand/, drawn by its image/brand/make-icons.mjs.
 // Since rc.27 the helmet stands alone on a transparent background (owner: "favicon圖例都要去用去背的"); the iPhone
 // icon keeps its white square, because iOS fills transparent pixels with black. The SVG sources are the same
 // drawings: the transparent icon (the same file as app-icon.svg) and the full-bleed white square.
 const HELMET_ICON_FILES = {
-  "branding/assets/app-icon.svg": "72a72a6a16cbc3f94492fcfa151b8186c3279b005b570d8eb823ab1ce38c256a",
-  "branding/assets/app-icon-192.png": "fab3d0f4f8896961cb3222d85e1eb3346f2ce9e9f8d803e30c0c09ce518520e8",
-  "branding/assets/app-icon-512.png": "76e139269bcb2202723956e45a317bbf5bb49c736fe67fc992c74c8222359f81",
-  "branding/assets/apple-touch-icon.png": "0316ef5e3ec4d9b1d3ddf66b843834eee9a16795225aa4d72e59c532fb9d3a7f",
-  "branding/assets/woowtechbot-icon.svg": "72a72a6a16cbc3f94492fcfa151b8186c3279b005b570d8eb823ab1ce38c256a",
-  "branding/assets/src/tile-square.svg": "f82f0919d2d93883a919c83deee14a10d7d3454de6123256faaa25856a087af4",
+  "icon.png": "64cca20e214e34f1405be66995501506ae2864fb279fb285d66be4b8b099d31b",
+  "logo.png": "792ddd2eac191d518686cee4af78ae5fba2da98ad89d159f39d03be6430b4610",
+  "branding/assets/app-icon.svg": "4a991ddc765b7965f9a8ce2b5fd4ccaaf72af25e431a9fa1a20e0437d66d0d60",
+  "branding/assets/app-icon-192.png": "d9fbee8920207bb7785c687f420206e6d16f07d71cf8f0c583c336a2f51eb7a3",
+  "branding/assets/app-icon-512.png": "b72b2084d7653dff9b74d643fcbe6653cee2d986f7fe2c93abb01ee507da8e0e",
+  "branding/assets/apple-touch-icon.png": "20bc2578d17d24a762ac8e02999a4d53da4f3da8dc291a1a2605232927ca0a3b",
+  "branding/assets/woowtechbot-icon.svg": "4a991ddc765b7965f9a8ce2b5fd4ccaaf72af25e431a9fa1a20e0437d66d0d60",
+  "branding/assets/src/tile-square.svg": "968ea0f71d020cc3c97928349018f3d2f268d3981d3d96813a84745428f85e2a",
 };
 const ICONS = ["app-icon.svg", "app-icon-192.png", "app-icon-512.png", "apple-touch-icon.png"];
 
