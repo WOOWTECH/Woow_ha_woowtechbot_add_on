@@ -21,6 +21,10 @@ node --test addon/test-pairing-audit.cjs
 node --check addon/pairing-observer.cjs
 node --test addon/test-pairing-observer.cjs
 node --check scripts/test-candidate-pairing-audit.cjs
+node --check scripts/pairing-operator-action.cjs
+node --check scripts/pairing-operator-console.cjs
+node --test scripts/test-pairing-operator-console.cjs
+python3 -B scripts/test-pairing-operator-bridge.py
 bash -n scripts/test-candidate-pairing-audit.sh
 node --check addon/android-push-settings.cjs
 node --test addon/test-android-push-settings.cjs
