@@ -184,7 +184,14 @@ async function main() {
   assert.doesNotMatch(JSON.stringify(afterAudit), /fixture-secret|fixture-query|test-token/);
   const publicSnapshot = await raw(port, '/snapshot');
   assert.doesNotMatch(publicSnapshot.body, /generation|schemaVersion|receivedExchangePosts/);
-  console.log('PASS: proxy, WebSocket, ingress allow/deny and five received pairing POSTs including rejection/retry');
+  await new Promise((resolve, reject) => {
+    const client = net.connect(port, '127.0.0.1', () => client.write('POST /api/pair HTTP/1.1\r\nHost: example.test\r\nConnection: Upgrade\r\nUpgrade: test\r\nContent-Length: 0\r\n\r\n'));
+    let received = '';
+    client.on('data', chunk => { received += chunk; if (received.includes('101 Switching Protocols')) { client.destroy(); resolve(); } });
+    client.on('error', reject);
+  });
+  assert.equal(compareSnapshots(afterAudit, await readSnapshot(ctx.testAuditServer.address())).byEntry.public['/api/pair'], 1);
+  console.log('PASS: proxy, WebSocket, ingress allow/deny and six received pairing POSTs including rejection/retry/upgrade');
   ctx.testAuditServer.closeAllConnections();
   ctx.testAuditServer.close();
   ctx.testIngress.closeAllConnections();

@@ -46,7 +46,7 @@
       "provesAppDidNotSend": false
     },
     "complete": true,
-    "finishedAt": "2026-11-30T12:52:53.309Z"
+    "finishedAt": "2026-11-30T13:00:13.876Z"
   },
   "nativeBearer": {
     "version": "rc.28 + unreleased native push candidate",
@@ -94,7 +94,7 @@
     },
     "nativePhoneTested": false,
     "complete": true,
-    "finishedAt": "2026-11-30T12:53:02.201Z"
+    "finishedAt": "2026-11-30T13:00:22.948Z"
   },
   "audioAttachments": {
     "scope": "Isolated rc.28 audio upload/download/range; no phone",
@@ -189,7 +189,7 @@
       "native-bearer-fixture.cjs": "be14d269d190486e932d2527da2553408ce7d1949e45c1d5f61e882ca066173f",
       "audio-download-fixture.cjs": "06bd7eb600e40f3496633c5be0a6b18830757db6b99376bcb9d3dd2f0a1bc266",
       "index.js": "d0501e0cf4073362a882a7faf4f1ea2df1008bacea3db9c6c13fd34f28facb5b",
-      "launcher.cjs": "a08eb666a74c4c74ef25d02c59ef3439edc46761a32f904205ef316ca48993c6",
+      "launcher.cjs": "6477c4c55c896e980435f3692714cf88c0b1668050a018987d3ffe072f2d1e7f",
       "pairing-audit.cjs": "d303af377e283268145b9bfdc330c8819426bcd3f64fca0fed07abb99e3ab3b9",
       "pairing-observer.cjs": "2572534fb90d5fd92a80839f04a3d004aae85f1ef45da93e83b96bfad40ec585"
     }
@@ -208,13 +208,16 @@
     "pinnedUpstream": "b832de78c43c8d76e92d6f50fb1a8d33be364480"
   },
   "deviceReadiness": {
-    "trustedHttpsVerified": false,
+    "controlHostTrustedHttpsVerified": true,
+    "ipadTrustedHttpsReachabilityVerified": false,
     "ipadSignedInstalledBuildReady": false,
     "slotAgreed": false,
-    "productionChanged": false
+    "safeInvitationDisplayAgreed": false,
+    "productionChanged": false,
+    "temporaryTestEndpointRunning": false
   },
   "candidateImage": {
-    "imageId": "sha256:d3561dc5b2a31a27292fff529ae82029e3156d4e8283370697bfc651d6836b85",
+    "imageId": "sha256:f9c07fcce17af815c974c1d90af81c5bb204d235524b0ba32239c2364ec4f0e0",
     "localTag": "woowtechbot-ha-pairing-audit:20261130",
     "candidateLabel": "native-push-audio-pairing-audit",
     "published": false,
@@ -266,7 +269,29 @@
         "provesAppDidNotSend": false
       },
       "complete": true,
-      "finishedAt": "2026-11-30T12:56:51.366Z"
+      "finishedAt": "2026-11-30T13:01:46.053Z"
+    }
+  },
+  "privateHttpsProbe": {
+    "scope": "private tailnet HTTPS connectivity probe; no pairing created",
+    "phoneOperated": false,
+    "ipadConnectivityVerified": false,
+    "certificateVerificationDisabled": false,
+    "checks": {
+      "ssh_forward_reaches_candidate": true,
+      "trusted_https_health_200": true,
+      "unpaired_bots_denied": true,
+      "private_counter_not_exposed": true,
+      "existing_https_handlers_preserved": true,
+      "only_public_edge_bound_to_loopback": true
+    },
+    "imageId": "sha256:f9c07fcce17af815c974c1d90af81c5bb204d235524b0ba32239c2364ec4f0e0",
+    "complete": true,
+    "cleanup": {
+      "testContainerRemoved": true,
+      "temporaryHttpsRemoved": true,
+      "existingServeConfigRestored": true,
+      "tunnelsStopped": true
     }
   }
 }

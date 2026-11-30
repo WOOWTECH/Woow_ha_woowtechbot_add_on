@@ -7,7 +7,8 @@ production rc.28 does not contain these additions.
 ## What is measured
 
 The launcher counts POST requests matching `/api/auth/pair` and `/api/pair` before
-its ingress/origin checks. Rejected requests and repeated attempts therefore count.
+its ingress/origin checks. Rejected requests, repeated attempts and HTTP upgrade
+requests targeting those POST paths therefore count.
 URL matching uses the same WHATWG pathname normalization as the upstream server.
 The four counters retain no URL, query, source IP, header, body, invitation,
 device, session or token. GET requests and invitation creation do not count.
@@ -93,8 +94,17 @@ image and mounted candidate file hashes. The same combined application index
 passed native Bearer/chat/SSE checks and seven audio attachment formats. These
 are server-side fixture results, not iPad/POCO, real FCM, APNs, or listening tests.
 
+The same built candidate also passed a bounded private HTTPS probe from the HA
+control host: SSH forwarding to a dedicated disposable container, Tailscale Serve
+on a new port, normal certificate validation, unauthenticated bot denial and no
+public counter endpoint. Only the application's public edge was bound to a host
+loopback port; owner/HA ingress ports stayed private. Existing HTTPS handlers were
+preserved. The probe generated no invitation and removed its HTTPS handler, tunnel
+and container afterward. Its sanitized result is included in the validation JSON.
+
 At this handoff there is no agreed iPad slot, signed/installed iPad acceptance
-build, or verified private HTTPS path from that device. The tested network-none
-containers are removed after testing. They are not a reachable device environment.
-Provisioning a dedicated HTTPS origin and a safe local invitation display remains
-a prerequisite; do not substitute production or disable certificate verification.
+build, verified reachability from that device, or safe invitation display agreed
+with its operator. The control-host HTTPS probe does not establish those facts.
+Recreate the dedicated test environment only for an agreed window and verify the
+device's access to the private network. Do not substitute production or disable
+certificate verification. No fixture endpoint remains running after this handoff.

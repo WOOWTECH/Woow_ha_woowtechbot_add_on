@@ -56,7 +56,10 @@ function start() {
   const pairingAudit = createPairingAudit();
   const auditServer = createAuditServer(pairingAudit);
   const auditSocket = path.join(run, 'pairing-audit.sock');
-  auditServer.listen(auditSocket, () => fs.chmodSync(auditSocket, 0o600));
+  auditServer.listen(auditSocket, () => {
+    try { fs.chmodSync(auditSocket, 0o600); }
+    catch { auditServer.close(); console.error('pairing audit unavailable'); }
+  });
   const childEnvironment = { ...process.env };
   delete childEnvironment.WOOWTECHBOT_MANAGED_MCP_JSON;
   delete childEnvironment.WOOWTECH_ANDROID_PUSH;
@@ -131,6 +134,7 @@ function start() {
     }
   });
   edge.on('upgrade', (req, client, head) => {
+    pairingAudit.observe(req, isIngress ? 'ingress' : 'public');
     if (!allowed(req) || !managementOriginAllowed(req.headers, publication)) { client.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n'); return; }
     if (isIngress && !trustedIngressRequest(req, configuredIngressOrigin)) { client.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n'); return; }
     if (publication && req.url.startsWith('/published/')) { client.end('HTTP/1.1 404 Not Found\r\nConnection: close\r\n\r\n'); return; }
