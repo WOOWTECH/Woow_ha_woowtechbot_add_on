@@ -59,10 +59,7 @@ def main():
         '本專案使用 Apache-2.0，保留 LICENSE／NOTICE；'
         '基於 https://github.com/milind-soni/OpenMausBot，不代表上游背書。\n')
     (addon / 'DOCS.md').write_text((addon / 'README.md').read_text())
-    (addon / 'CHANGELOG.md').write_text(
-        f'# {lock["version"]}\n\n'
-        '修正兩個選填唯讀 MCP 閘道的 Node 絕對路徑啟動；'
-        '保留 HA Ingress、獨立網址、公司驗證碼代寄與完整工具。\n')
+    (addon / 'CHANGELOG.md').write_text((root / 'CHANGES.md').read_text())
     manifest = {str(p.relative_to(target)): hashlib.sha256(p.read_bytes()).hexdigest()
                 for p in sorted(target.rglob('*')) if p.is_file()}
     print(json.dumps({'kind': 'local_store_draft', 'published': False,

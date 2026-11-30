@@ -17,13 +17,14 @@ import secrets
 import time
 from datetime import datetime, timezone
 from pathlib import Path
-from urllib.parse import urlsplit
+from urllib.parse import quote, urlsplit
 from uuid import uuid4
 
 from playwright.sync_api import expect, sync_playwright
 
 ORIGIN = 'https://woowtech-ha.woowtech.io'
 CHROMIUM = os.environ.get('HA_UI_TEST_CHROMIUM') or None
+CDP_ENDPOINT = os.environ.get('HA_UI_TEST_CDP') or None
 SOURCE_DIR = Path(__file__).resolve().parents[1] / 'addon' / 'pairing-ui'
 # index.html currently links style.css (singular), not styles.css.
 ASSET_NAMES = ('app.js', 'style.css', 'index.html')
@@ -159,8 +160,9 @@ def run(expected_version, expected_hashes):
     backend = []
     asset_responses = []
     with sync_playwright() as p:
-        browser = p.chromium.launch(executable_path=CHROMIUM, headless=True,
-            args=['--disable-dev-shm-usage'])
+        browser = (p.chromium.connect_over_cdp(CDP_ENDPOINT) if CDP_ENDPOINT else
+                   p.chromium.launch(executable_path=CHROMIUM, headless=True,
+                                     args=['--disable-dev-shm-usage']))
         result['chromium_version'] = browser.version
         admin_context = browser.new_context(service_workers='block')
         fixture_context = browser.new_context(service_workers='block',
@@ -329,6 +331,10 @@ def run(expected_version, expected_hashes):
 
             stage = 'mint_and_values'
             first = mint()
+            public = api('status')['body']['publicUrl']
+            assert urlsplit(public).scheme == 'https'
+            assert first['externalUrl'] == public.rstrip('/') + '/pair#code=' + quote(first['code'], safe='')
+            result['checks']['scanner_compatible_public_pair_link'] = True
             checks = frame.evaluate(READ_CHECK)
             assert checks['existing_active_pending'] is True
             assert all(value is True for key, value in checks.items() if key != 'inactive_qr_absent')

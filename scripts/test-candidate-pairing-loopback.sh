@@ -6,11 +6,20 @@ root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)"
 image="${1:?exact base image required}"
 out="${2:?evidence directory required}"
 expected="${EXPECTED_IMAGE_ID:?record the immutable base image id}"
+use_image="${PAIRING_USE_IMAGE:-0}"
+[[ "$use_image" == 0 || "$use_image" == 1 ]]
+portal_mount=()
+candidate_version="${CANDIDATE_VERSION:-mounted-pairing-portal}"
 test "$(docker image inspect "$image" --format '{{.Id}}')" = "$expected"
 mkdir -p "$out"
 out=$(realpath "$out")
 hostroot="${PAIRING_HOST_ROOT:-$root}"
 hostout="${PAIRING_HOST_OUT:-$out}"
+if [[ "$use_image" == 0 ]]; then
+  portal_mount=(--mount "type=bind,src=$hostroot/addon/pairing-portal.cjs,dst=/opt/omb-addon/pairing-portal.cjs,readonly")
+else
+  candidate_version="$(docker image inspect "$image" --format '{{index .Config.Labels "io.hass.version"}}')"
+fi
 name="woow-pairing-loopback-$(date +%s)-$$"
 cleanup() {
   status=$?
@@ -28,7 +37,7 @@ trap cleanup EXIT
 docker run -d --name "$name" --network none --cap-add NET_ADMIN \
   --memory 3g --memory-swap 3g --cpus 2 --tmpfs /data:rw,size=512m \
   --add-host ha.test:172.30.32.2 --add-host openmausbot:127.0.0.1 \
-  --mount "type=bind,src=$hostroot/addon/pairing-portal.cjs,dst=/opt/omb-addon/pairing-portal.cjs,readonly" \
+  "${portal_mount[@]}" \
   --mount "type=bind,src=$hostroot/scripts,dst=/test,readonly" \
   --mount "type=bind,src=$hostout,dst=/results" \
   -e OMB_CONTROL_PLANE_URL= -e OMB_DISABLE_MODEL_MANIFEST_FETCH=1 -e OMB_DISABLE_MODEL_CATALOG_FETCH=1 \
@@ -54,7 +63,7 @@ for(let n=0;n<120;n++){
 if(!ready)throw new Error('isolated app startup failed');
 JS
 docker exec -u 0 -e PHONE_PUBLIC_URL=https://phone.test \
-  -e CANDIDATE_VERSION=mounted-pairing-portal -e CANDIDATE_IMAGE_ID="$expected" \
+  -e CANDIDATE_VERSION="$candidate_version" -e CANDIDATE_IMAGE_ID="$expected" \
   "$name" node /test/test-candidate-pairing.mjs
 docker exec -i -u 0 "$name" python3 - <<'PY' > "$out/qr-decode.json"
 import cv2,hashlib,json
@@ -64,4 +73,4 @@ assert value and value.startswith('https://phone.test/pair#code=')
 assert hashlib.sha256(value.encode()).hexdigest()==Path('/results/qr.sha256').read_text()
 print(json.dumps({'qr_decoded_matches_public_pairing_link':True,'native_phone_tested':False}))
 PY
-sha256sum "$root/addon/pairing-portal.cjs" > "$out/mounted-portal.sha256"
+docker exec "$name" sha256sum /opt/omb-addon/pairing-portal.cjs > "$out/portal.sha256"
