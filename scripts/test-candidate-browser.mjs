@@ -9,10 +9,10 @@ const prefix = '/api/hassio_ingress/candidate-browser-1120';
 const portalUrl = origin + prefix + '/_woowtechbot/';
 // The bubble helmet icons all three editions ship; branding/test-branding.mjs pins the same files.
 const HELMET_ICONS = {
-  'app-icon.svg': '72a72a6a16cbc3f94492fcfa151b8186c3279b005b570d8eb823ab1ce38c256a',
-  'app-icon-192.png': 'fab3d0f4f8896961cb3222d85e1eb3346f2ce9e9f8d803e30c0c09ce518520e8',
-  'app-icon-512.png': '76e139269bcb2202723956e45a317bbf5bb49c736fe67fc992c74c8222359f81',
-  'apple-touch-icon.png': '0316ef5e3ec4d9b1d3ddf66b843834eee9a16795225aa4d72e59c532fb9d3a7f',
+  'app-icon.svg': '4a991ddc765b7965f9a8ce2b5fd4ccaaf72af25e431a9fa1a20e0437d66d0d60',
+  'app-icon-192.png': 'd9fbee8920207bb7785c687f420206e6d16f07d71cf8f0c583c336a2f51eb7a3',
+  'app-icon-512.png': 'b72b2084d7653dff9b74d643fcbe6653cee2d986f7fe2c93abb01ee507da8e0e',
+  'apple-touch-icon.png': '20bc2578d17d24a762ac8e02999a4d53da4f3da8dc291a1a2605232927ca0a3b',
 };
 const report = { scope: 'Full candidate image; real Chromium and app; simulated Supervisor transport; synthetic data; no real HA/phone/provider', version: process.env.CANDIDATE_VERSION, imageId: process.env.CANDIDATE_IMAGE_ID, result: 'FAIL', pages: [], websockets: [], blocked: [] };
 const chrome = spawn('/opt/openmausbot-browser/chrome', ['--headless=new', '--no-sandbox', '--disable-gpu', '--disable-dev-shm-usage', '--no-proxy-server', '--remote-debugging-port=9222', '--remote-debugging-address=127.0.0.1', '--user-data-dir=/tmp/browser-acceptance', '--host-resolver-rules=MAP ha.test 172.30.32.2', 'about:blank'], { stdio: 'ignore' });
