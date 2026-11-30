@@ -15,7 +15,11 @@ fi
 mkdir -p -- "$output"
 output="$(cd -- "$output" && pwd -P)"
 chmod 700 "$output"
-work="$(mktemp -d /tmp/woowtechbot-upgrade.XXXXXX)"
+work_base="${UPGRADE_WORK_ROOT:-/tmp}"
+host_work_base="${UPGRADE_HOST_WORK_ROOT:-$work_base}"
+host_root="${UPGRADE_HOST_ROOT:-$root}"
+work="$(mktemp -d "$work_base/woowtechbot-upgrade.XXXXXX")"
+host_work="$host_work_base/${work##*/}"
 name="woowtechbot-upgrade-${work##*.}"
 stage=setup
 cleanup() {
@@ -38,10 +42,10 @@ printf '%s\n' '{"public_url":"","ingress_origin":"https://ha.example.invalid","l
 chmod 600 "$work/"*options.json
 boot() {
   docker run -d --name "$name" --network none --memory 4g --cpus 2 \
-    --mount "type=bind,src=$2,dst=/data" \
-    --mount "type=bind,src=$3,dst=/data/options.json,readonly" \
-    --mount "type=bind,src=$work/fixture,dst=/fixture" \
-    --mount "type=bind,src=$root/scripts,dst=/test,readonly" \
+    --mount "type=bind,src=${2/#$work/$host_work},dst=/data" \
+    --mount "type=bind,src=${3/#$work/$host_work},dst=/data/options.json,readonly" \
+    --mount "type=bind,src=$host_work/fixture,dst=/fixture" \
+    --mount "type=bind,src=$host_root/scripts,dst=/test,readonly" \
     -e OMB_CONTROL_PLANE_URL= -e OMB_DISABLE_MODEL_MANIFEST_FETCH=1 \
     -e OMB_DISABLE_MODEL_CATALOG_FETCH=1 "$1" >/dev/null
 }

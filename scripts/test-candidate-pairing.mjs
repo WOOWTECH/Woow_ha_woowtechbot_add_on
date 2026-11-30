@@ -105,6 +105,9 @@ try {
   await until(()=>evaluate('!!document.querySelector("#pair-code")?.value'));
   await evaluate("document.querySelector('#pair-code').form.requestSubmit()");
   await until(async()=>{await selectFrame();const x=await appApi('/api/auth/session');return x.status===200&&x.body.kind==='session'});
+  // The cookie can become valid before the pair page redirects. Wait for the
+  // replacement document before issuing reads in its execution context.
+  await until(async()=>{await selectFrame();return evaluate('!document.querySelector("#pair-code")&&document.readyState==="complete"')});
   report.checks.real_browser_pair_form=true;
   const config=await appApi('/api/config'); assert.equal(config.status,200);assert.deepEqual(config.body.signIn.admins,['seed@example.test']);
   report.checks.seeded_email_loaded_by_real_app=true;

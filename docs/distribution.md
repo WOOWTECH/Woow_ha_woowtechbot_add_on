@@ -1,6 +1,6 @@
 # HA 商店與映像分發
 
-最新私有預建版本為 rc.12，原 HA 已升級；[release 與不可變 digest](validation/installed-ha-rc12-cf-20261122.json)及[真 CF／HA 對照](rc12-cf-live-acceptance.md)另列。未更改 repo／GHCR visibility，rc.12 沒有重做公開商店或跨 ID 遷移。以下 rc.11 的完整下載／隔離商店紀錄仍保留原版本範圍。
+2026-11-30 最新私有預建版本為 **0.1.7-rc.28**，原 HA 已升級且 healthy。GHCR manifest 為 `sha256:07acf41da71759b6243f9bd356da72794f3d179330fdb0416efde1c50dcddb26`；映像、QR、隔離升級與備份回復的結果見 [rc.28 驗收](rc28-release-acceptance-20261130.md)。未更改 repo／GHCR visibility，也未宣稱完成公開商店或跨 ID 遷移。以下 rc.11 的完整下載／隔離商店紀錄仍保留原版本範圍；rc.12 的[不可變 digest](validation/installed-ha-rc12-cf-20261122.json)及[真 CF／HA 對照](rc12-cf-live-acceptance.md)供歷史查核。
 
 基準 `a0119dc818159a54113f24c3e1a31f7f3b31289a`／`0.1.7-rc.11`。維持 visibility，不發布、不建置、不變更原 HA 安裝／CF／帳號；11/22 後續在同一 HA 使用獨立臨時外掛補驗 Supervisor 商店流程。
 
