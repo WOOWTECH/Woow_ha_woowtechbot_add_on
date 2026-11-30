@@ -128,7 +128,7 @@ test('no HA administrator proof means no owner pairing API call', async () => {
   });
 });
 
-test('browser and phone mints return separate URLs and phone QR uses only the invite URL', async () => {
+test('phone QR uses the public code link while preserving the legacy Open App invite', async () => {
   await withHarness({}, async h => {
     const browser = await h.request({ method: 'POST', route: '/api/pairing', headers: {
       ...authHeaders('alice'), origin: ORIGIN, 'content-type': 'application/json',
@@ -147,7 +147,9 @@ test('browser and phone mints return separate URLs and phone QR uses only the in
     assert.equal(phone.body.pairing.url, `${ORIGIN}${PREFIX}/pair#code=code-2`);
     assert.equal(phone.body.pairing.externalUrl, 'https://phone.example.test/pair#code=code-2');
     assert.equal(phone.body.pairing.inviteUrl, 'openmausbot://pair?code=code-2');
-    assert.equal(phone.body.pairing.qrSvg, '<svg data-value="openmausbot://pair?code=code-2"></svg>');
+    assert.equal(phone.body.pairing.qrSvg, '<svg data-value="https://phone.example.test/pair#code=code-2"></svg>');
+    assert(!phone.body.pairing.qrSvg.includes('hassio_ingress'));
+    assert(!phone.body.pairing.qrSvg.includes('openmausbot:'));
     const pendingPhone = await h.request({ route: '/api/pairing?kind=phone', headers: authHeaders() });
     assert.deepEqual(pendingPhone.body.pairing, phone.body.pairing); // Same one-time code; no new mint.
     assert.deepEqual(h.service.calls.filter(c => c.method === 'POST').map(c => c.body), [

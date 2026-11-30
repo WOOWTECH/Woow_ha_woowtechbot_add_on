@@ -104,11 +104,14 @@ function createPortal({ origin, publicUrl, adminEmailConfigured, seedStatus, ema
   }
   function view(entry, prefix) {
     if (!entry) return null;
+    // The native scanner accepts an HTTP(S) /pair#code link. Keep the legacy
+    // invite for the explicit "Open App" action, not for the camera QR.
+    const externalUrl = publicUrl ? publicUrl + '/pair#code=' + encodeURIComponent(entry.code) : null;
     return { id: entry.id, code: entry.code, kind: entry.kind, expiresAt: entry.expiresAt,
       url: origin + prefix + '/pair#code=' + encodeURIComponent(entry.code),
-      externalUrl: publicUrl ? publicUrl + '/pair#code=' + encodeURIComponent(entry.code) : null,
+      externalUrl,
       inviteUrl: entry.kind === 'phone' ? entry.inviteUrl : null,
-      qrSvg: entry.kind === 'phone' ? renderQr(entry.inviteUrl) : null };
+      qrSvg: entry.kind === 'phone' ? renderQr(externalUrl) : null };
   }
   return async function handle(req, res, prefix) {
     try {

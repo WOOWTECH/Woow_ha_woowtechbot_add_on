@@ -52,7 +52,7 @@ import cv2,hashlib,json
 from pathlib import Path
 v,_,_=cv2.QRCodeDetector().detectAndDecode(cv2.imread("/results/qr.png"))
 assert v and hashlib.sha256(v.encode()).hexdigest()==Path("/results/qr.sha256").read_text()
-print(json.dumps({"local_qr_decoded_matches_native_invite":True}))
+print(json.dumps({"local_qr_decoded_matches_public_pairing_link":True}))
 ' > "$out/qr-decode.json"
 # The transient code was already cancelled; keep only the decoder result.
 rm -- "$out/qr.png" "$out/qr.sha256"

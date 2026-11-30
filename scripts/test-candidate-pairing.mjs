@@ -5,6 +5,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 
 const origin = 'http://ha.test:8123';
 const prefix = '/api/hassio_ingress/candidate-pairing-1120';
+const phonePublicUrl = process.env.PHONE_PUBLIC_URL || 'http://phone.test:8080';
 const report = { scope: 'Full candidate image; real Chromium and app; simulated Supervisor transport; synthetic data; no real HA/phone/provider', version: process.env.CANDIDATE_VERSION, imageId: process.env.CANDIDATE_IMAGE_ID, result: 'FAIL', checks: {}, blocked: ['HA transport and users are simulated; actual Core auth checked separately', 'native phone app; email delivery; complete HA installation'] };
 const chrome = spawn('/opt/openmausbot-browser/chrome', ['--headless=new', '--no-sandbox', '--disable-gpu', '--disable-dev-shm-usage', '--no-proxy-server', '--remote-debugging-port=9222', '--remote-debugging-address=127.0.0.1', '--user-data-dir=/tmp/browser-acceptance', '--host-resolver-rules=MAP ha.test 172.30.32.2', 'about:blank'], { stdio: 'ignore' });
 const contexts = new Map(), pending = new Map(), network = [], exceptions = [];
@@ -97,7 +98,7 @@ try {
   report.checks.regenerated_code_refused=true;
   const live=await portalApi('pairing?kind=browser');
   assert(live.body.pairing.url.startsWith(origin+prefix+'/pair#code='));
-  assert(live.body.pairing.externalUrl.startsWith('http://phone.test:8080/pair#code='));
+  assert(live.body.pairing.externalUrl.startsWith(phonePublicUrl+'/pair#code='));
   // The visible link uses the real OpenMausBot pair page and confirmation form.
   await click('browser-open');
   await until(async()=>{await selectFrame();return evaluate('!!document.querySelector("#pair-code")')});
@@ -118,8 +119,12 @@ try {
   assert(!phone.body.pairing.inviteUrl.includes('hassio_ingress'));
   const png=await evaluate(`(()=>{const image=document.querySelector('#phone-qr');const c=document.createElement('canvas');c.width=c.height=800;c.getContext('2d').drawImage(image,0,0,800,800);return c.toDataURL('image/png').split(',')[1]})()`);
   fs.writeFileSync('/results/qr.png',Buffer.from(png,'base64'));
-  // Save only a hash of the invite; the decoder compares it without logging a credential.
-  const {createHash}=await import('node:crypto');fs.writeFileSync('/results/qr.sha256',createHash('sha256').update(phone.body.pairing.inviteUrl).digest('hex'));
+  // Decode the rendered QR against the scanner-compatible public URL. Keep
+  // credentials out of evidence and verify the legacy Open App action separately.
+  assert.equal(await evaluate("document.querySelector('#phone-open').href"),phone.body.pairing.inviteUrl);
+  assert.equal(phone.body.pairing.externalUrl,phonePublicUrl+'/pair#code='+encodeURIComponent(phone.body.pairing.code));
+  const {createHash}=await import('node:crypto');fs.writeFileSync('/results/qr.sha256',createHash('sha256').update(phone.body.pairing.externalUrl).digest('hex'));
+  report.checks.phone_legacy_open_app_preserved=true;
   report.checks.phone_qr_local_render=true;
   await enabled('phone-cancel');await click('phone-cancel');
   await until(async()=>(await portalApi('pairing?kind=phone')).body.pairing===null);

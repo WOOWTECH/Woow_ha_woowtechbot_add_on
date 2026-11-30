@@ -47,6 +47,7 @@ bash -n scripts/verify-image.sh
 bash -n scripts/test-candidate-browser.sh
 bash -n scripts/test-candidate-lifecycle.sh
 bash -n scripts/test-candidate-pairing.sh
+bash -n scripts/test-candidate-pairing-loopback.sh
 bash -n scripts/test-candidate-email-seed.sh
 bash -n scripts/test-candidate-upgrade.sh
 bash -n scripts/test-candidate-published-apps.sh

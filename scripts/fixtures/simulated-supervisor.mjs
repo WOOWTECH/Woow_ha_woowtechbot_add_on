@@ -75,6 +75,7 @@ const server = http.createServer((req, res) => {
   const upstream = http.request({
     host: addonHost,
     port: addonPort,
+    localAddress: process.env.ADDON_LOCAL_ADDRESS || undefined,
     method: req.method,
     path: target,
     headers: proxyHeaders(req),
@@ -98,7 +99,8 @@ server.on('upgrade', (req, client, head) => {
     client.end('HTTP/1.1 404 Not Found\r\nConnection: close\r\n\r\n');
     return;
   }
-  const upstream = net.connect(addonPort, addonHost, () => {
+  const upstream = net.connect({ port: addonPort, host: addonHost,
+    localAddress: process.env.ADDON_LOCAL_ADDRESS || undefined }, () => {
     let request = `${req.method} ${target} HTTP/${req.httpVersion}\r\n`;
     const headers = proxyHeaders(req);
     headers.connection = 'Upgrade';

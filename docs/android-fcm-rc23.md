@@ -49,3 +49,5 @@ HA 的單次冷程序與離線執行材料已備：fresh-ready 檢查、唯一 c
 ## 保留的候選撤銷證據
 
 rc.23 隔離候選曾以真 client session 對 App API 註冊合成 token、取得 relay ACK，然後由同一 session 登出，後續裝置 API HTTP 401。PaaS 12:24:04Z 獨立確認註冊 `2a24dd7f-225d-4013-ac6c-aa6f460d480a` 為 rev2 tombstone、token 已移除、events0；未發 FCM。先前 `07a7d85b-3470-4416-8fa3-c163314122c8` 是人工補撤銷，不列為 App logout 通過。這些候選結果與原手機的真 FCM 結果分開保存。
+
+2026-11-30 補測：已實作 HA QR 協定修正並完成隔離真後端／Chromium 解碼；HA 與 PaaS 的伺服器短效 token、CSV 往返也已有新實測。尚未部署或完成手機相機、FCM token 驗收，見 [本輪精確範圍](phone-qr-acceptance-20261130.md)。
