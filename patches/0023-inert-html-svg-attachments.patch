@@ -1,0 +1,882 @@
+diff --git a/server/bot-attachment.test.ts b/server/bot-attachment.test.ts
+index df33c7d..efa61ef 100644
+--- a/server/bot-attachment.test.ts
++++ b/server/bot-attachment.test.ts
+@@ -111,7 +111,7 @@ describe("saveBotAttachment", () => {
+   });
+ 
+   it("names what is supported when the type is not", async () => {
+-    for (const name of ["page.html", "logo.svg", "run.exe", "bundle.cab", "data.tar.zst", "noextension"]) {
++    for (const name of ["run.exe", "bundle.cab", "data.tar.zst", "noextension"]) {
+       writeFileSync(join(WORK, name), "x");
+       await expect(saveBotAttachment({ path: name, roots: [WORK] }), name).rejects.toMatchObject({
+         status: 415,
+@@ -120,6 +120,15 @@ describe("saveBotAttachment", () => {
+     }
+   });
+ 
++  it.each(["page.html", "page.htm", "logo.svg"])('delivers %s as an inert download', async (name) => {
++    const contents = '<script>throw new Error("must not execute")</script>';
++    writeFileSync(join(WORK, name), contents);
++    const saved = await saveBotAttachment({ path: name, roots: [WORK], byContent: true });
++    expect(saved.attachment).toMatchObject({ kind: "file", name, mime: "application/octet-stream" });
++    expect(saved.attachment.path).toMatch(/\.bin$/);
++    expect(readFileSync(saved.attachment.path, "utf8")).toBe(contents);
++  });
++
+   it("rejects a missing path and an empty request", async () => {
+     await expect(saveBotAttachment({ path: "nope.pdf", roots: [WORK] })).rejects.toMatchObject({ status: 404 });
+     await expect(saveBotAttachment({ path: "  ", roots: [WORK] })).rejects.toMatchObject({ status: 400 });
+diff --git a/server/bot-attachment.ts b/server/bot-attachment.ts
+index 98efd6f..e488fc2 100644
+--- a/server/bot-attachment.ts
++++ b/server/bot-attachment.ts
+@@ -2,7 +2,7 @@
+ // copied into the private store, so the chat never reaches into a bot's workspace or VM home afterwards.
+ import { createHash, createHmac, randomBytes } from "node:crypto";
+ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+-import { basename, join, posix } from "node:path";
++import { basename, extname, join, posix } from "node:path";
+ import { DATA_DIR } from "./config.ts";
+ import { openInboxFile, type InboxRead } from "./host/handoff-inbox.ts";
+ import {
+@@ -22,7 +22,7 @@ export type BotAttachment = NonNullable<Message["attachments"]>[number];
+ export const ATTACH_SUPPORTED_TYPES =
+   "images (png, jpg, gif, webp), video (mp4, webm, mov), audio (mp3, m4a, aac, wav, ogg, opus, flac), " +
+   "pdf, Word/Excel/PowerPoint and OpenDocument files, csv, tsv, txt, md, json, rtf, " +
+-  "and archives (zip, rar, 7z, tar, gz, tgz, bz2, xz)";
++  "HTML and SVG as downloads, and archives (zip, rar, 7z, tar, gz, tgz, bz2, xz)";
+ 
+ function statusError(status: number, message: string): Error & { status: number } {
+   return Object.assign(new Error(message), { status });
+@@ -149,12 +149,15 @@ export async function saveBotAttachment(input: SaveBotAttachmentInput): Promise<
+     const mime = mimeFor(file.name);
+     const name = displayNameFor(input.name, file.name);
+     const imageExtension = extensionForMime(mime), fileExtension = extensionForFileMime(mime);
++    // Active documents must never be served as same-origin HTML or SVG.  The
++    // attachment store already supports inert octet-stream .bin downloads.
++    const inertDownload = [".html", ".htm", ".svg"].includes(extname(file.name).toLowerCase());
+     if (imageExtension && file.bytes > IMAGE_MAX_BYTES) throw statusError(413, `image exceeds ${IMAGE_MAX_BYTES} bytes`);
+-    if (!imageExtension && !fileExtension) {
++    if (!imageExtension && !fileExtension && !inertDownload) {
+       throw statusError(415, `${file.name} is not a supported attachment type. Supported: ${ATTACH_SUPPORTED_TYPES}.`);
+     }
+     if (!imageExtension && file.bytes > FILE_MAX_BYTES) throw statusError(413, `file exceeds ${FILE_MAX_BYTES} bytes`);
+-    const extension = (imageExtension ?? fileExtension)!;
++    const extension = imageExtension ?? fileExtension ?? ".bin";
+     const sha256 = input.byContent ? await sha256Of(file) : undefined;
+     const uploadId = sha256 ? contentUploadId(sha256, extension) : undefined;
+     const store = async (): Promise<SavedBotAttachment> => {
+diff --git a/server/drivers/agents-catalog-goldens/bridged.profiles.json b/server/drivers/agents-catalog-goldens/bridged.profiles.json
+index cb98233..db64f8d 100644
+--- a/server/drivers/agents-catalog-goldens/bridged.profiles.json
++++ b/server/drivers/agents-catalog-goldens/bridged.profiles.json
+@@ -1,7 +1,7 @@
+ {
+   "default": {
+-    "bytes": 18004,
+-    "sha256": "7677f7d70744c01cc6336babf95f18c9ccf57910c44656ba447e9322faa4ce41",
++    "bytes": 18031,
++    "sha256": "d4465274274592522c227f42552f2499424af32b1d1f3a27407ef1cc3181c6ac",
+     "tools": [
+       "tool_result_read",
+       "list_room_targets",
+@@ -24,8 +24,8 @@
+     ]
+   },
+   "voice": {
+-    "bytes": 18785,
+-    "sha256": "adb697f52168c23938e58a702b70553daec41d3f1a6631eebe852c2421a52261",
++    "bytes": 18812,
++    "sha256": "a9e0728c41a8670255252afbb51b6cd99064148bd63c402ce5337b3c5841452e",
+     "tools": [
+       "tool_result_read",
+       "list_room_targets",
+@@ -49,8 +49,8 @@
+     ]
+   },
+   "shared": {
+-    "bytes": 18044,
+-    "sha256": "5203c9c53841d08a310a1210ee49262baf1a1deb1560195ccdf49db352f30493",
++    "bytes": 18071,
++    "sha256": "b0ce23d0153e78d64d33790159dbd640ca240cf67b3c4da848da27a44c613960",
+     "tools": [
+       "tool_result_read",
+       "list_room_targets",
+@@ -73,8 +73,8 @@
+     ]
+   },
+   "shared+voice": {
+-    "bytes": 18825,
+-    "sha256": "be7fa6f34f2b2c8b4d415ae235364e70a899f616760072428bc667f8b97ebd2f",
++    "bytes": 18852,
++    "sha256": "06e5d0a0879a496678f24095f8dd8c4a5ed126b8fde2b2bffbb282a1218bf962",
+     "tools": [
+       "tool_result_read",
+       "list_room_targets",
+@@ -98,8 +98,8 @@
+     ]
+   },
+   "skills": {
+-    "bytes": 18031,
+-    "sha256": "b921d8be83809f560f73c4d943737fdb60cbdee9ba3fb43250ebe5cfc6ec7e66",
++    "bytes": 18058,
++    "sha256": "c5cc33c5b061232bbd81eb7a8dcfd7c3522e7f1e0b6371c6e3e64fd3cc0be400",
+     "tools": [
+       "tool_result_read",
+       "list_room_targets",
+@@ -122,8 +122,8 @@
+     ]
+   },
+   "skills+voice": {
+-    "bytes": 18812,
+-    "sha256": "24a41d44edcd4437b617170110d7d5933d62087f348124a1e95ad1918e903ad6",
++    "bytes": 18839,
++    "sha256": "8c3b34f7d5eafb4ef62c3ef252fa36d2dc9e73e902854924e0e13af6de9d0e6d",
+     "tools": [
+       "tool_result_read",
+       "list_room_targets",
+@@ -147,8 +147,8 @@
+     ]
+   },
+   "skills+shared": {
+-    "bytes": 18071,
+-    "sha256": "819b8a9c139f3fa5b97170a613a34952a474de3a964decb6e074724f9eead35a",
++    "bytes": 18098,
++    "sha256": "945d170642d3b7af49de29d25a23bc3e0144475038d86f74385bb8c9a14f700d",
+     "tools": [
+       "tool_result_read",
+       "list_room_targets",
+@@ -171,8 +171,8 @@
+     ]
+   },
+   "skills+shared+voice": {
+-    "bytes": 18852,
+-    "sha256": "a3381dd023dfbc09d7ad642b093d6b841fc5762c86152b740968115b2e247703",
++    "bytes": 18879,
++    "sha256": "c5e504ef3a11cab4d46217d585c81a2782ce046f0fba58325449d481dc80082e",
+     "tools": [
+       "tool_result_read",
+       "list_room_targets",
+@@ -196,8 +196,8 @@
+     ]
+   },
+   "non-chief": {
+-    "bytes": 17887,
+-    "sha256": "48b2819dae9e3dd42a4e5ad8013201d8c8631133c00e843995ae961f37fcaf53",
++    "bytes": 17914,
++    "sha256": "ae94cbda3c8b127ec7c0de7853043929dc96c6b2b6c571e8964488a3e2a54572",
+     "tools": [
+       "tool_result_read",
+       "list_room_targets",
+@@ -220,8 +220,8 @@
+     ]
+   },
+   "voice+non-chief": {
+-    "bytes": 18668,
+-    "sha256": "60536b5b15a5ba0858714ce8db884e98cc7632bdbbf1ff48bdeb392744d7daa5",
++    "bytes": 18695,
++    "sha256": "ed5178c462a8c6477d70ee81b3385aed7467c50812a595afedd4c67432740a11",
+     "tools": [
+       "tool_result_read",
+       "list_room_targets",
+@@ -245,8 +245,8 @@
+     ]
+   },
+   "shared+non-chief": {
+-    "bytes": 17927,
+-    "sha256": "04dd6d79d066cacc4c823ca81da1179cefb683b8cf38b861c67c7d8b348d5e86",
++    "bytes": 17954,
++    "sha256": "c0aa75ee96c7f443bd71dfc11c23b8dab7878720b4ab0a9527be97bac2002953",
+     "tools": [
+       "tool_result_read",
+       "list_room_targets",
+@@ -269,8 +269,8 @@
+     ]
+   },
+   "shared+voice+non-chief": {
+-    "bytes": 18708,
+-    "sha256": "609926e9ac88f5f2c927e4ef21f983c800e8b839a8785301ae111b0f274e3561",
++    "bytes": 18735,
++    "sha256": "968e8e9895da7ac0000062adfa811dd80c8a080c76b54b20c703c64185ee0621",
+     "tools": [
+       "tool_result_read",
+       "list_room_targets",
+@@ -294,8 +294,8 @@
+     ]
+   },
+   "skills+non-chief": {
+-    "bytes": 17914,
+-    "sha256": "3034a06925b61703cbae4c20bc511db541813c9ed96d45330ed8488dd56b866f",
++    "bytes": 17941,
++    "sha256": "f03b5948c512f71fe7d39d5f977ae1f261db42448e22857321b83fe414adf322",
+     "tools": [
+       "tool_result_read",
+       "list_room_targets",
+@@ -318,8 +318,8 @@
+     ]
+   },
+   "skills+voice+non-chief": {
+-    "bytes": 18695,
+-    "sha256": "a8a97a554a0436a725599465a1c8dd074fd13813c1aa88d22e125d6d8c2f5fc5",
++    "bytes": 18722,
++    "sha256": "15c6cbc7fde172bec3c55089e17c9434b6f63b6ff86b7a8d7607954664693ace",
+     "tools": [
+       "tool_result_read",
+       "list_room_targets",
+@@ -343,8 +343,8 @@
+     ]
+   },
+   "skills+shared+non-chief": {
+-    "bytes": 17954,
+-    "sha256": "b242b7e5c2724697f8b21a8e7e679c70c7dbdec2aa9c13f816db86f219407e54",
++    "bytes": 17981,
++    "sha256": "6735188287a3bd7e519763b7330bd1b0415ca407a151e2f51aa070afe1bc6660",
+     "tools": [
+       "tool_result_read",
+       "list_room_targets",
+@@ -367,8 +367,8 @@
+     ]
+   },
+   "skills+shared+voice+non-chief": {
+-    "bytes": 18735,
+-    "sha256": "509d21d0da39769391095b29a8fc9c3aa927d3c7e28d5ceab3a78472b3a029d7",
++    "bytes": 18762,
++    "sha256": "cd27a1b73eedb37e975cdd9666a149bab71f85dd464fa3bee8698a98447443b8",
+     "tools": [
+       "tool_result_read",
+       "list_room_targets",
+@@ -392,8 +392,8 @@
+     ]
+   },
+   "skills+shared+voice+cloud-home": {
+-    "bytes": 18868,
+-    "sha256": "0937ebcb2fa2f857ad35f16e8a3c935948b7d2a47a5d09678fe19915d38229f5",
++    "bytes": 18895,
++    "sha256": "18d2d01fd83a8744bae45c2b59a4827040ab21ae3c55e28f0863eb40c57a66df",
+     "tools": [
+       "tool_result_read",
+       "list_room_targets",
+@@ -417,8 +417,8 @@
+     ]
+   },
+   "skills+shared+voice+non-chief+cloud-home": {
+-    "bytes": 18751,
+-    "sha256": "3deed85f6636658c217795a952bbfaa277b13c1b0c70d0eb36e8b16e5d890c21",
++    "bytes": 18778,
++    "sha256": "a4ac903293a2f0e586279176c56312161003d6d0366c134658127fd092b0261e",
+     "tools": [
+       "tool_result_read",
+       "list_room_targets",
+@@ -442,8 +442,8 @@
+     ]
+   },
+   "skills+shared+voice+x": {
+-    "bytes": 18913,
+-    "sha256": "039b6cfc008d1032421e2a46696c6fd3db716984ddfcfe107a0918ffdf4a5179",
++    "bytes": 18940,
++    "sha256": "baf288fb0f0073881da713beae2a6d6cb59cc7d6c80fd64051b3365298fbad79",
+     "tools": [
+       "tool_result_read",
+       "list_room_targets",
+@@ -467,8 +467,8 @@
+     ]
+   },
+   "skills+shared+voice+x+team": {
+-    "bytes": 18913,
+-    "sha256": "039b6cfc008d1032421e2a46696c6fd3db716984ddfcfe107a0918ffdf4a5179",
++    "bytes": 18940,
++    "sha256": "baf288fb0f0073881da713beae2a6d6cb59cc7d6c80fd64051b3365298fbad79",
+     "tools": [
+       "tool_result_read",
+       "list_room_targets",
+@@ -492,8 +492,8 @@
+     ]
+   },
+   "skills+shared+voice+x+team+images": {
+-    "bytes": 18941,
+-    "sha256": "29a8a2a00f729b8686ccd7736ad85447056d8f8c807f0d9e54fa45b0735fa4df",
++    "bytes": 18968,
++    "sha256": "4877506876e498de83183b6d05dca9c61137abef942958a217a101c39bdb31be",
+     "tools": [
+       "tool_result_read",
+       "list_room_targets",
+@@ -517,8 +517,8 @@
+     ]
+   },
+   "default+legacy-switches": {
+-    "bytes": 18004,
+-    "sha256": "7677f7d70744c01cc6336babf95f18c9ccf57910c44656ba447e9322faa4ce41",
++    "bytes": 18031,
++    "sha256": "d4465274274592522c227f42552f2499424af32b1d1f3a27407ef1cc3181c6ac",
+     "tools": [
+       "tool_result_read",
+       "list_room_targets",
+@@ -541,8 +541,8 @@
+     ]
+   },
+   "default+mausbot": {
+-    "bytes": 18056,
+-    "sha256": "53691e0108245f20a253f761b25774506d05ab300a1d447dda3fcc6b64ad2b28",
++    "bytes": 18083,
++    "sha256": "b629c91d46b6b6c389ae27cb9469c4d9e234d4c3371c1fbede691ea4037e6fbe",
+     "tools": [
+       "tool_result_read",
+       "list_room_targets",
+@@ -565,8 +565,8 @@
+     ]
+   },
+   "skills+shared+voice+mausbot": {
+-    "bytes": 18904,
+-    "sha256": "a1ed7ce721c47b29c5280c3069b30d04f7f25563f5df7af420c979f861216d0a",
++    "bytes": 18931,
++    "sha256": "f6f333ebc9eefccf3cb669e654c75313d38dd88eff27bb1d91df52bbc558aa2a",
+     "tools": [
+       "tool_result_read",
+       "list_room_targets",
+@@ -590,8 +590,8 @@
+     ]
+   },
+   "default+no-computer-pick": {
+-    "bytes": 16792,
+-    "sha256": "ce9828e819ca7f8f22bd986331d020b971ae7d7a3c0a8989792012c5dd6430e1",
++    "bytes": 16819,
++    "sha256": "8ce0f5b36af155f8e6738a36593d6364b0abdfa0ca6927d54c9956ea963c07c7",
+     "tools": [
+       "tool_result_read",
+       "list_room_targets",
+@@ -613,8 +613,8 @@
+     ]
+   },
+   "default+room": {
+-    "bytes": 16733,
+-    "sha256": "4253dd4da8831a84c9625f7200a76bc20ad9470a2ae2cbe359ab6bda3265785c",
++    "bytes": 16760,
++    "sha256": "a08440c8ebb0821e2d3c763e78e1da4c43519b190063e5f0ec5ba0f449e74b9e",
+     "tools": [
+       "tool_result_read",
+       "list_room_targets",
+@@ -636,8 +636,8 @@
+     ]
+   },
+   "non-chief+room": {
+-    "bytes": 16616,
+-    "sha256": "c5c730163d3916d735a2446889acfb62af6f05150e37dc9daab604339d607fac",
++    "bytes": 16643,
++    "sha256": "522ac0a24a9d93bf58cecdac904012cc765b753d6c6652880e1ea2baecf80332",
+     "tools": [
+       "tool_result_read",
+       "list_room_targets",
+@@ -659,8 +659,8 @@
+     ]
+   },
+   "default+images": {
+-    "bytes": 18032,
+-    "sha256": "51190695791fbe52a5735ece5e9caabad615af370213a25b4c747079478d4f4f",
++    "bytes": 18059,
++    "sha256": "5f4e1961986a4d8bb17356b3c95595ac3d61b8ac0e18a4da389857b93d6371e4",
+     "tools": [
+       "tool_result_read",
+       "list_room_targets",
+@@ -683,8 +683,8 @@
+     ]
+   },
+   "skills+shared+voice+x+team+images+hosting": {
+-    "bytes": 20143,
+-    "sha256": "55eeeaa48a73f0f88233da3fafbf12af1dd1ea86dd0827e96cb135b650637162",
++    "bytes": 20170,
++    "sha256": "2dd55e79c5387ef88a090e37c769ff0b29465180100c74877505b6accb020227",
+     "tools": [
+       "tool_result_read",
+       "list_room_targets",
+@@ -709,8 +709,8 @@
+     ]
+   },
+   "default+hosting": {
+-    "bytes": 19206,
+-    "sha256": "974b2af204bc1ced315c1132dfb877bbe455a12c6029a55fbbf52df8111fd2ba",
++    "bytes": 19233,
++    "sha256": "561e49d0be3b7c730decf21d1e569e8b87c284325b347c217b4828f687934063",
+     "tools": [
+       "tool_result_read",
+       "list_room_targets",
+@@ -734,8 +734,8 @@
+     ]
+   },
+   "default+tools-off": {
+-    "bytes": 16347,
+-    "sha256": "1eece72c683f6eb4bb7de29daf133771ca044731aa2e26acfcb905aa78b0945a",
++    "bytes": 16374,
++    "sha256": "0d4018e952f7c0b763ff820762d5964370f1c280f455e09d4e08f7025b76c067",
+     "tools": [
+       "tool_result_read",
+       "list_room_targets",
+diff --git a/server/drivers/agents-catalog-goldens/bridged.tools-list.json b/server/drivers/agents-catalog-goldens/bridged.tools-list.json
+index 3bd112e..af7544b 100644
+--- a/server/drivers/agents-catalog-goldens/bridged.tools-list.json
++++ b/server/drivers/agents-catalog-goldens/bridged.tools-list.json
+@@ -166,7 +166,7 @@
+     },
+     {
+       "name": "attach_file",
+-      "description": "Attach a finished file to the chat so the user can preview and download it: an image, video, audio clip, PDF, spreadsheet, slide deck or other document you made. Pass its path: a path inside your computer's /home/cua/workspace (for example /home/cua/workspace/report.pdf), or a file in your working folder. Do this instead of pasting a VM path as a link; a path inside a VM cannot be opened from chat. Supported: images (png, jpg, gif, webp), video (mp4, webm, mov), audio (mp3, m4a, aac, wav, ogg, opus, flac), pdf, Word/Excel/PowerPoint and OpenDocument files, csv, tsv, txt, md, json, rtf, and archives (zip, rar, 7z, tar, gz, tgz, bz2, xz). Up to 100 MB (images 10 MB). Finish writing the file first, then call this directly: it reports an error if the file is missing, so you do not need to list or open the folder to check.",
++      "description": "Attach a finished file to the chat so the user can preview and download it: an image, video, audio clip, PDF, spreadsheet, slide deck or other document you made. Pass its path: a path inside your computer's /home/cua/workspace (for example /home/cua/workspace/report.pdf), or a file in your working folder. Do this instead of pasting a VM path as a link; a path inside a VM cannot be opened from chat. Supported: images (png, jpg, gif, webp), video (mp4, webm, mov), audio (mp3, m4a, aac, wav, ogg, opus, flac), pdf, Word/Excel/PowerPoint and OpenDocument files, csv, tsv, txt, md, json, rtf, HTML and SVG as downloads, and archives (zip, rar, 7z, tar, gz, tgz, bz2, xz). Up to 100 MB (images 10 MB). Finish writing the file first, then call this directly: it reports an error if the file is missing, so you do not need to list or open the folder to check.",
+       "inputSchema": {
+         "type": "object",
+         "additionalProperties": false,
+diff --git a/server/drivers/agents-catalog-goldens/full.tools-list.json b/server/drivers/agents-catalog-goldens/full.tools-list.json
+index c793785..c6d2260 100644
+--- a/server/drivers/agents-catalog-goldens/full.tools-list.json
++++ b/server/drivers/agents-catalog-goldens/full.tools-list.json
+@@ -460,7 +460,7 @@
+     },
+     {
+       "name": "attach_file",
+-      "description": "Attach a finished file to the chat so the user can preview and download it: an image, video, audio clip, PDF, spreadsheet, slide deck or other document you made. Pass its path: a path inside your computer's /home/cua/workspace (for example /home/cua/workspace/report.pdf), or a file in your working folder. Do this instead of pasting a VM path as a link; a path inside a VM cannot be opened from chat. Supported: images (png, jpg, gif, webp), video (mp4, webm, mov), audio (mp3, m4a, aac, wav, ogg, opus, flac), pdf, Word/Excel/PowerPoint and OpenDocument files, csv, tsv, txt, md, json, rtf, and archives (zip, rar, 7z, tar, gz, tgz, bz2, xz). Up to 100 MB (images 10 MB). Finish writing the file first, then call this directly: it reports an error if the file is missing, so you do not need to list or open the folder to check.",
++      "description": "Attach a finished file to the chat so the user can preview and download it: an image, video, audio clip, PDF, spreadsheet, slide deck or other document you made. Pass its path: a path inside your computer's /home/cua/workspace (for example /home/cua/workspace/report.pdf), or a file in your working folder. Do this instead of pasting a VM path as a link; a path inside a VM cannot be opened from chat. Supported: images (png, jpg, gif, webp), video (mp4, webm, mov), audio (mp3, m4a, aac, wav, ogg, opus, flac), pdf, Word/Excel/PowerPoint and OpenDocument files, csv, tsv, txt, md, json, rtf, HTML and SVG as downloads, and archives (zip, rar, 7z, tar, gz, tgz, bz2, xz). Up to 100 MB (images 10 MB). Finish writing the file first, then call this directly: it reports an error if the file is missing, so you do not need to list or open the folder to check.",
+       "inputSchema": {
+         "type": "object",
+         "additionalProperties": false,
+diff --git a/server/drivers/agents-catalog-goldens/profiles.json b/server/drivers/agents-catalog-goldens/profiles.json
+index 2577f75..30c4816 100644
+--- a/server/drivers/agents-catalog-goldens/profiles.json
++++ b/server/drivers/agents-catalog-goldens/profiles.json
+@@ -1,7 +1,7 @@
+ {
+   "default": {
+-    "bytes": 59289,
+-    "sha256": "9a962145347d01a846169cfa2ade1f6087ccd5eebd4db329e286baa9145ed75f",
++    "bytes": 59316,
++    "sha256": "032246d72affa988fe9615da1fed335387c00bfdc85d086c2b25d8da5a2bb482",
+     "tools": [
+       "tool_result_read",
+       "list_room_targets",
+@@ -58,8 +58,8 @@
+     ]
+   },
+   "voice": {
+-    "bytes": 60070,
+-    "sha256": "15e568b7f5672bb77b7cb0ccd0499063c950f67977357b8ea9d9a021a3963874",
++    "bytes": 60097,
++    "sha256": "1941c80bcb7c2a5a951183007e2c2734afe94d4d63537bb71b4b9c24c0f87a1d",
+     "tools": [
+       "tool_result_read",
+       "list_room_targets",
+@@ -117,8 +117,8 @@
+     ]
+   },
+   "shared": {
+-    "bytes": 61554,
+-    "sha256": "e1a8304f127301d741667c26bfa27d1b70feadfcb510ffe52e8d56cea5ba7aef",
++    "bytes": 61581,
++    "sha256": "7a6dcbf9cd0941c03e10da17b09c855b2e5dbdc5c266c222e6cf18bd874398dc",
+     "tools": [
+       "tool_result_read",
+       "list_shared_computers",
+@@ -177,8 +177,8 @@
+     ]
+   },
+   "shared+voice": {
+-    "bytes": 62335,
+-    "sha256": "68fee71cbe04f93d0883adecbf80ef5b09cc51d7ed0bdb4f1814811b83e403f5",
++    "bytes": 62362,
++    "sha256": "b468825ebb695a7d832b2b728b2e3c0b3ad6960490ea9093c12534da75e1b5f4",
+     "tools": [
+       "tool_result_read",
+       "list_shared_computers",
+@@ -238,8 +238,8 @@
+     ]
+   },
+   "skills": {
+-    "bytes": 61610,
+-    "sha256": "027e6dc2cd00f0bad51dd9173760617c88a2e973d69bc19ff8ee1ce830f74977",
++    "bytes": 61637,
++    "sha256": "2562a3a18075186e9a2c6be02a9cfd43d42f307b6f24e5f3773b176c204bde2e",
+     "tools": [
+       "tool_result_read",
+       "list_room_targets",
+@@ -298,8 +298,8 @@
+     ]
+   },
+   "skills+voice": {
+-    "bytes": 62391,
+-    "sha256": "4eedc7bc7da200e3aa3ea4adc38abdc5acc67f74e3476484724d41ecaae41112",
++    "bytes": 62418,
++    "sha256": "c0e70e56c8ef47f0c6f09469fc3720bc6647c3d552faeec9cccd5fcca4316b99",
+     "tools": [
+       "tool_result_read",
+       "list_room_targets",
+@@ -359,8 +359,8 @@
+     ]
+   },
+   "skills+shared": {
+-    "bytes": 63875,
+-    "sha256": "94ac8a08513d48ac0a644791219a152f77e1af83be6f472ec270d809ab9afa5a",
++    "bytes": 63902,
++    "sha256": "cf4702890c797aaa652f040c4748b7ca364ae0c3be922a4770bc06a64ce14139",
+     "tools": [
+       "tool_result_read",
+       "list_shared_computers",
+@@ -421,8 +421,8 @@
+     ]
+   },
+   "skills+shared+voice": {
+-    "bytes": 64656,
+-    "sha256": "10060377c202dfb62e570f0ef92e2fe455a76ffa5473eafdc31fd0b955829a3b",
++    "bytes": 64683,
++    "sha256": "45d0042dc12f0146b91923ead02ace78aa092f3a806ea8c16ac0d7b1baf3873e",
+     "tools": [
+       "tool_result_read",
+       "list_shared_computers",
+@@ -484,8 +484,8 @@
+     ]
+   },
+   "non-chief": {
+-    "bytes": 50741,
+-    "sha256": "911134f2ba8bdd5b59ec294a869189cd6bf42dbc19239286e23c54cca27b3a6a",
++    "bytes": 50768,
++    "sha256": "42bb655db4daee64c354563b6c10bf1fc3f7eefff775c42a7411115637c98cd3",
+     "tools": [
+       "tool_result_read",
+       "list_room_targets",
+@@ -535,8 +535,8 @@
+     ]
+   },
+   "voice+non-chief": {
+-    "bytes": 51522,
+-    "sha256": "35a8aa6623b4a81244b38726b5b3cdb12d5953e5a10f5d7c549e208f1bd76b93",
++    "bytes": 51549,
++    "sha256": "f8518c0f773e78116d604d1a5f670e7bc4f5b46c24c04a2cd64222a7e4136bae",
+     "tools": [
+       "tool_result_read",
+       "list_room_targets",
+@@ -587,8 +587,8 @@
+     ]
+   },
+   "shared+non-chief": {
+-    "bytes": 53006,
+-    "sha256": "194f2bd627813bef3e319db29c2ee7445af5681f7e194190a03986798c687587",
++    "bytes": 53033,
++    "sha256": "f8e49469c5e15bdc66f05c208bb18668ac900dcf5ca103ba7488fe953c988aaf",
+     "tools": [
+       "tool_result_read",
+       "list_shared_computers",
+@@ -640,8 +640,8 @@
+     ]
+   },
+   "shared+voice+non-chief": {
+-    "bytes": 53787,
+-    "sha256": "1adfa377f76d3876dd6c219bfa7547dc032bc39fa6766ba0c8ebc934db534426",
++    "bytes": 53814,
++    "sha256": "1ebb09e83f738b469ac9c80ff667880494787c422754db12714cd28596160aca",
+     "tools": [
+       "tool_result_read",
+       "list_shared_computers",
+@@ -694,8 +694,8 @@
+     ]
+   },
+   "skills+non-chief": {
+-    "bytes": 53062,
+-    "sha256": "3ecf9b7e9cf40b5b1c9fce576f0ff18b0f424b9ef7fbfde95d3a17a6e45a494b",
++    "bytes": 53089,
++    "sha256": "de9f061e2d9f12c3ef196cbdbee5cfdbe249a8b72b94dd4d219e208054bf3ac2",
+     "tools": [
+       "tool_result_read",
+       "list_room_targets",
+@@ -747,8 +747,8 @@
+     ]
+   },
+   "skills+voice+non-chief": {
+-    "bytes": 53843,
+-    "sha256": "32eb813525971230938e3d772549d62c9e43ac9e333a0e6a941340d091fdeb9e",
++    "bytes": 53870,
++    "sha256": "aec78d3ffbbd6f03577fb6a1629a78d948b8020b3a730b673c0d746df216a2c4",
+     "tools": [
+       "tool_result_read",
+       "list_room_targets",
+@@ -801,8 +801,8 @@
+     ]
+   },
+   "skills+shared+non-chief": {
+-    "bytes": 55327,
+-    "sha256": "cc4d32b8e7984af9f97e26f872045f00ecbc44e932932be0cb7c50211a9d0d60",
++    "bytes": 55354,
++    "sha256": "794b7e7a627993e08041150877b168ca14a789dd3505fa9bff71ed62226a6558",
+     "tools": [
+       "tool_result_read",
+       "list_shared_computers",
+@@ -856,8 +856,8 @@
+     ]
+   },
+   "skills+shared+voice+non-chief": {
+-    "bytes": 56108,
+-    "sha256": "7ff4f9595e00da42b85c4d257b221aed0d33d91a33df0e9f57de8cd6db3c3426",
++    "bytes": 56135,
++    "sha256": "96a21a1d0402dc4e998892a01808cde26437a4f6430d81a9264fa459c9bf95cc",
+     "tools": [
+       "tool_result_read",
+       "list_shared_computers",
+@@ -912,8 +912,8 @@
+     ]
+   },
+   "skills+shared+voice+cloud-home": {
+-    "bytes": 64422,
+-    "sha256": "75fb25cc67e362913dbece0e6377f9e904d732ba4b0cd14eb598134d9549341a",
++    "bytes": 64449,
++    "sha256": "6aa3e51e666c0214e3cc0839241dadcc65977d5fbac4d8a4b8d11dcd2ed74f62",
+     "tools": [
+       "tool_result_read",
+       "list_shared_computers",
+@@ -975,8 +975,8 @@
+     ]
+   },
+   "skills+shared+voice+non-chief+cloud-home": {
+-    "bytes": 55874,
+-    "sha256": "7f04101645fe4f72556deefdf55647e818d44a4b067585cec691a738dc1476d1",
++    "bytes": 55901,
++    "sha256": "d65e98a9c1711e65a006d811882e3b15484bb24e1038021365b73646f3228de6",
+     "tools": [
+       "tool_result_read",
+       "list_shared_computers",
+@@ -1031,8 +1031,8 @@
+     ]
+   },
+   "skills+shared+voice+x": {
+-    "bytes": 68495,
+-    "sha256": "825682ee77d45b0e4cae73df32d874ca80243d686c2263b99e4a40c96a57cb41",
++    "bytes": 68522,
++    "sha256": "694e8cc3ac48a68f52de3741eee25bdfdeb512f173b95c54a1c36e958b74e008",
+     "tools": [
+       "tool_result_read",
+       "list_shared_computers",
+@@ -1098,8 +1098,8 @@
+     ]
+   },
+   "skills+shared+voice+x+team": {
+-    "bytes": 68495,
+-    "sha256": "825682ee77d45b0e4cae73df32d874ca80243d686c2263b99e4a40c96a57cb41",
++    "bytes": 68522,
++    "sha256": "694e8cc3ac48a68f52de3741eee25bdfdeb512f173b95c54a1c36e958b74e008",
+     "tools": [
+       "tool_result_read",
+       "list_shared_computers",
+@@ -1165,8 +1165,8 @@
+     ]
+   },
+   "skills+shared+voice+x+team+images": {
+-    "bytes": 70429,
+-    "sha256": "4c65ab317dd260aff3e5e728f5caea67cda0de3efcac9f789a1d78f2bf46c0a9",
++    "bytes": 70456,
++    "sha256": "cc4a3628cc5f57c66b0b52760db6f75045286ec61b1b028f8fa89f2b68b92060",
+     "tools": [
+       "tool_result_read",
+       "list_shared_computers",
+@@ -1234,8 +1234,8 @@
+     ]
+   },
+   "default+legacy-switches": {
+-    "bytes": 59289,
+-    "sha256": "9a962145347d01a846169cfa2ade1f6087ccd5eebd4db329e286baa9145ed75f",
++    "bytes": 59316,
++    "sha256": "032246d72affa988fe9615da1fed335387c00bfdc85d086c2b25d8da5a2bb482",
+     "tools": [
+       "tool_result_read",
+       "list_room_targets",
+@@ -1292,8 +1292,8 @@
+     ]
+   },
+   "default+mausbot": {
+-    "bytes": 59940,
+-    "sha256": "f2f0b093025757b68364025cd4340a510fc79991c15fde3014556b0542a9c3c3",
++    "bytes": 59967,
++    "sha256": "36f0e1b01904771895ca45cac320d542477e5d45015529ceebfd6f35fe394ce5",
+     "tools": [
+       "tool_result_read",
+       "list_room_targets",
+@@ -1352,8 +1352,8 @@
+     ]
+   },
+   "skills+shared+voice+mausbot": {
+-    "bytes": 65307,
+-    "sha256": "20aafba92211dab3bdb401e43e26a7d433726e5c3f6f8fbf15cca1d582226690",
++    "bytes": 65334,
++    "sha256": "c96af318ecab64d8e793d871f2ec8f6ac08d9137d63f1d03739da5af211f716c",
+     "tools": [
+       "tool_result_read",
+       "list_shared_computers",
+@@ -1417,8 +1417,8 @@
+     ]
+   },
+   "default+no-computer-pick": {
+-    "bytes": 58077,
+-    "sha256": "036c61fb980313543dbf429e013a0ba66a8a6c8554bf974f96b529a2f6b194df",
++    "bytes": 58104,
++    "sha256": "2b57009e9bb53269953afc3f1ee3f7a25b2e8fd5015dc7b4db32e9ae4d8da2b5",
+     "tools": [
+       "tool_result_read",
+       "list_room_targets",
+@@ -1474,8 +1474,8 @@
+     ]
+   },
+   "default+room": {
+-    "bytes": 55073,
+-    "sha256": "0fdc32b535c457d76fdf09767fa82749af8e3cae92d22396216e81797a665607",
++    "bytes": 55100,
++    "sha256": "57876fb9897ec108ad4269155bb625bf2579570f3c84724974475eb7251cfaf8",
+     "tools": [
+       "tool_result_read",
+       "list_room_targets",
+@@ -1526,8 +1526,8 @@
+     ]
+   },
+   "non-chief+room": {
+-    "bytes": 46525,
+-    "sha256": "acc44a52277e0f2702ec64b8474d34ff586bb75a83a03d3b25b36d13dac0f6d6",
++    "bytes": 46552,
++    "sha256": "4715966a1093ef61e1d950aef7f1bea1f8c2be8897e06b786d1b0193ac6610cc",
+     "tools": [
+       "tool_result_read",
+       "list_room_targets",
+@@ -1571,8 +1571,8 @@
+     ]
+   },
+   "default+images": {
+-    "bytes": 61223,
+-    "sha256": "98b9e47364fbbe9c6e259297d3fd48e711b8b22ab5faba0affe663bcf69d0c4d",
++    "bytes": 61250,
++    "sha256": "3ea9688c35e492678a2ccde820ee615a7fd9f5f8a2ef4ae73943a2645a80c08d",
+     "tools": [
+       "tool_result_read",
+       "list_room_targets",
+@@ -1631,8 +1631,8 @@
+     ]
+   },
+   "skills+shared+voice+x+team+images+hosting": {
+-    "bytes": 72292,
+-    "sha256": "55074e35a7800784e7cc0a17de0cb1985977d6600a542f71055eeb08d948e95f",
++    "bytes": 72319,
++    "sha256": "3751b3310e2b966b4d986fc738df8178af4db61cca81bb9cab79842efaaf93ba",
+     "tools": [
+       "tool_result_read",
+       "list_shared_computers",
+@@ -1702,8 +1702,8 @@
+     ]
+   },
+   "default+hosting": {
+-    "bytes": 61152,
+-    "sha256": "69c7d6d85fa649ec8774aceec72c2d154d299242015a3bb7f6011ab2485bf3d4",
++    "bytes": 61179,
++    "sha256": "76d6d1237e853686d9f96fa1c60c3dc5ff80029b83a4362654d842e0fc0161a6",
+     "tools": [
+       "tool_result_read",
+       "list_room_targets",
+@@ -1762,8 +1762,8 @@
+     ]
+   },
+   "default+tools-off": {
+-    "bytes": 54971,
+-    "sha256": "d73bc6106baf895f8eb950985abc6217cc4b60834c7eba872a2ce11fa5336ea1",
++    "bytes": 54998,
++    "sha256": "8c0ebdc303c1cbc2c840074500b78d48e97a4b51d64f5ccff490d0c0427a9534",
+     "tools": [
+       "tool_result_read",
+       "list_room_targets",
+diff --git a/server/drivers/agents-catalog.ts b/server/drivers/agents-catalog.ts
+index 7bf9164..b1029c3 100644
+--- a/server/drivers/agents-catalog.ts
++++ b/server/drivers/agents-catalog.ts
+@@ -309,7 +309,7 @@ const TOOL_DEFINITIONS = [
+   {
+     name: "attach_file",
+     description:
+-      `Attach a finished file to the chat so the user can preview and download it: an image, video, audio clip, PDF, spreadsheet, slide deck or other document you made. Pass its path: a path inside your computer's /home/cua/workspace (for example /home/cua/workspace/report.pdf), or a file in your working folder. Do this instead of pasting a VM path as a link; a path inside a VM cannot be opened from chat. Supported: images (png, jpg, gif, webp), video (mp4, webm, mov), audio (mp3, m4a, aac, wav, ogg, opus, flac), pdf, Word/Excel/PowerPoint and OpenDocument files, csv, tsv, txt, md, json, rtf, and archives (zip, rar, 7z, tar, gz, tgz, bz2, xz). Up to ${limitMegabytes(FILE_MAX_BYTES)} MB (images 10 MB). Finish writing the file first, then call this directly: it reports an error if the file is missing, so you do not need to list or open the folder to check.`,
++      `Attach a finished file to the chat so the user can preview and download it: an image, video, audio clip, PDF, spreadsheet, slide deck or other document you made. Pass its path: a path inside your computer's /home/cua/workspace (for example /home/cua/workspace/report.pdf), or a file in your working folder. Do this instead of pasting a VM path as a link; a path inside a VM cannot be opened from chat. Supported: images (png, jpg, gif, webp), video (mp4, webm, mov), audio (mp3, m4a, aac, wav, ogg, opus, flac), pdf, Word/Excel/PowerPoint and OpenDocument files, csv, tsv, txt, md, json, rtf, HTML and SVG as downloads, and archives (zip, rar, 7z, tar, gz, tgz, bz2, xz). Up to ${limitMegabytes(FILE_MAX_BYTES)} MB (images 10 MB). Finish writing the file first, then call this directly: it reports an error if the file is missing, so you do not need to list or open the folder to check.`,
+     inputSchema: {
+       type: "object",
+       additionalProperties: false,
+diff --git a/server/index.test.ts b/server/index.test.ts
+index 8d4e508..81ec1fb 100644
+--- a/server/index.test.ts
++++ b/server/index.test.ts
+@@ -13298,11 +13298,12 @@ describe("bot memory API", () => {
+       expect(attached.status).toBe(200);
+       expect(await attached.json()).toMatchObject({ ok: true, name: "Q3 budget.xlsx", bytes: xlsx.byteLength });
+       expect((await attach({ path: "song.mp3" })).status).toBe(200);
++      expect((await attach({ path: "page.html" })).status).toBe(200);
+ 
+       const dump = await api("GET", `/api/threads/${bot.threadId}/export?format=json`);
+       const messages = (dump.body.messages as Array<{ id: string; role: string; kind: string; text?: string; attachments?: Array<{ kind: string; path: string; mime: string; name?: string }> }>)
+         .filter((message) => message.attachments?.length);
+-      expect(messages).toHaveLength(2);
++      expect(messages).toHaveLength(3);
+       expect(messages[0]).toMatchObject({
+         role: "bot",
+         kind: "text",
+@@ -13328,6 +13329,12 @@ describe("bot memory API", () => {
+       const audio = await serve(messages[1]!.id, messages[1]!.attachments![0]!.path);
+       expect(audio.status).toBe(200);
+       expect(audio.headers.get("content-type")).toBe("audio/mpeg");
++      const html = await serve(messages[2]!.id, messages[2]!.attachments![0]!.path);
++      expect(html.status).toBe(200);
++      expect(html.headers.get("content-type")).toBe("application/octet-stream");
++      expect(html.headers.get("content-disposition")).toMatch(/^attachment; filename="page\.html"/);
++      expect(html.headers.get("x-content-type-options")).toBe("nosniff");
++      expect(await html.text()).toBe("<script>alert(1)</script>");
+ 
+       expect((await serve(messages[1]!.id, first.attachments![0]!.path)).status).toBe(403);
+       expect((await serve(first.id, join(workspace, "budget.xlsx"))).status).toBe(403);
+@@ -13335,7 +13342,8 @@ describe("bot memory API", () => {
+       const missing = await attach({ path: "/home/cua/workspace/none.pdf" });
+       expect(missing.status).toBe(404);
+       expect(((await missing.json()) as { error: string }).error).toContain("/home/cua/workspace");
+-      const unsupported = await attach({ path: "page.html" });
++      writeFileSync(join(workspace, "run.exe"), "x");
++      const unsupported = await attach({ path: "run.exe" });
+       expect(unsupported.status).toBe(415);
+       expect(((await unsupported.json()) as { error: string }).error).toContain("Supported:");
+       expect((await attach({ path: "" })).status).toBe(400);
+@@ -13350,7 +13358,7 @@ describe("bot memory API", () => {
+       expect(readFileSync(join(workspace, "escape", "secret.pdf"), "utf8")).toBe("%PDF-secret");
+       expect((await attach({ path: "escape/secret.pdf" })).status).toBeGreaterThanOrEqual(403);
+       const afterRefusals = await api("GET", `/api/threads/${bot.threadId}/export?format=json`);
+-      expect((afterRefusals.body.messages as Array<{ attachments?: unknown[] }>).filter((message) => message.attachments?.length)).toHaveLength(2);
++      expect((afterRefusals.body.messages as Array<{ attachments?: unknown[] }>).filter((message) => message.attachments?.length)).toHaveLength(3);
+ 
+       const exec = await fetch(`${BASE}/api/internal/vm-exec`, {
+         method: "POST",
+@@ -13360,7 +13368,7 @@ describe("bot memory API", () => {
+       expect(exec.status).toBe(409);
+       expect(((await exec.json()) as { error: string }).error).toContain("no Local VM desktop");
+ 
+-      for (let count = 2; count < 10; count += 1) expect((await attach({ path: "song.mp3" })).status).toBe(200);
++      for (let count = 3; count < 10; count += 1) expect((await attach({ path: "song.mp3" })).status).toBe(200);
+       const flooded = await attach({ path: "song.mp3" });
+       expect(flooded.status).toBe(429);
+     } finally {
+diff --git a/server/message-file.test.ts b/server/message-file.test.ts
+index 6dd57fc..f781bcd 100644
+--- a/server/message-file.test.ts
++++ b/server/message-file.test.ts
+@@ -498,5 +498,8 @@ describe("message-linked files", () => {
+     expect(messageFileDownloadName("Quarterly report.pdf", "4e8d.pdf")).toBe("Quarterly report.pdf");
+     expect(messageFileDownloadName("setup.exe", "4e8d.pdf")).toBe("setup.pdf");
+     expect(messageFileDownloadName("preview.jpg", "4e8d.png")).toBe("preview.png");
++    expect(messageFileDownloadName("page.html", "4e8d.bin")).toBe("page.html");
++    expect(messageFileDownloadName("logo.svg", "4e8d.bin")).toBe("logo.svg");
++    expect(messageFileDownloadName("setup.exe", "4e8d.bin")).toBe("setup.bin");
+   });
+ });
+diff --git a/server/message-file.ts b/server/message-file.ts
+index 01ef1e6..52d6986 100644
+--- a/server/message-file.ts
++++ b/server/message-file.ts
+@@ -641,6 +641,9 @@ export function messageFileDownloadName(displayName: string | undefined, canonic
+   const display = safeDisplayName(displayName);
+   const actualExtension = extname(canonical);
+   if (!actualExtension) return canonical;
++  // HTML and SVG attachments are held as inert .bin files and downloaded
++  // with nosniff and attachment disposition; retain their useful filename.
++  if (actualExtension.toLowerCase() === ".bin" && [".html", ".htm", ".svg"].includes(extname(display).toLowerCase())) return display;
+   if (extname(display).toLowerCase() === actualExtension.toLowerCase()) return display;
+   const displayExtension = extname(display);
+   const stem = displayExtension ? display.slice(0, -displayExtension.length) : display;

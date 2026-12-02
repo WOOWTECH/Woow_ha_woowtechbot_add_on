@@ -15,6 +15,10 @@ for suite in smoke.sh portability.sh sandbox-verify-tools.sh; do
     --mount "type=bind,src=$root/toolchain/tests,dst=/test,readonly" \
     --entrypoint bash "$image" "/test/$suite"
 done
+docker run --rm --network none --cpus 2 --memory 4g --user 1001 \
+  --tmpfs /data:uid=1001,gid=1001,mode=700,size=256m \
+  --mount "type=bind,src=$root/toolchain/tests,dst=/test,readonly" \
+  --entrypoint bash "$image" -lc 'python3 /test/file-generation-smoke.py'
 runtime=$(mktemp -d "${TMPDIR:-/tmp}/woowtechbot-runtime.XXXXXX")
 name="woowtechbot-verify-${runtime##*.}"
 cleanup() { docker rm -f "$name" >/dev/null 2>&1 || :; rm -rf "$runtime"; }
