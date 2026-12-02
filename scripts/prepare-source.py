@@ -19,6 +19,7 @@ SHARED_BUBBLE_HELMET_PATCH_SHA256 = "2666de0a7cb5c93a64b1f1abadafaa3ec2e8e3a069c
 SHARED_ZH_TW_PATCH_SHA256 = "87129d6322acdc3952168b3be475f56a26a4cbbf471e13cc3942ee6ff07813df"
 SHARED_FILE_DELIVERY_PATCH_SHA256 = "5ecf2300f371f1d4fea93bc9bcdfbbf40988bead25e943666714ea27bd5cd925"
 SHARED_HANDOFF_DELIVERY_PATCH_SHA256 = "89217af8fb3085517680ff8a5b773fa2c85370efa2c1bfd6b1bea4b2de791414"
+SHARED_ATTACH_REQUESTED_PATCH_SHA256 = "b4be944f473084bcc292ae4c651b37597e24db805bf29670118355530a3132ea"
 
 
 def main():
@@ -83,6 +84,7 @@ def main():
             "0022-audio-download-mimes.patch",
             "0023-inert-html-svg-attachments.patch",
             "0024-handoff-file-delivery.patch",
+            "0025-attach-requested-files.patch",
         ):
             patch = ROOT / "patches" / patch_name
             if patch_name == "0017-neutral-avatar-controls.patch" and hashlib.sha256(patch.read_bytes()).hexdigest() != PAAS_AVATAR_PATCH_SHA256:
@@ -97,6 +99,8 @@ def main():
                 raise RuntimeError("shared file delivery patch digest mismatch")
             if patch_name == "0024-handoff-file-delivery.patch" and hashlib.sha256(patch.read_bytes()).hexdigest() != SHARED_HANDOFF_DELIVERY_PATCH_SHA256:
                 raise RuntimeError("shared handoff delivery patch digest mismatch")
+            if patch_name == "0025-attach-requested-files.patch" and hashlib.sha256(patch.read_bytes()).hexdigest() != SHARED_ATTACH_REQUESTED_PATCH_SHA256:
+                raise RuntimeError("shared requested-file attachment patch digest mismatch")
             subprocess.run(["git", "apply", "--check", str(patch)], cwd=context, env=patch_env, check=True)
             subprocess.run(["git", "apply", str(patch)], cwd=context, env=patch_env, check=True)
         if not (context / "server/sign-in-relay.ts").is_file() or 'from "./sign-in-relay.ts"' not in (context / "server/account-signin.ts").read_text():

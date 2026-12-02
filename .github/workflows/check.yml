@@ -76,7 +76,7 @@ jobs:
         run: pnpm install --frozen-lockfile
       - name: Test attachment handling and tool catalog
         working-directory: .build/upstream
-        run: pnpm exec vitest run server/bot-attachment.test.ts server/message-file.test.ts server/drivers/agents-catalog-wire.test.ts --maxWorkers=1 --no-file-parallelism
+        run: pnpm exec vitest run server/bot-attachment.test.ts server/message-file.test.ts server/drivers/agents-catalog-wire.test.ts server/workspace.test.ts --maxWorkers=1 --no-file-parallelism
       - name: Test file downloads over HTTP
         working-directory: .build/upstream
         run: pnpm exec vitest run server/index.test.ts --maxWorkers=1 --no-file-parallelism -t 'lets a bot attach a file it made|lets a bot send an archive'
