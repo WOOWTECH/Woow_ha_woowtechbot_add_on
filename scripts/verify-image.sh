@@ -88,3 +88,4 @@ for(const command of ['claude','codex']) versions[command]=execFileSync(command,
 console.log(JSON.stringify({healthy,edition:edition.edition,unpaired:unpaired.status,forgedIngress:forged.status,engines:versions}));
 NODE
 docker inspect --format 'Runtime state={{.State.Status}} oom={{.State.OOMKilled}}' "$name"
+bash "$root/scripts/test-candidate-file-delivery.sh" "$image"

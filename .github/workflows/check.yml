@@ -47,3 +47,39 @@ jobs:
           .browser-venv/bin/python -m playwright install --with-deps chromium
       - name: Verify published modules, storage and management isolation in Chromium
         run: .browser-venv/bin/python scripts/test-publication-browser.py
+
+  file-delivery:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: "24.12.0"
+      - uses: pnpm/action-setup@ff378ebe6b225b0680b81c1ad4498ae0d1d3a5e3
+        with:
+          version: 10.33.0
+      - name: Prepare the pinned HA application source
+        run: |
+          set -euo pipefail
+          source_url=$(python3 -c 'import json; print(json.load(open("source.lock.json"))["upstream_repository"])')
+          source_commit=$(python3 -c 'import json; print(json.load(open("source.lock.json"))["upstream_commit"])')
+          git init .build/unmodified
+          git -C .build/unmodified fetch --depth=1 "$source_url" "$source_commit"
+          python3 scripts/prepare-source.py --repo .build/unmodified
+      - name: Install locked test dependencies
+        working-directory: .build/upstream
+        env:
+          ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
+        run: pnpm install --frozen-lockfile
+      - name: Test attachment handling and tool catalog
+        working-directory: .build/upstream
+        run: pnpm exec vitest run server/attachments.test.ts server/bot-attachment.test.ts server/file-generation.test.ts server/drivers/agents-call.test.ts server/drivers/agents-proxy.test.ts server/drivers/agents-catalog-wire.test.ts server/drivers/agents-bridge-wire.test.ts server/workspace.test.ts server/host/handoff-files.test.ts server/host/handoff-inbox.test.ts --maxWorkers=1 --no-file-parallelism
+      - name: Test file downloads over HTTP
+        working-directory: .build/upstream
+        run: pnpm exec vitest run server/index.test.ts --maxWorkers=1 --no-file-parallelism -t 'lets a bot attach a file it made|lets a bot send an archive'
+      - name: Test teammate handoff and loopback model file delivery
+        working-directory: .build/upstream
+        run: pnpm exec vitest run server/handoff-files.e2e.test.ts --maxWorkers=1 --no-file-parallelism

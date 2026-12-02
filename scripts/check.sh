@@ -53,6 +53,8 @@ bash -n scripts/test-candidate-email-seed.sh
 bash -n scripts/test-candidate-upgrade.sh
 bash -n scripts/test-candidate-published-apps.sh
 bash -n scripts/test-candidate-load.sh scripts/test-candidate-model.sh scripts/test-candidate-signin.sh
+bash -n scripts/test-candidate-file-delivery.sh
+node --check scripts/fixtures/file-delivery-smoke.mjs
 bash -n scripts/test-installed-ha-load.sh
 node --check scripts/test-candidate-browser.mjs
 node --check scripts/test-candidate-lifecycle.mjs

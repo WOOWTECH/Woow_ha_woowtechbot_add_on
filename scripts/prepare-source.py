@@ -17,6 +17,14 @@ PAAS_ANDROID_PUSH_PATCH_SHA256 = "f53bca4f04622d5718fc01f3fcc2b85c7c1de1931aae9b
 # Written here and taken byte for byte into the PaaS series and the Podman base, as 0017 and 0018 came from PaaS.
 SHARED_BUBBLE_HELMET_PATCH_SHA256 = "2666de0a7cb5c93a64b1f1abadafaa3ec2e8e3a069cda1c1685c074e06d63290"
 SHARED_ZH_TW_PATCH_SHA256 = "87129d6322acdc3952168b3be475f56a26a4cbbf471e13cc3942ee6ff07813df"
+FILE_CANDIDATE_PATCH_SHA256 = {
+    "0023-file-generation-and-inert-downloads.patch": "f355e657329cb46a7675819530184ee74d1fcc35d6873b03597d3c5c694e32a5",
+    "0024-handoff-file-delivery.patch": "89217af8fb3085517680ff8a5b773fa2c85370efa2c1bfd6b1bea4b2de791414",
+    "0025-attach-requested-files.patch": "9008214c0030de3abc96d6c7cedd729c9f3679aa2e931b516b31a6a4ea7c7052",
+    "0026-handoff-file-boundaries.patch": "c0d4e51d19929d98392583d9736c067e0ea54046734f32460e79a05d010b423d",
+    "0027-refresh-bridged-catalog.patch": "1088e74e46a427cff45d51a0cef0145cb9c09c1853c9f8cf11a72f512aeb8e5d",
+    "0028-handoff-attachment-receipts.patch": "d541c198f87e9457fc74c96be1a3c4e0fc974dc664ec74345770eaf9dc79109c",
+}
 
 
 def main():
@@ -79,8 +87,16 @@ def main():
             # Native paired sessions use an explicit Bearer contract; the browser route stays cookie-only.
             "0021-native-android-push.patch",
             "0022-audio-download-mimes.patch",
+            "0023-file-generation-and-inert-downloads.patch",
+            "0024-handoff-file-delivery.patch",
+            "0025-attach-requested-files.patch",
+            "0026-handoff-file-boundaries.patch",
+            "0027-refresh-bridged-catalog.patch",
+            "0028-handoff-attachment-receipts.patch",
         ):
             patch = ROOT / "patches" / patch_name
+            if patch_name in FILE_CANDIDATE_PATCH_SHA256 and hashlib.sha256(patch.read_bytes()).hexdigest() != FILE_CANDIDATE_PATCH_SHA256[patch_name]:
+                raise RuntimeError(f"file candidate patch digest mismatch: {patch_name}")
             if patch_name == "0017-neutral-avatar-controls.patch" and hashlib.sha256(patch.read_bytes()).hexdigest() != PAAS_AVATAR_PATCH_SHA256:
                 raise RuntimeError("PaaS avatar patch digest mismatch")
             if patch_name == "0018-android-push.patch" and hashlib.sha256(patch.read_bytes()).hexdigest() != PAAS_ANDROID_PUSH_PATCH_SHA256:
