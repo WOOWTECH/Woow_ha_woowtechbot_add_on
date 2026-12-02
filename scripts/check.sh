@@ -3,6 +3,7 @@ set -euo pipefail
 root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)"
 cd "$root"
 export OMB_TEST_SOURCE="${1:?supply unmodified pinned OSS source}"
+node --test scripts/test-audio-download-acceptance.test.cjs
 test -f "$OMB_TEST_SOURCE/package.json"
 python3 scripts/check-release-inputs.py
 python3 scripts/test-release-inputs.py
