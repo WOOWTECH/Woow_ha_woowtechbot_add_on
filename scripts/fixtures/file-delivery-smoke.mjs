@@ -108,6 +108,14 @@ const provider = createServer(async (req, res) => {
     }
     assert(current, 'unexpected model turn');
     const metadata = requestMetadata(body, current);
+    // The server may ask its Chief to review an expected refusal in a separate
+    // conversation. Only a request tied to this fixture's marker, input or
+    // issued tool result may advance its state machine. If the tested turn
+    // loses all three, it still times out and fails instead of passing here.
+    if (!metadata.markerInMessages && !metadata.expectedInputInMessages && metadata.matchingToolResults === 0) {
+      expectedIncidentReports += 1;
+      send({ content: 'This isolated auxiliary report does not change the file acceptance test.' }); return;
+    }
     current.requestMetadata.push(metadata);
     if (current.requestMetadata.length > 4) current.requestMetadata.shift();
     if (printMetadata) console.error(JSON.stringify({ fileDeliveryRequestMetadata: true,
