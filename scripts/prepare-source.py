@@ -24,6 +24,7 @@ FILE_CANDIDATE_PATCH_SHA256 = {
     "0026-handoff-file-boundaries.patch": "c0d4e51d19929d98392583d9736c067e0ea54046734f32460e79a05d010b423d",
     "0027-refresh-bridged-catalog.patch": "1088e74e46a427cff45d51a0cef0145cb9c09c1853c9f8cf11a72f512aeb8e5d",
     "0028-handoff-attachment-receipts.patch": "d541c198f87e9457fc74c96be1a3c4e0fc974dc664ec74345770eaf9dc79109c",
+    "0029-file-delivery-verification.patch": "0179a2c62a9cdf5ac3f0d34203da118728091a6b4417e70d73914c710d6ac3cc",
 }
 
 
@@ -93,6 +94,7 @@ def main():
             "0026-handoff-file-boundaries.patch",
             "0027-refresh-bridged-catalog.patch",
             "0028-handoff-attachment-receipts.patch",
+            "0029-file-delivery-verification.patch",
         ):
             patch = ROOT / "patches" / patch_name
             if patch_name in FILE_CANDIDATE_PATCH_SHA256 and hashlib.sha256(patch.read_bytes()).hexdigest() != FILE_CANDIDATE_PATCH_SHA256[patch_name]:

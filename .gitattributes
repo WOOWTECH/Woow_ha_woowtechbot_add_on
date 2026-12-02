@@ -1,2 +1,2 @@
 # Unified patch context intentionally retains its original whitespace bytes.
-patches/002[3-8]-*.patch -whitespace
+patches/002[3-9]-*.patch -whitespace
