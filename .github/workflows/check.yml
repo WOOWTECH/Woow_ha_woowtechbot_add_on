@@ -76,10 +76,10 @@ jobs:
         run: pnpm install --frozen-lockfile
       - name: Test attachment handling and tool catalog
         working-directory: .build/upstream
-        run: pnpm exec vitest run server/bot-attachment.test.ts server/message-file.test.ts server/drivers/agents-catalog-wire.test.ts server/workspace.test.ts --maxWorkers=1 --no-file-parallelism
+        run: pnpm exec vitest run server/bot-attachment.test.ts server/message-file.test.ts server/drivers/agents-catalog-wire.test.ts server/workspace.test.ts server/host/handoff-files.test.ts server/host/handoff-inbox.test.ts --maxWorkers=1 --no-file-parallelism
       - name: Test file downloads over HTTP
         working-directory: .build/upstream
         run: pnpm exec vitest run server/index.test.ts --maxWorkers=1 --no-file-parallelism -t 'lets a bot attach a file it made|lets a bot send an archive'
-      - name: Test returned teammate files over HTTP
+      - name: Test teammate handoff and loopback model file delivery
         working-directory: .build/upstream
-        run: pnpm exec vitest run server/handoff-files.e2e.test.ts --maxWorkers=1 --no-file-parallelism -t 'passes a file to a teammate in another folder, and brings back the file'
+        run: pnpm exec vitest run server/handoff-files.e2e.test.ts --maxWorkers=1 --no-file-parallelism
