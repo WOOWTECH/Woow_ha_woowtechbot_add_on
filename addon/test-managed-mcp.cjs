@@ -53,6 +53,13 @@ test('managed MCP sync adds, repairs, removes and refuses name conflicts over th
   assert.equal(calls.length, afterAdd + 1, 'idempotent sync only lists the registry');
 
   state.set('ha_apporo_odoo_ro', { type: 'http', url: 'http://127.0.0.1:8093/mcp', enabled: false, resultBudget: 1, apps: false });
+  const beforeDisabled = calls.length;
+  const disabled = { ...state.get('ha_apporo_odoo_ro') };
+  assert.deepEqual(await syncManagedMcp(target, definitions(true)), []);
+  assert.deepEqual(state.get('ha_apporo_odoo_ro'), disabled);
+  assert.equal(calls.length, beforeDisabled + 1, 'restart may only read a disabled service');
+
+  state.set('ha_apporo_odoo_ro', { ...disabled, enabled: true });
   assert.deepEqual(await syncManagedMcp(target, definitions(true)), ['updated ha_apporo_odoo_ro']);
   assert.deepEqual(state.get('ha_apporo_odoo_ro'), { type: 'http', url: 'http://127.0.0.1:8093/mcp', headers: {}, enabled: true, resultBudget: 16000, apps: true });
 

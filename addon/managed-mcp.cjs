@@ -80,6 +80,8 @@ async function syncManagedMcp(target, definitions) {
       continue;
     }
     if (current.url !== definition.url) throw new Error(`MCP server ${definition.name} conflicts with an existing server`);
+    // An existing disabled entry is an owner decision; startup must not re-enable it.
+    if (current.enabled === false) continue;
     if (current.enabled === true && current.resultBudget === 16000 && current.apps !== false &&
         (!Array.isArray(current.headerKeys) || current.headerKeys.length === 0)) continue;
     const updated = await request(target, 'PUT', `/api/mcp/servers/${encodeURIComponent(definition.name)}`, expectedBody(definition));
