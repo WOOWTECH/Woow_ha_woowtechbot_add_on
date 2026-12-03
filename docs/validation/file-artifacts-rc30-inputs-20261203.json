@@ -1,0 +1,18 @@
+{
+  "bytes": 12779458,
+  "sha256": "4d223b07c8593b680938866ba7a8cea62d10a21a410858fc04eec22b78bc8c83",
+  "base": "sha256:992f8ff07e1eb48460388bc123cd9daf2248e31cb32fb01a3c1f6c54e0317adb",
+  "sharedSource": "3814fc50f746f3087a39b1233d3572b81375dc6e",
+  "haSource": "1664ce6c47a779951efcb74f566830be3e6aee99",
+  "indexSHA256": "d2de11f1f887b23de575d36fa2ee8582e53892edfc9207557e5efa7fe1b48d15",
+  "rendererSHA256": "7ca6624c7b853c38ea946481ad599e8a5f58257f3ab6ccd05935205154fef2fc",
+  "image": "sha256:0d83d82fe16c6daa6844acf95120897b6a36567f0a3ed597a3aa175c20ba2674",
+  "baseSource": "c589621317b2e8e9347bc5d4c9d313bbdd572fb2",
+  "baseAppSource": "2c5fa8122ef77bcec54f205738c6482320a705a0",
+  "frontendAndSkills": "unchanged from complete HA candidate; patches 0001..0029 identical; 0030 server-only layout/rollback correction",
+  "compilationHost": "cluster1",
+  "assembly": "offline COPY of compiled server onto HA candidate; no dependencies rebuilt on production",
+  "candidateGenerationTenFormats": true,
+  "liveModelAcceptance": "pending",
+  "productionDeployment": "pending"
+}
