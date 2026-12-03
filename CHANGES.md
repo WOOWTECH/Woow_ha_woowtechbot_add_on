@@ -2,6 +2,19 @@
 
 Derived from OpenMausBot v0.1.169, commit b832de78c43c8d76e92d6f50fb1a8d33be364480.
 
+- 0.1.7-rc.31 adds shared rich-file tools: scoped conversation images, tables,
+  charts, brand colours and logos in PDF/DOCX/PPTX; bounded multi-scene MP4
+  with captions, clip trimming, generic offline narration, supplied narration
+  and music; exact existing attachments in ZIP. Document/media previews and
+  original Chinese download names are retained. Text edits save a new copy
+  without changing the original attachment or starting a model turn.
+  Permissions and exact attachment grants are checked again after I/O.
+  Production rollout and each deployment variant's acceptance are recorded
+  separately; source tests alone are not evidence of a deployed service.
+
+- 0.1.7-rc.30 adds ten-format generation, durable attachment receipts and
+  verified downloads, including bounded basic MP4 text cards.
+
 - 0.1.7-rc.29: use woowtech brand blue #6183FC for the shared bubble helmet favicon, PWA icons, iPhone icon and HA store icon/logo. PaaS and Podman use the same artwork. Web and store backgrounds stay transparent; iPhone keeps its white square.
 
 - 0.1.7-rc.28: the HA phone QR encodes the configured public /pair#code link

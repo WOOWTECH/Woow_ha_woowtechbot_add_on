@@ -87,6 +87,8 @@ def main():
             "0028-handoff-attachment-receipts.patch",
             "0029-file-delivery-verification.patch",
             "0030-render-content-bounds.patch",
+            "0031-package-delivered-attachments.patch",
+            "0032-rich-file-generation-and-previews.patch",
         ):
             patch = ROOT / "patches" / patch_name
             if patch_name == "0017-neutral-avatar-controls.patch" and hashlib.sha256(patch.read_bytes()).hexdigest() != PAAS_AVATAR_PATCH_SHA256:
