@@ -1,0 +1,79 @@
+diff --git a/server/handoff-files.e2e.test.ts b/server/handoff-files.e2e.test.ts
+index 3adadf43..57458323 100644
+--- a/server/handoff-files.e2e.test.ts
++++ b/server/handoff-files.e2e.test.ts
+@@ -35,7 +35,7 @@ async function fixture(test: (f: any) => Promise<void>) {
+       return cli("send", "--bot", sender.id, "--task", sender.activeTaskId, "--text", "Have the analyst turn the brief into a table and send it back.");
+     };
+     const wait = () => cli("wait", "--bot", sender.id, "--task", sender.activeTaskId, "--timeout", "30");
+-    await test({ dataDir, sender, teammate, plan, own, turns, messages, start, wait });
++    await test({ dataDir, sender, teammate, plan, own, turns, messages, start, wait, base: session.info.url });
+   } finally { await session.close(); }
+ }
+ 
+@@ -82,6 +82,16 @@ it("passes a file to a teammate in another folder, and brings back the file it a
+   const result = (await f.messages(f.sender.activeTaskId)).find((message: any) => message.roomRequest?.phase === "result");
+   expect(result.attachments).toMatchObject([{ kind: "file", name: "table.csv" }, { kind: "file", name: "table.txt" }]);
+   expect(result.attachments[0].path).not.toBe(result.attachments[1].path);
++  // HandoffReply displays these exact attachments on an activity row. The
++  // parent conversation can download the named copy, but no other path.
++  const route = `${f.base}/api/threads/${f.sender.activeTaskId}/messages/${result.id}/file`;
++  const download = (path: string) => fetch(route, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ path }) });
++  const response = await download(result.attachments[0].path);
++  expect(response.status).toBe(200);
++  expect(response.headers.get("content-disposition")).toMatch(/^attachment;/);
++  expect(response.headers.get("x-content-type-options")).toBe("nosniff");
++  expect(await response.text()).toBe("quarter,number\nq1,4\n");
++  expect((await download(join(f.dataDir, "outside.csv"))).status).toBe(403);
+ }), 60_000);
+ 
+ it("refuses a file outside the sender's folders, an unsupported type and too many files, and sends nothing", () => fixture(async f => {
+diff --git a/server/host/handoff-files.ts b/server/host/handoff-files.ts
+index 95b31226..d2e7224a 100644
+--- a/server/host/handoff-files.ts
++++ b/server/host/handoff-files.ts
+@@ -310,6 +310,7 @@ export function createHandoffFiles(deps: HandoffFilesDeps) {
+       lines.push(read ? `- ${read} (${passed.mime}, ${sized(passed.bytes)})` : `- ${name} (${passed.mime}, ${sized(passed.bytes)}) ${tag("file")}`);
+       if (picture) pictures.push("", tag("image"));
+     }
++    if (batch.way === "returned" && root) lines.push("To send a returned file to the person, call attach_file with its exact inbox path shown above; do not invent a different path.");
+     if (inVm) lines.push(`Also in your Local VM: ${VM_WORKSPACE}/inbox/${place.fromPart}/${place.assignmentPart}/`);
+     return [...lines, ...pictures];
+   }
+diff --git a/server/index.ts b/server/index.ts
+index b8450a29..16d64c94 100644
+--- a/server/index.ts
++++ b/server/index.ts
+@@ -3870,7 +3870,7 @@ const questionRouting = createQuestionRouting({ store, handedInUnproven, active:
+   keptPrivate: (node, requester) => keptPrivate({ child: teamHost.privateTo(node.threadId), parent: teamHost.privateTo(requester.threadId) }),
+   steer: async (threadId, text) => canSteerThread(threadId) && (await steerThread(threadId, text)) !== "refused", mayReach: outsideLineage.mayReach });
+ const handoffFiles = createHandoffFiles({ dataDir: DATA_DIR, attachmentsDir: ATTACHMENTS_DIR, botName: (id) => store.bot(id)?.name, node: (id) => coordinator.node(id), children: (id) => coordinator.children(id), discard: deleteAttachment, threadsReferencing, changes: (listener) => store.onChange(listener), log: (line) => console.error(line),
+-  worksInOwnFolder: (botId, threadId) => turnsRunInOwnFolder(botId, threadId, store.taskByThread(botId, threadId)?.cwd, store.bot(botId)?.cwd, Boolean(store.groupByThread(threadId))), vmHome: (botId) => localVmMode(cfg) === "per-bot" ? perBotLocalVmTarget(botId).workspaceDir : null, withheld: (child, parent) => Boolean(roomHandoffProblem(child, parent)) || keptPrivate({ child: teamHost.privateTo(child.threadId), parent: teamHost.privateTo(parent.threadId) }) });
++  worksInOwnFolder: (botId, threadId) => { const bot = botForThread(botId, threadId); const instance = bot && registry.get(bot.modelSelection.instanceId); return Boolean(instance && supportsWorkspaceFiles(instance.driverKind) && turnsRunInOwnFolder(botId, threadId, store.taskByThread(botId, threadId)?.cwd, store.bot(botId)?.cwd, Boolean(store.groupByThread(threadId)))); }, vmHome: (botId) => localVmMode(cfg) === "per-bot" ? perBotLocalVmTarget(botId).workspaceDir : null, withheld: (child, parent) => Boolean(roomHandoffProblem(child, parent)) || keptPrivate({ child: teamHost.privateTo(child.threadId), parent: teamHost.privateTo(parent.threadId) }) });
+ const botLink = createBotLinkHost({ roomLine: (threadId, key, params) => serverLine(threadLanguage(threadId), key, params), roomWindow: (threadId, reader) => roomTranscript.window(threadId, userNameFor(threadId), undefined, reader), roomOpener: (botId, threadId) => handoffOpener({ botId, threadId }, threadId), roomChanged: (groupId) => { const room = store.group(groupId); if (room) broadcast({ kind: "group", group: publicGroupState(room) }); }, roomFollow: followRoomMentions<GroupTurnOperation>({ members: (groupId) => (store.group(groupId)?.memberIds ?? []).map((id) => store.bot(id)).filter((bot): bot is BotRecord => Boolean(bot)), mentioned: (text, members) => roomResponders(text, members, { kind: "mentions" }), begin: beginGroupTurnOperation, finish: finishGroupTurnOperation, queue: groupQueues, wait: waitForChatRoomMember, run: (groupId, threadId, botId, hop, spoken, operation) => runGroupMemberTurn(groupId, threadId, botId, hop, spoken, undefined, undefined, () => operation.cancelled, undefined, undefined, undefined, undefined, operation) }), dataDir: DATA_DIR, environmentId: ENVIRONMENT_ID, store, coordinator: () => coordinator, kick: () => handoffTicks.kick(), level: (bot) => approvalModeForTurn(bot, true, bot.threadId), refusal: botMoveRefusal, language: (threadId) => threadLanguage(threadId), personName: personNameIn, sessions, power: () => cloudPower, files: handoffFiles, storeFile: (path, name, root) => saveBotAttachment({ path, name, roots: [root], byContent: true }), log: (line) => console.error(line), local: (auth) => auth.kind === "loopback" && auth.trust !== "service" && !CLOUD_HOME && !HOSTED_WORKSPACE, owner: (auth) => !sharedMembership() && !HOSTED_WORKSPACE && (ownHome.owner(auth) || (CLOUD_PERSONAL && cloudOwnerSession(auth))) }); ROUTES.push(botLink.routes); const handoffTicks = createHandoffTicks(), coordinator: Coordinator = createCoordinator({
+   dataDir: DATA_DIR,
+   now: Date.now, wrote: handoffTicks.kick, handoffLimit: { refusal: (botId, open, origin) => botHolds.handoff(botId) ?? starterCaps.handoffs.refusal(botId, open) ?? usageCapGate.handoff(botId, origin) },
+diff --git a/server/routes/threads.ts b/server/routes/threads.ts
+index 1cef6e0c..817179d5 100644
+--- a/server/routes/threads.ts
++++ b/server/routes/threads.ts
+@@ -202,7 +202,10 @@ export function createThreadRoutes(deps: ThreadRouteDeps): RouteHandler {
+ 
+       const message = store.messagesFor(threadId).find((candidate) => candidate.id === m![2]);
+       if (!message) return json(res, 404, { error: "no such message" });
+-      if (message.kind !== "text" || (!message.text && !message.attachments?.length)) {
++      // A teammate result also carries explicitly attached files on its
++      // activity row, which HandoffReply renders in the parent conversation.
++      const handoffResult = message.role === "bot" && message.kind === "activity" && message.roomRequest?.phase === "result" && Boolean(message.attachments?.length);
++      if ((!handoffResult && message.kind !== "text") || (!message.text && !message.attachments?.length)) {
+         return json(res, 403, { error: "that message does not share this file" });
+       }
+       const messageText = message.text ?? "";
+@@ -227,6 +230,7 @@ export function createThreadRoutes(deps: ThreadRouteDeps): RouteHandler {
+       const botAttachment = message.role === "bot"
+         ? message.attachments?.find((attachment) => attachment.path === href)
+         : undefined;
++      if (handoffResult && !botAttachment) return json(res, 403, { error: "that message does not share this file" });
+       if (message.role === "user") {
+         downloadName = messageAttachmentName(messageText, href) ?? undefined;
+         if (!downloadName) {

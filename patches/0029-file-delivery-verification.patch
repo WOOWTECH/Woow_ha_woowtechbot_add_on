@@ -1,0 +1,282 @@
+diff --git a/scripts/testing/file-artifacts-ui-chrome.sh b/scripts/testing/file-artifacts-ui-chrome.sh
+new file mode 100755
+index 0000000..e77c901
+--- /dev/null
++++ b/scripts/testing/file-artifacts-ui-chrome.sh
+@@ -0,0 +1,3 @@
++#!/bin/sh
++cd "$TMPDIR" || exit 1
++TMPDIR=. exec "$OMB_UI_CACHED_CHROME" --no-sandbox --disable-dev-shm-usage --disable-background-networking --disable-component-update --no-proxy-server "$@" 2>> "$OMB_UI_CHROME_LOG"
+diff --git a/scripts/testing/file-artifacts-ui-preview.tsx b/scripts/testing/file-artifacts-ui-preview.tsx
+new file mode 100644
+index 0000000..1f89bc6
+--- /dev/null
++++ b/scripts/testing/file-artifacts-ui-preview.tsx
+@@ -0,0 +1,45 @@
++import { createRoot } from "react-dom/client";
++import { AttachmentGallery, splitMessageAttachments, replyAttachmentGroup } from "../../src/components/AttachmentGallery";
++import { ChatMarkdown } from "../../src/components/ChatMarkdown";
++import { requestMessageFile } from "../../src/components/AttachmentPreview";
++import { BotEditorStore, initialState } from "../../src/state/store";
++import { setAnalyticsEnabled } from "../../src/lib/analytics";
++import { setLocale } from "../../src/lib/i18n";
++import { applySkin } from "../../src/lib/skins";
++import "../../src/styles.css";
++
++setAnalyticsEnabled(false);
++setLocale("en");
++applySkin("midnight");
++const data = await fetch("/__file-artifacts-fixture").then(response => response.json());
++const records = data.messages;
++Object.assign(window, { artifactFixture: data, requestMessageFile });
++const value = { state: initialState, dispatch: () => {}, flushBotPatches: async () => null, refreshInstances: async () => {}, refreshModels: async () => {} };
++createRoot(document.getElementById("root")!).render(
++  <BotEditorStore value={value}>
++    <main className="min-h-screen bg-app p-6 text-ink">
++      <h1 className="mb-5 text-xl">Generated file delivery · isolated renderer verification</h1>
++      <div className="grid grid-cols-2 gap-4">
++        {records.map((record: any) => {
++          const attached = splitMessageAttachments(record.attachments);
++          const context = { threadId: data.threadId, messageId: record.id };
++          return <article key={record.id} data-artifact={record.attachments[0].name} className="rounded-xl border border-hairline p-3">
++            <h2 className="mb-2 text-sm">{record.attachments[0].name}</h2>
++            <AttachmentGallery images={attached.images} files={attached.files} originals={attached.originals} message={context} eager />
++          </article>;
++        })}
++      </div>
++      <section data-source-link-check className="mt-6 rounded-xl border border-hairline p-3">
++        <h2>Source references resolve delivered copies</h2>
++        {records.map((record: any) => {
++          const attachment = record.attachments[0];
++          const text = `[${attachment.name}](${attachment.source})`;
++          const grouped = replyAttachmentGroup(text, record.attachments);
++          return <div key={record.id} data-source-artifact={attachment.name}>
++            <ChatMarkdown text={text} delivered={grouped.delivered} originals={grouped.originals} message={{ threadId: data.threadId, messageId: record.id }} />
++          </div>;
++        })}
++      </section>
++    </main>
++  </BotEditorStore>,
++);
+diff --git a/scripts/testing/file-artifacts-ui.sh b/scripts/testing/file-artifacts-ui.sh
+new file mode 100755
+index 0000000..2f8ca20
+--- /dev/null
++++ b/scripts/testing/file-artifacts-ui.sh
+@@ -0,0 +1,4 @@
++#!/bin/sh
++set -eu
++node_binary=${OMB_UI_NODE:-node}
++exec timeout --signal=TERM --kill-after=5s 240s "$node_binary" --experimental-strip-types "$(dirname "$0")/file-artifacts-ui.ts" "$@"
+diff --git a/scripts/testing/file-artifacts-ui.ts b/scripts/testing/file-artifacts-ui.ts
+new file mode 100644
+index 0000000..e135e2b
+--- /dev/null
++++ b/scripts/testing/file-artifacts-ui.ts
+@@ -0,0 +1,182 @@
++import assert from "node:assert/strict";
++import { createHash, randomUUID } from "node:crypto";
++import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
++import { dirname, extname, join, resolve } from "node:path";
++import { fileURLToPath } from "node:url";
++import { createRequire } from "node:module";
++import { createServer as createHttpServer, request as proxyRequest } from "node:http";
++
++const root = fileURLToPath(new URL("../..", import.meta.url));
++assert(process.argv[2], "pass the directory containing the ten-format sample manifest");
++const directory = resolve(process.argv[2]);
++const evidenceDir = join(root, "evidence", "ui-file-artifacts");
++const runtime = join(evidenceDir, "runtime");
++mkdirSync(runtime, { recursive: true });
++process.env.OMB_UI_CHROME_LOG = join(evidenceDir, "chrome.log");
++process.env.TMPDIR = runtime;
++assert(process.env.OMB_UI_CACHED_CHROME && existsSync(process.env.OMB_UI_CACHED_CHROME), "set OMB_UI_CACHED_CHROME to an existing cached Chromium; downloads are forbidden");
++process.env.OMB_CDP_CHROME = join(root, "scripts/testing/file-artifacts-ui-chrome.sh");
++const { launchVerificationServer } = await import("../control-omb.ts");
++const { openHeadlessChrome } = await import("./headless-chrome.ts");
++const { build } = await import("esbuild");
++const require = createRequire(import.meta.url);
++const tailwindRequire = createRequire(require.resolve("@tailwindcss/vite"));
++const { compile } = tailwindRequire("@tailwindcss/node");
++const { Scanner } = tailwindRequire("@tailwindcss/oxide");
++const manifest = JSON.parse(readFileSync(join(directory, "manifest.json"), "utf8"));
++const formats = ["csv", "docx", "html", "mp4", "pdf", "png", "pptx", "svg", "xlsx", "zip"];
++assert.deepEqual(manifest.formats, formats);
++assert.equal(manifest.files.length, 10);
++const key = randomUUID();
++let fixture: any;
++let preview: any;
++let page: any;
++const result: any = { passed: false, scope: "real production attachment and Markdown components, isolated fake-engine server", fullApp: false, liveModel: false, productionAccess: false, packageOrBrowserDownloads: false, evidence: [] };
++const hash = (bytes: Buffer) => createHash("sha256").update(bytes).digest("hex");
++const deadline = setTimeout(() => { console.error("renderer fixture exceeded 360 seconds"); process.kill(process.pid, "SIGTERM"); }, 360_000);
++try {
++  fixture = await launchVerificationServer({ PATH: process.env.PATH, OMB_TEST_INTERNAL_CAPABILITY_KEY: key, FAKE_CLAUDE_MODE: "happy" });
++  const api = async (path: string, method = "GET", body?: any, headers: any = {}) => {
++    const response = await fetch(fixture.info.url + path, { method, headers: { "content-type": "application/json", ...headers }, ...(body === undefined ? {} : { body: JSON.stringify(body) }), signal: AbortSignal.timeout(15_000), redirect: "error" });
++    assert(response.ok, `${method} ${path}: ${response.status}`);
++    return response.json();
++  };
++  const { bot } = await api("/api/bots", "POST", {});
++  const workspace = join(fixture.info.dataDir, "workspaces", bot.id);
++  mkdirSync(workspace, { recursive: true });
++  const { token } = await api("/api/testing/internal-capability", "POST", { botId: bot.id, threadId: bot.threadId, kind: "agents", skillAuthoring: false }, { "x-openmausbot-test-capability": key });
++  for (const file of manifest.files) {
++    assert.match(file.name, /^sample\.(csv|docx|html|mp4|pdf|png|pptx|svg|xlsx|zip)$/);
++    const bytes = readFileSync(join(directory, file.name));
++    assert.equal(bytes.length, file.bytes);
++    assert.equal(hash(bytes), file.sha256);
++    copyFileSync(join(directory, file.name), join(workspace, file.name));
++    await api("/api/internal/attach-file", "POST", { path: file.name }, { authorization: `Bearer ${token}` });
++    rmSync(join(workspace, file.name));
++  }
++  const exported = await api(`/api/threads/${bot.threadId}/export?format=json`);
++  const messages = exported.messages.filter((message: any) => message.attachments?.length);
++  assert.equal(messages.length, 10);
++  const fixtureData = { threadId: bot.threadId, messages };
++  writeFileSync(join(evidenceDir, "messages.json"), JSON.stringify(fixtureData, null, 2));
++  const bundleDir = join(runtime, "bundle");
++  console.log("Building real production component preview with esbuild");
++  const built = await build({
++    absWorkingDir: root, entryPoints: [join(root, "scripts/testing/file-artifacts-ui-preview.tsx")],
++    outdir: bundleDir, bundle: true, splitting: true, format: "esm", platform: "browser", target: "chrome130",
++    jsx: "automatic", minify: true, legalComments: "none", sourcemap: false, write: false,
++    alias: { "@": join(root, "src") }, define: { "import.meta.env": JSON.stringify({ MODE: "production", DEV: false, PROD: true }), "process.env.NODE_ENV": JSON.stringify("production"), __APP_VERSION__: JSON.stringify("fixture") },
++    loader: { ".woff": "file", ".woff2": "file", ".ttf": "file", ".png": "file", ".svg": "file" },
++    plugins: [{ name: "bounded-production-css", setup(builder: any) {
++      builder.onLoad({ filter: /src\/styles\.css$/ }, async (args: any) => {
++        const source = readFileSync(args.path, "utf8").replace('@import "tailwindcss";', '@import "tailwindcss" source(none);');
++        const compiler = await compile(source, { base: dirname(args.path), shouldRewriteUrls: true, onDependency() {} });
++        const scanner = new Scanner({ sources: [{ base: root, pattern: "src/**/*.{ts,tsx}", negated: false }, { base: root, pattern: "scripts/testing/file-artifacts-ui-preview.tsx", negated: false }] });
++        return { contents: compiler.build(scanner.scan()), loader: "css", resolveDir: dirname(args.path) };
++      });
++    } }],
++  });
++  result.bundleBytes = built.outputFiles.reduce((total: number, file: any) => total + file.contents.length, 0);
++  assert(result.bundleBytes <= 30 * 1024 * 1024, `preview bundle exceeds 30 MiB: ${result.bundleBytes}`);
++  for (const file of built.outputFiles) { mkdirSync(dirname(file.path), { recursive: true }); writeFileSync(file.path, file.contents); }
++  const network: any[] = [];
++  const http = createHttpServer((req, res) => {
++    res.on("finish", () => { if (network.length < 300) network.push({ method: req.method, url: req.url, status: res.statusCode }); });
++    const path = new URL(req.url ?? "/", "http://127.0.0.1").pathname;
++    if (path.startsWith("/api/")) {
++      const upstream = proxyRequest(new URL(req.url!, fixture.info.url), { method: req.method, headers: { ...req.headers, host: new URL(fixture.info.url).host } }, response => { res.writeHead(response.statusCode ?? 502, response.headers); response.pipe(res); });
++      upstream.on("error", error => { res.writeHead(502); res.end(String(error)); });
++      req.pipe(upstream);
++      return;
++    }
++    if (path === "/__file-artifacts-fixture") { res.setHeader("content-type", "application/json"); res.end(JSON.stringify(fixtureData)); return; }
++    if (path === "/__file-artifacts-ui.html") {
++      res.setHeader("content-type", "text/html");
++      res.end('<!doctype html><html><head><meta charset="utf-8"><title>File artifacts verification</title><link rel="stylesheet" href="/file-artifacts-ui-preview.css"></head><body><div id="root"></div><script type="module" src="/file-artifacts-ui-preview.js"></script></body></html>');
++      return;
++    }
++    const file = resolve(bundleDir, "." + path);
++    if (!file.startsWith(bundleDir + "/") || !existsSync(file)) { res.writeHead(404); res.end("not found"); return; }
++    res.setHeader("content-type", ({ ".js": "text/javascript", ".css": "text/css", ".woff2": "font/woff2", ".woff": "font/woff", ".svg": "image/svg+xml", ".png": "image/png" } as Record<string, string>)[extname(file)] ?? "application/octet-stream");
++    res.end(readFileSync(file));
++  });
++  await new Promise<void>(done => http.listen(0, "127.0.0.1", done));
++  preview = { close: () => new Promise<void>((done, reject) => { http.close(error => error ? reject(error) : done()); http.closeAllConnections(); }) };
++  result.network = network;
++  result.previewUrl = `http://127.0.0.1:${(http.address() as any).port}/__file-artifacts-ui.html`;
++  const profile = join(runtime, "chrome");
++  mkdirSync(profile, { recursive: true });
++  page = await openHeadlessChrome(profile);
++  await page.send("Page.enable");
++  await page.send("Page.addScriptToEvaluateOnNewDocument", { source: `window.rendererErrors = []; addEventListener('error', event => window.rendererErrors.push({ message: event.message, source: event.filename, line: event.lineno })); addEventListener('unhandledrejection', event => window.rendererErrors.push({ rejection: String(event.reason?.stack ?? event.reason) })); for (const level of ['warn', 'error']) { const original = console[level]; console[level] = (...args) => { window.rendererErrors.push({ level, args: args.map(String) }); original(...args); }; }` });
++  await page.send("Emulation.setDeviceMetricsOverride", { width: 1440, height: 1800, deviceScaleFactor: 1, mobile: false });
++  await Promise.race([page.send("Page.navigate", { url: result.previewUrl }), new Promise((_, reject) => setTimeout(() => reject(new Error("Vite renderer navigation timed out after 60 seconds")), 60_000).unref())]);
++  await page.until("document.querySelectorAll('[data-artifact] section').length === 10", 30_000);
++  await page.until("[...document.querySelectorAll('[data-artifact] img')].every(img => img.complete && img.naturalWidth > 0)", 30_000);
++  const snapshot = await page.evaluate(`({ cards: [...document.querySelectorAll('[data-artifact]')].map(card => ({ name: card.dataset.artifact, card: card.querySelector('section')?.outerHTML, buttons: [...card.querySelectorAll('button')].map(b => b.getAttribute('aria-label')) })), anchors: [...document.querySelectorAll('a')].map(a => ({ href: a.getAttribute('href'), text: a.textContent })), frames: document.querySelectorAll('iframe,object,embed').length, videos: document.querySelectorAll('video').length, sourceControls: [...document.querySelectorAll('[data-source-artifact]')].map(row => ({ name: row.dataset.sourceArtifact, buttons: row.querySelectorAll('button').length, hrefs: [...row.querySelectorAll('[href]')].map(node => node.getAttribute('href')) })) })`);
++  assert.equal(snapshot.cards.length, 10);
++  assert.equal(snapshot.frames, 0);
++  assert.equal(snapshot.sourceControls.length, 10);
++  assert(snapshot.sourceControls.every((row: any) => row.buttons > 0 && row.hrefs.length === 0), "source references use real guarded controls, never fabricated hrefs");
++  assert.equal(snapshot.videos, 0, "video remains opt-in before play");
++  assert(snapshot.cards.every((card: any) => card.card), "all formats have real gallery cards");
++  assert(snapshot.anchors.every((anchor: any) => !/^(file:|sandbox:|\/home\/|\/tmp\/|sample\.)/.test(anchor.href ?? "")), "source paths are not fake download anchors");
++  writeFileSync(join(evidenceDir, "cards-dom.json"), JSON.stringify(snapshot, null, 2));
++  writeFileSync(join(evidenceDir, "cards.png"), await page.capture());
++  console.log("Rendered ten production attachment cards; checking renderer downloads");
++  await page.send("Page.setDownloadBehavior", { behavior: "allow", downloadPath: join(runtime, "downloads") });
++  await page.evaluate(`(() => { const original = window.fetch.bind(window); window.artifactRequests = []; window.fetch = async (...args) => { const response = await original(...args); if (/\\/messages\\/[^/]+\\/file$/.test(String(args[0]))) { const copy = response.clone(); const bytes = await copy.arrayBuffer(); const sha256 = [...new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))].map(n => n.toString(16).padStart(2,'0')).join(''); window.artifactRequests.push({ url: String(args[0]), body: JSON.parse(args[1]?.body ?? '{}'), status: response.status, bytes: bytes.byteLength, sha256, headers: Object.fromEntries(response.headers) }); } return response; }; return true; })()`);
++  for (const file of manifest.files) {
++    const message = messages.find((m: any) => m.attachments[0].name === file.name);
++    const attachment = message.attachments[0];
++    const clicked = await page.evaluate(`(() => { const card = document.querySelector('[data-artifact="${file.name}"]'); const button = [...card.querySelectorAll('button')].find(b => b.getAttribute('aria-label') === 'Save a copy of ${file.name}'); if (!button) return false; button.click(); return true; })()`);
++    if (!clicked) {
++      const requested = await page.evaluate(`(async () => { try { const response = await window.requestMessageFile(${JSON.stringify(attachment.path)}, ${JSON.stringify({ threadId: bot.threadId, messageId: message.id })}, new AbortController().signal); await response.arrayBuffer(); return true; } catch (e) { return { error: String(e) }; } })()`);
++      assert.equal(requested, true, `renderer request ${file.name}`);
++    }
++    await page.until(`window.artifactRequests.some(r => r.body.path === ${JSON.stringify(attachment.path)})`, 15_000);
++    const request = await page.evaluate(`window.artifactRequests.find(r => r.body.path === ${JSON.stringify(attachment.path)})`);
++    assert.equal(request.status, 200, file.name);
++    assert.equal(request.bytes, file.bytes, file.name);
++    assert.equal(request.sha256, file.sha256, file.name);
++    assert.equal(request.headers["x-content-type-options"], "nosniff");
++    if (/\.(html|svg)$/.test(file.name)) {
++      assert.equal(request.headers["content-type"], "application/octet-stream");
++      assert.match(request.headers["content-disposition"], /^attachment;/);
++      assert.equal(request.headers["content-security-policy"], "sandbox; default-src 'none'");
++    }
++    result.evidence.push({ ...file, cardVisible: true, download: clicked ? "production save button clicked" : "production renderer requestMessageFile", afterSourceRemoved: true, request });
++  }
++  const saved = result.evidence.filter((row: any) => row.download === "production save button clicked");
++  for (const row of saved) {
++    const destination = join(runtime, "downloads", row.name);
++    for (let attempt = 0; attempt < 40 && !existsSync(destination); attempt++) await new Promise(done => setTimeout(done, 100));
++    assert(existsSync(destination), `browser saved ${row.name}`);
++    assert.equal(hash(readFileSync(destination)), row.sha256, `browser file ${row.name}`);
++    row.browserSavedBytesMatch = true;
++  }
++  const inert = await page.evaluate(`({ frames: document.querySelectorAll('iframe,object,embed').length, location: location.href, htmlSaveButton: !!document.querySelector('[data-artifact="sample.html"] button[aria-label="Save a copy of sample.html"]'), svgImages: [...document.images].filter(img => /\\.svg(?:$|\\?)/.test(img.src)).length })`);
++  assert.equal(inert.frames, 0);
++  assert.equal(inert.location, result.previewUrl);
++  result.inertDownloads = inert;
++  result.sourcePathsAreNotFakeAnchors = true;
++  result.renderedCards = snapshot.cards.length;
++  result.downloadChecksCompleted = result.evidence.length;
++  result.browserErrors = await page.evaluate("window.rendererErrors");
++  result.passed = true;
++} catch (error) {
++  result.blocker = error instanceof Error ? error.stack : String(error);
++  if (page) {
++    try { result.browserErrors = await page.evaluate("window.rendererErrors"); writeFileSync(join(evidenceDir, "failure.png"), await page.capture()); writeFileSync(join(evidenceDir, "failure-dom.txt"), await page.evaluate("document.documentElement.outerHTML")); } catch {}
++  }
++  process.exitCode = 1;
++} finally {
++  clearTimeout(deadline);
++  page?.close();
++  await preview?.close();
++  await fixture?.close();
++  await new Promise(done => setTimeout(done, 400));
++  rmSync(runtime, { recursive: true, force: true });
++  writeFileSync(join(evidenceDir, "result.json"), JSON.stringify(result, null, 2));
++  console.log(JSON.stringify(result, null, 2));
++}
+diff --git a/server/handoff-files.e2e.test.ts b/server/handoff-files.e2e.test.ts
+index 379508b..c5c842c 100644
+--- a/server/handoff-files.e2e.test.ts
++++ b/server/handoff-files.e2e.test.ts
+@@ -21,6 +21,9 @@ async function fixture(test: (f: any) => Promise<void>) {
+   try {
+     const sender = (await cli("new-bot", "--name", "Clive", "--section", "Leadership")).bot;
+     const teammate = (await cli("new-bot", "--name", "Analyst", "--section", "Engineering")).bot;
++    for (const bot of [sender, teammate]) {
++      await cli("set-model", "--bot", bot.id, "--instance", "claude", "--model", "claude-sonnet-5");
++    }
+     await api(`/api/bots/${sender.id}`, { chiefOfStaff: true, managedSections: ["Engineering"], acknowledgePeerScope: true }, "PATCH");
+     const dataDir = session.info.dataDir as string;
+     const planPath = join(dataDir, "room-plan.json");
+@@ -188,6 +191,9 @@ it("passes a file from one room to a teammate working in another room, into that
+     const dataDir = session.info.dataDir as string;
+     const sender = (await cli("new-bot", "--name", "Director", "--section", "A")).bot;
+     const target = (await cli("new-bot", "--name", "Engineer", "--section", "A")).bot;
++    for (const bot of [sender, target]) {
++      await cli("set-model", "--bot", bot.id, "--instance", "claude", "--model", "claude-sonnet-5");
++    }
+     const source = (await tool("create_channel", { name: "Planning", member_ids: [sender.id] })).channel;
+     const destination = (await tool("create_channel", { name: "Engineering", member_ids: [target.id] })).channel;
+     mkdirSync(join(dataDir, "workspaces", sender.id), { recursive: true });

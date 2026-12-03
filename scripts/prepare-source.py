@@ -79,6 +79,14 @@ def main():
             # Native paired sessions use an explicit Bearer contract; the browser route stays cookie-only.
             "0021-native-android-push.patch",
             "0022-audio-download-mimes.patch",
+            "0023-file-generation-and-inert-downloads.patch",
+            "0024-handoff-file-delivery.patch",
+            "0025-attach-requested-files.patch",
+            "0026-handoff-file-boundaries.patch",
+            "0027-refresh-bridged-catalog.patch",
+            "0028-handoff-attachment-receipts.patch",
+            "0029-file-delivery-verification.patch",
+            "0030-render-content-bounds.patch",
         ):
             patch = ROOT / "patches" / patch_name
             if patch_name == "0017-neutral-avatar-controls.patch" and hashlib.sha256(patch.read_bytes()).hexdigest() != PAAS_AVATAR_PATCH_SHA256:

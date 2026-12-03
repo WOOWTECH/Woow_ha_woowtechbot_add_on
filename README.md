@@ -72,3 +72,22 @@ Chromium 使用 `OMB_BROWSER_SANDBOX=0` 配合容器隔離；應用仍以非 roo
 `source.lock.json` 記錄上游 commit、基底映像 digest、CLI 版本。`bash scripts/check.sh /path/to/unmodified-oss-source` 執行封裝與代理測試；不等於 HA 實機驗收。
 
 上游來源為 [OpenMausBot](https://github.com/milind-soni/OpenMausBot)。程式碼使用 Apache-2.0；保留上游 NOTICE 與各元件授權。本專案不表示上游背書。品牌修改範圍及仍需處理的素材見 [品牌記錄](docs/branding.md)。
+
+
+## 2026-12-02 檔案製作候選
+
+共用修補 0023 新增 `generate_file`：模型可用文字、表格、投影片和 ZIP
+項目資料，製作並直接附上 PDF、Word DOCX、PowerPoint PPTX、MP4、HTML、ZIP、
+XLSX、CSV、PNG、SVG。MP4 是無聲文字卡影片；精緻排版、外部圖片與其他影片
+處理仍需原有獲授權的工作區工具。這不會替模型開啟任意 shell、程式碼或路徑。
+成功回執只在真正附件已保存並發到目前對話後產生；不建立虛構 sandbox 連結。
+
+伺服器每次最多兩個產檔工作、每回合沿用十個附件名額，輸入 256 KiB、輸出
+32 MiB，逾時或取消會終止子程序。HTML／SVG 以隔離下載交付，不執行於應用來源。
+工具鏈已提供文件、試算表、圖片、字型與 FFmpeg；這次補的是模型可呼叫的工具
+和附件交付，不把「套件已安裝」當成完整功能已上線。
+
+此提交為可審查候選，沒有更新正式服務。`file-generation-smoke.py` 產檔並重新
+讀取十格式；共用 `file-delivery-smoke.mjs` 使用隔離的假模型驗證真實工具清單、
+產檔／附檔、保存與下載雜湊。`FILE_DELIVERY_CREATE=1` 測內建產檔，預設測既有
+`attach_file`。來源與 Docker 檢查不可替代真正 Podman 或正式站的驗收。
