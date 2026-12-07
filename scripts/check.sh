@@ -26,6 +26,8 @@ node --test addon/test-android-push-settings.cjs
 node --check addon/server-name.cjs
 node --test addon/test-server-name.cjs
 node --check addon/supervisor.cjs
+node --check addon/child-env.cjs
+node --test addon/test-child-env.cjs
 node --check addon/hosting-relay.mjs
 node --check addon/published-edge.cjs
 node --test addon/test-auth-cache.cjs addon/test-publication-settings.cjs addon/test-published-edge.cjs

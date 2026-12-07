@@ -4,6 +4,7 @@ const http = require('node:http');
 const { spawn, execFileSync } = require('node:child_process');
 const { hostingSettings } = require('./hosting-settings.cjs');
 const { odooMcpSettings } = require('./odoo-mcp-settings.cjs');
+const { withoutSupervisorAccess } = require('./child-env.cjs');
 
 const options = JSON.parse(fs.readFileSync('/data/options.json', 'utf8'));
 const enabled = options.llm_gw_enabled === true;
@@ -43,7 +44,7 @@ process.on('SIGTERM', () => stop(0));
 process.on('SIGINT', () => stop(0));
 function startApp() {
   if (stopping) return;
-  app = spawn('node', ['/opt/omb-addon/launcher.cjs'], { stdio: 'inherit', env: { ...process.env,
+  app = spawn('node', ['/opt/omb-addon/launcher.cjs'], { stdio: 'inherit', env: { ...withoutSupervisorAccess(process.env),
     ...(hostingConfig.appEnv || {}), WOOWTECHBOT_MANAGED_MCP_JSON: JSON.stringify(odooMcp.managed) } });
   app.on('error', () => stop(1));
   app.on('exit', code => stop(code || 1));
@@ -92,7 +93,7 @@ function waitUntilReady(request, next) {
 function startGateway() {
   if (!enabled) { startMcpGateways(); return; }
   if (typeof options.llm_gw_upstream !== 'string' || !options.llm_gw_upstream) throw new Error('llm_gw_upstream is required');
-  gateway = spawn('node', ['/opt/omb-addon/llm-gw.mjs'], { stdio: 'inherit', uid: Number(uid), gid: Number(gid), env: { ...process.env, UPSTREAM_BASE: options.llm_gw_upstream, DEFAULT_MAX_TOKENS: String(options.llm_gw_max_tokens ?? 32000), PORT: '8092' } });
+  gateway = spawn('node', ['/opt/omb-addon/llm-gw.mjs'], { stdio: 'inherit', uid: Number(uid), gid: Number(gid), env: { ...withoutSupervisorAccess(process.env), UPSTREAM_BASE: options.llm_gw_upstream, DEFAULT_MAX_TOKENS: String(options.llm_gw_max_tokens ?? 32000), PORT: '8092' } });
   gateway.on('error', () => stop(1));
   gateway.on('exit', () => stop(1));
   waitUntilReady('http://127.0.0.1:8092/healthz', startMcpGateways);
@@ -100,7 +101,7 @@ function startGateway() {
 if (!hostingConfig.enabled) startGateway();
 else {
   hosting = spawn('node', ['/opt/omb-addon/hosting-relay.mjs'], { stdio: 'inherit', uid: Number(uid), gid: Number(gid),
-    env: { ...process.env, ...hostingConfig.relayEnv } });
+    env: { ...withoutSupervisorAccess(process.env), ...hostingConfig.relayEnv } });
   hosting.on('error', () => stop(1));
   hosting.on('exit', () => stop(1));
   waitUntilReady({ host: '127.0.0.1', port: 8788, path: hostingConfig.healthPath,

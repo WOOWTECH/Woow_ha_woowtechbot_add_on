@@ -30,7 +30,7 @@ RUN mkdir -p /opt/woowtechbot && ln -s /opt/omb-tools /opt/woowtechbot/conda && 
     command -v espeak-ng && test -d /usr/lib/aarch64-linux-gnu/espeak-ng-data
 RUN groupadd --system woow-mcp && \
     useradd --system --gid woow-mcp --no-create-home --home-dir /nonexistent --shell /usr/sbin/nologin woow-mcp
-COPY addon/launcher.cjs addon/ingress-path.cjs addon/supervisor.cjs addon/llm-gw.mjs /opt/omb-addon/
+COPY addon/launcher.cjs addon/ingress-path.cjs addon/supervisor.cjs addon/llm-gw.mjs addon/child-env.cjs /opt/omb-addon/
 COPY addon/hosting-settings.cjs addon/hosting-relay.mjs /opt/omb-addon/
 COPY addon/auth-cache.cjs addon/publication-settings.cjs addon/published-edge.cjs /opt/omb-addon/
 COPY addon/admin-email.cjs addon/ha-admin.cjs addon/pairing-portal.cjs addon/qr.cjs /opt/omb-addon/
