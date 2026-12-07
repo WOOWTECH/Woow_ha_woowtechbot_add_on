@@ -8,6 +8,9 @@ test -f "$OMB_TEST_SOURCE/package.json"
 python3 scripts/check-release-inputs.py
 python3 scripts/test-release-inputs.py
 python3 -B scripts/test-dockerfile-parity.py
+python3 -B scripts/test-fetch-vendor.py
+python3 -m py_compile toolchain/scripts/fetch-vendor.py
+sh -n toolchain/scripts/validate-inputs-aarch64.sh
 python3 -B scripts/check-distribution.py --self-test
 python3 -B scripts/check-distribution.py
 node --test scripts/test-engine-auth-recovery.test.mjs scripts/test-phone-reconnect-live.test.mjs scripts/test-installed-engine-application.test.cjs

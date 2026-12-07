@@ -99,13 +99,15 @@ def audit(root):
     build = read(root, "scripts/build.sh").decode()
     dockerfile = read(root, "Dockerfile").decode()
     aarch64_dockerfile = read(root, "Dockerfile.aarch64").decode()
+    lite_dockerfile = read(root, "Dockerfile.aarch64-lite").decode()
     exclusion_ok = (not (root / "enterprise").exists()
                     and 'm.name.split("/")[0] != "enterprise"' in prepare
                     and 'test ! -e "$source_dir/enterprise"' in build
                     and "--target oss-server" in build
                     and "/app/dist-server/enterprise" in build
                     and "COPY LICENSE NOTICE CHANGES.md" in dockerfile
-                    and "COPY LICENSE NOTICE CHANGES.md" in aarch64_dockerfile)
+                    and "COPY LICENSE NOTICE CHANGES.md" in aarch64_dockerfile
+                    and "COPY LICENSE NOTICE CHANGES.md" in lite_dockerfile)
     add("oss.enterprise_exclusion_controls", "pass" if exclusion_ok else "blocked",
         scope="source/build guards; not an image filesystem inspection")
 
@@ -129,6 +131,17 @@ def audit(root):
     mirrors_ok = all(hashlib.sha256(read(root, "toolchain/locks/" + name)).hexdigest()
                      == entries.get(name) for name in mirrors)
     add("vendor.lock_mirrors", "pass" if mirrors_ok else "blocked", manifest_entries=len(entries))
+    arm_entries = manifest_entries(read(root, "toolchain/aarch64/locks/SHA256SUMS").decode())
+    arm_mirrors_ok = (
+        all(hashlib.sha256(read(root, "toolchain/locks/" + name)).hexdigest() == arm_entries.get(name)
+            for name in ("package.json", "package-lock.json"))
+        and hashlib.sha256(read(root, "toolchain/aarch64/locks/requirements-hashed.txt")).hexdigest()
+        == arm_entries.get("requirements-hashed.txt"))
+    add("vendor.aarch64_lock_mirrors", "pass" if arm_mirrors_ok else "blocked", manifest_entries=len(arm_entries))
+    arm_sources = json.loads(read(root, "toolchain/aarch64/locks/sources.json"))
+    add("vendor.aarch64_sources_cover_manifest", "pass" if set(arm_sources) == set(arm_entries) else "blocked")
+    add("vendor.aarch64_bundle_delivery", "observation", present=(root / "toolchain/vendor-aarch64").is_dir(),
+        scope="assembled by toolchain/scripts/fetch-vendor.py from pinned public sources; absence blocks nothing")
     bundle = root / "toolchain/vendor"
     add("vendor.bundle_delivery", "observation", present=bundle.is_dir(),
         required_path="toolchain/vendor/", required_entries=len(entries),

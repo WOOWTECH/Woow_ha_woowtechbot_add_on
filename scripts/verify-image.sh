@@ -3,9 +3,13 @@
 set -euo pipefail
 root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)"
 image="${1:?supply the exact local candidate image}"
-# OMB_ARCH=aarch64 verifies the Lite image: no tool-layer suites, no document-generation smokes.
+# OMB_ARCH=aarch64 verifies the aarch64 image (OMB_VARIANT=lite: the Lite image, which has no tool-layer suites
+# and no document-generation smokes).
 # OMB_VERIFY_MEMORY lowers the runtime container limit for small hosts (a 4 GB Raspberry Pi).
 arch="${OMB_ARCH:-amd64}"
+variant="${OMB_VARIANT:-full}"
+tools=1
+if [ "$variant" = lite ]; then tools=0; fi
 memory="${OMB_VERIFY_MEMORY:-4g}"
 inspect_file=$(mktemp)
 trap 'rm -f "$inspect_file"' EXIT
@@ -13,7 +17,7 @@ docker image inspect "$image" > "$inspect_file"
 python3 "$root/scripts/check-release-inputs.py" --arch "$arch" --image-inspect "$inspect_file"
 rm -f "$inspect_file"
 docker image inspect --format 'Image={{.Id}} bytes={{.Size}}' "$image"
-if [ "$arch" = amd64 ]; then
+if [ "$tools" = 1 ]; then
   for suite in smoke.sh portability.sh sandbox-verify-tools.sh; do
     docker run --rm --network none --cpus 2 --memory 4g --user 1001 \
       --tmpfs /data:uid=1001,gid=1001,mode=700,size=256m \
@@ -93,7 +97,7 @@ const versions={};
 for(const command of ['claude','codex']) versions[command]=execFileSync(command,['--version'],{encoding:'utf8',timeout:15000}).trim();
 console.log(JSON.stringify({healthy,edition:edition.edition,unpaired:unpaired.status,forgedIngress:forged.status,engines:versions}));
 NODE
-if [ "$arch" = amd64 ]; then
+if [ "$tools" = 1 ]; then
   timeout 90 docker exec -i --user 1001:1001 "$name" /bin/bash -lc 'python3 -' < "$root/scripts/file-generation-smoke.py"
   timeout 10 docker exec -i --user 1001:1001 "$name" /bin/bash -c 'umask 077; cat > /tmp/generate.py' < "$root/scripts/file-generation-smoke.py"
   timeout 250 docker exec -i --user 1001:1001 -e HOME=/data -e OMB_DATA_DIR=/data/.openmausbot "$name" node --input-type=module < "$root/scripts/file-delivery-smoke.mjs"
