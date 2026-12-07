@@ -1,8 +1,16 @@
 name: aarch64 Lite image candidate
-# Manual only: GitHub's arm64 runner is billed for private repositories. This builds and
-# verifies the candidate on a native arm64 host; it never publishes an image.
+# GitHub's arm64 runner is billed for private repositories, so this runs only when started by
+# hand or when the candidate branch itself is pushed (a manual dispatch needs the workflow on the
+# default branch, which a candidate branch is not). It builds and verifies on a native arm64 host;
+# it never publishes an image. Once this lands on the default branch, drop the push trigger.
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - feat/ha-aarch64-lite-20261207
+concurrency:
+  group: aarch64-lite-${{ github.ref }}
+  cancel-in-progress: true
 permissions:
   contents: read
 jobs:
