@@ -1,81 +1,80 @@
-# aarch64 精簡版（Raspberry Pi 等 arm64 主機）
+# aarch64（Raspberry Pi 等 arm64 主機）
 
-**狀態（2026-12-07）：候選。尚未發布。** 已在一台 Raspberry Pi 5（HAOS）上驗證啟動、安全邊界、Supervisor 安裝、重啟與備份；尚未驗證真模型對話與 HA 側邊欄畫面。這份文件記錄做了什麼、少了什麼、哪些事實已查證、哪些沒有。
+**狀態（2026-12-07）：候選，尚未發布。** 兩種映像都已在真正的 arm64 建置機（GitHub 的 `ubuntu-24.04-arm`）上建出並通過驗證；精簡版另外在一台 Raspberry Pi 5（HAOS）上驗證了安裝、啟動、安全邊界、重啟與備份。完整版映像因為太大，沒有裝到那台 Pi 上。真模型對話與 HA 側邊欄畫面兩種都還沒驗證。這份文件記錄做了什麼、少了什麼、哪些事實已查證、哪些沒有。
 
-## 這是什麼
+## 兩種映像
 
-外掛原本只有 amd64 映像，Raspberry Pi 5 等 arm64 主機的 HA 無法安裝。這個候選讓同一個外掛清單同時宣告 `arch: [amd64, aarch64]`：
+外掛清單現在宣告 `arch: [amd64, aarch64]`，aarch64 的映像名是 `ghcr.io/woowtech/aarch64-woowtechbot`。
 
-| | amd64（原本） | aarch64（本候選） |
-| --- | --- | --- |
-| 映像 | `ghcr.io/woowtech/amd64-woowtechbot` | `ghcr.io/woowtech/aarch64-woowtechbot` |
-| 建置檔 | `Dockerfile` | `Dockerfile.aarch64` |
-| 伺服器、介面、瀏覽器、Claude Code／Codex | 有 | 有（上游 arm64 映像；瀏覽器用 Debian Chromium） |
-| 外掛層（配對、Ingress、發布網址、MCP 閘道、手機推播等） | 有 | 有，兩個 Dockerfile 的外掛層由 `scripts/test-dockerfile-parity.py` 保持一致 |
-| 文件／資料工具層（PDF／Office 讀寫、OCR、文件與影片產生、espeak-ng） | 有 | **沒有** |
+| | amd64（原本） | aarch64 完整版 | aarch64 精簡版（Lite） |
+| --- | --- | --- | --- |
+| 建置檔 | `Dockerfile` | `Dockerfile.aarch64` | `Dockerfile.aarch64-lite` |
+| 建置指令 | `bash scripts/build.sh` | `OMB_ARCH=aarch64 bash scripts/build.sh` | `OMB_ARCH=aarch64 OMB_VARIANT=lite bash scripts/build.sh` |
+| 伺服器、介面、瀏覽器、Claude Code／Codex | 有 | 有（上游 arm64 映像；瀏覽器用 Debian Chromium） | 同左 |
+| 外掛層（配對、Ingress、發布網址、MCP 閘道、手機推播等） | 有 | 有 | 有 |
+| 文件／資料工具層（PDF／Office 讀寫、OCR、文件與影片產生、espeak-ng） | 有 | 有（`toolchain/aarch64/`） | **沒有** |
+| 映像大小（CI 的 `docker images`） | — | 6.85 GB | 2.12 GB |
 
-## 為什麼不含工具層
+三個 Dockerfile 的外掛層（從 `RUN groupadd` 起）由 `scripts/test-dockerfile-parity.py` 保持一致，只允許 `io.hass.arch` 標籤與 espeak-ng 資料的多架構目錄不同。
 
-工具層是一包經過審核的離線素材（`toolchain/`）：conda 鎖定檔平台是 `linux-64`、pip 鎖定檔全是 `x86_64` wheel、LibreOffice 套件與語音套件的路徑都是 x86。要做 aarch64 版必須重新蒐集並審核一整包 aarch64 素材，工程量大，也會讓映像再增加數 GB，而 4 GB 的 Pi 放不下。第一版因此刻意不帶；之後是否補，另外決定。
+## 完整版的工具層怎麼來
 
-**實測確認，aarch64 映像裡沒有 `python3`、`pdftotext`、`soffice`／`libreoffice`、`ffmpeg`、`tesseract`、`espeak-ng`，也沒有 `/opt/omb-tools`、`/opt/woowtechbot`**（只有 `node`、`git`、`curl` 與 Noto 字型）。所以與文件相關的修補（0011–0013 的 `document_read`、0023／0032 的 `generate_file` 等）在這個版本上找不到它們的 Python 與 PDF 工具：PDF／Office 的讀取、文件／簡報／影片的產生、OCR、語音旁白都不能用。這些功能找不到工具時各自如何回報，**還沒有檢查，也沒有在這個映像上實測**，驗收前不要對使用者承諾；純文字類附件（0013）是否仍可讀同樣沒測。
+工具層在 amd64 是人工提供、經審核的離線素材包（`toolchain/vendor/`）。aarch64 的同一份素材改成**可從公開來源重建**，並逐檔核對雜湊：
 
-## 建置與驗證
+- `toolchain/aarch64/locks/conda-explicit.txt`：318 個 conda-forge `linux-aarch64`／`noarch` 套件（含 md5）。以 amd64 鎖定檔的 322 個套件為準、**版本全部相同**，只有 7 個 Intel 專用套件（`intel-gmmlib`、`intel-media-driver`、`level-zero`、`libopenvino-intel-cpu／gpu／npu-plugin`、`libvpl`）在 aarch64 不存在而拿掉，並補上 3 個 Arm 對應（`ld_impl_linux-aarch64`、`libopenvino-arm-cpu-plugin`、`libpkgconf`）。
+- `toolchain/aarch64/locks/requirements-hashed.txt`：125 個 Python 套件。124 個是 cp312 的 aarch64／abi3／純 Python wheel（其中 93 個純 Python wheel 的雜湊與 amd64 鎖定檔相同）；`black` 與 `magika` 在 aarch64 沒有編譯版而退回純 Python 版；`jieba` 在 PyPI 只有原始碼包，改由雜湊鎖定的 sdist 安裝（`pip --no-build-isolation`）。
+- `toolchain/aarch64/locks/SHA256SUMS` 與 `sources.json`：139 個素材檔，每個都有一個釘住的公開來源：PyPI、micromamba `2.10.0-0` 與 LibreOffice `26.2.7` 的 aarch64 發行檔（與 amd64 同版本）、`tessdata_best` 與 `google/fonts` 的固定 commit。與 CPU 無關的檔案（字型、語言資料、npm 鎖定檔）與 amd64 素材包是同樣的位元組。
+- `python3 toolchain/scripts/fetch-vendor.py --arch aarch64` 把它們組成 `toolchain/vendor-aarch64/`（約 640 MB，實測 74 秒），任何雜湊不符的檔案會被刪除並中止。`scripts/test-fetch-vendor.py` 測這支腳本與鎖定檔彼此一致。
+- `toolchain/Dockerfile.aarch64` 與 `toolchain/scripts/validate-inputs-aarch64.sh` 對應 amd64 的同名檔案。
 
-```
-OMB_ARCH=aarch64 bash scripts/build.sh                        # 在 arm64 主機上建置（QEMU 可行但很慢）
-OMB_ARCH=aarch64 bash scripts/verify-image.sh woowtechbot-candidate:<版本>-aarch64
-```
+## 驗證
 
-`OMB_ARCH=aarch64` 會：用 `--platform linux/arm64` 建上游 `oss-server`，直接把它當 `Dockerfile.aarch64` 的底，不建工具映像、不檢查 `toolchain/vendor`；驗證時略過工具層測試與文件產生測試，其餘（健康檢查、配對與登出、公開邊界與 Ingress 邊界、受管 MCP 閘道、`claude`／`codex` 版本）照舊。小記憶體主機可用 `OMB_VERIFY_MEMORY=1500m` 調低容器上限。預設（amd64）的指令順序與修改前完全相同（用記錄 docker 呼叫的替身比對過：`build.sh` 8 個呼叫、`verify-image.sh` 13 個呼叫逐行一致）。
+**GitHub 的 arm64 執行器（`.github/workflows/aarch64-image.yml`，不發布）：** 完整版建置約 6 分鐘、驗證約 1 分鐘；精簡版約 2 分鐘。完整版通過：
 
-`.github/workflows/aarch64-lite.yml` 只能手動啟動（GitHub 的 arm64 執行器在私有倉庫要計費），只建置與驗證，不發布。**這個流程和 `scripts/build.sh` 的 aarch64 路徑從未在真正的 arm64 建置機上跑過**（只用替身驗過指令順序）；實機驗證用的是下面「Pi 5 實測」說明的等效做法。
+- `smoke.sh`：Word 轉 PDF 再取文字、Node 函式庫。
+- `portability.sh`：LibreOffice 並行轉檔、目錄更新、字型對應。polars 的「模擬沒有 AVX 的 x86 CPU」一段只在 x86 有意義，在 aarch64 略過（執行階段選擇與 DataFrame 運算照跑）。
+- `sandbox-verify-tools.sh`：**36 項全過**，含繁中圖表、PDF 字型內嵌、LibreOffice 重算、繁中 OCR、FFmpeg、Ghostscript、OCRmyPDF、WeasyPrint、pandoc、OpenCC、jieba、duckdb、uv、Node 函式庫與 tsx。
+- 執行期斷言：配對與登出、公開邊界 403、Ingress 邊界 403、`edition=oss`、`claude`／`codex` 版本。
+- 文件交付：csv、docx、html、mp4、pdf、png、pptx、svg、xlsx、zip 十種格式都能產生並附上。
 
-## 已查證的事實
-
-- 上游 OpenMausBot 官方支援 arm64：其 Dockerfile 註明 `--platform linux/arm64`（Raspberry Pi 4/5），CI 有 `arm64 image + boot smoke`（原生 ARM 機；驗伺服器、介面、DuckDB、機器人用的 Chromium）。
-- 釘住的上游版本 `b832de78…` 的 Docker 映像流程跑了兩次（run 44154184036、44167018519），arm64 煙霧測試與發布都成功；上游映像同時發 amd64（壓縮 508 MB）與 arm64（壓縮 530 MB，arm64 摘要 `sha256:4eb194a0…`）。
-- 釘住的 `node:24-bookworm-slim` 摘要是多架構索引，含 linux/arm64。
-- Claude Code 2.1.327 與 Codex 0.170.0 的 npm 套件都宣告 linux-arm64 版本。
-- 上游文件：arm64 可跑伺服器，**不支援自架的 Team 伺服器**。
-
-## Pi 5 實測（2026-12-07）
-
-機器：Raspberry Pi 5 Model B、4 GB、HAOS 核心 6.12.75（4K 頁，`CONFIG_ARM64_VA_BITS_39=y`，使用者位址空間 512 GiB）、Supervisor 2026.12.0、Docker 29.3.1；HA 與其他 10 個容器照常執行。
-
-映像是等效組裝的，不是 CI 建的：上游 arm64 映像（摘要同上）＋在 x86 主機用 Node 24.22.1／pnpm 10.33.0 照上游 `build` 階段編出的 `dist`、`dist-server`、`skills`（上游說明這一段與 CPU 無關；`dist-server` 與正式 rc.31 的 1856 個檔案中 1850 個逐位元相同，其餘 6 個差異來自建置路徑標籤與壓縮排版，與先前比對 rc.32 時的觀察相同，未逐項再解釋）＋ENGINES 兩個 CLI（在 Pi 上用 npm 安裝）＋**未修改的 `Dockerfile.aarch64`**。
+**Raspberry Pi 5 實測（2026-12-07，精簡版）：** 機器是 Raspberry Pi 5 Model B、4 GB、HAOS 核心 6.12.75（`CONFIG_ARM64_VA_BITS_39=y`，使用者位址空間 512 GiB）、Supervisor 2026.12.0。映像是等效組裝（上游 arm64 映像＋在 x86 編的 `dist`／`dist-server`／`skills`＋引擎 CLI＋未修改的 `Dockerfile.aarch64-lite`）；之後 CI 用真正的 `scripts/build.sh` 建出的 Lite 通過同樣的執行期斷言。
 
 | 項目 | 結果 |
 | --- | --- |
-| 上游 arm64 映像在該核心啟動 | 5 秒內健康；介面、DuckDB 原生樹、機器人瀏覽器（Chromium 156）都正常 |
-| Claude Code 2.1.327（Bun 單檔）、Codex 0.170.0 | `--version` 都成功執行（Antigravity 的 tcmalloc 問題沒有出現在這些程式上） |
-| `verify-image.sh` 的執行期斷言 | 全過：配對與登出、公開邊界 403、Ingress 邊界 403、兩個受管 MCP 閘道 8093／8094、`edition=oss`、`claude`／`codex` 版本。因 SSH 外掛容器與 Docker 主機的檔案系統不同，無法用 bind mount 傳 `options.json`，改用 volume；斷言程式碼是從倉庫腳本原樣取出的 |
-| Supervisor 安裝（預建映像路徑）、啟動 | 成功；Docker healthcheck `healthy`；網路 `hassio`、AppArmor `docker-default`、非特權；沒有 AppArmor 拒絕、OOM 或 segfault 的核心訊息 |
-| 重啟 | 11 秒後恢復健康，`/data` 內容保留 |
-| 冷備份（只含此外掛） | 7 秒完成、2.86 MB，外掛啟動後恢復健康；預建映像不進備份，還原時會重新拉映像 |
-| 卸載與清除 | 外掛、容器、映像、volume 都移除，磁碟與容器數回到測前 |
-| 記憶體 | 閒置約 183–442 MiB（剛啟動較高）；開一個機器人瀏覽器分頁約多 195 MiB（389 MiB）；測試時主機仍有約 2.5 GB 可用 |
-| 磁碟 | 解壓後映像約 3.2 GB（上游底層 1.9 GB＋引擎與修補 /app）；下載約 0.9 GB |
+| 上游 arm64 映像在該核心啟動 | 5 秒內健康；介面、DuckDB、機器人瀏覽器（Chromium 156）正常 |
+| Claude Code 2.1.327（Bun 單檔）、Codex 0.170.0 | `--version` 成功（Antigravity 的 tcmalloc 位址空間問題沒有出現在它們身上） |
+| Supervisor 安裝（預建映像）、啟動 | 成功；`healthy`；網路 `hassio`、AppArmor `docker-default`、非特權；無 AppArmor 拒絕、OOM、segfault |
+| 重啟 | 11 秒後恢復，`/data` 保留 |
+| 冷備份（只含此外掛） | 7 秒、2.86 MB；預建映像不進備份 |
+| 記憶體 | 閒置約 183–442 MiB；開一個機器人瀏覽器分頁約多 195 MiB |
+| 磁碟 | 精簡版在該 Pi 的 docker 顯示 3.17 GB（CI 的數字是 2.12 GB，約 1.5 倍） |
 
-在這台 Pi 上 Supervisor 自己的本機建置走不通（它的 `docker build` 在 Supervisor 容器的網路裡解析不到 ghcr.io，且一律強制向登錄服務查底層映像），所以本機外掛安裝改走「預建映像」路徑：在 Pi 上開一個只綁 127.0.0.1 的臨時 registry，把候選推進去，外掛設定用 `image: localhost:5000/…`。這也是使用者實際安裝的路徑（從登錄服務拉預建映像）。
+在這台 Pi 上 Supervisor 自己的本機建置走不通（它的 `docker build` 在 Supervisor 容器的網路裡解析不到 ghcr.io，且一律強制向登錄服務查底層映像），所以本機外掛安裝改走「預建映像」路徑：在 Pi 上開一個只綁 127.0.0.1 的臨時 registry，外掛設定用 `image: localhost:5000/…`。這也是使用者實際安裝的路徑。
+
+## 大小與 Pi 的容量
+
+- 完整版映像在 CI 是 6.85 GB，其中工具層約 4.7 GB。若沿用精簡版在 Pi 上「約為 CI 的 1.5 倍」的比例，**在 Pi 上預估約 10 GB（沒有實測）**；amd64 完整版在沙盒量過也是 10.5 GB 等級。
+- 測試用的 Pi 5 只有 4 GB 記憶體、安裝後剩 8.4 GB 磁碟，**裝不下完整版**；它適合精簡版。完整版需要磁碟至少約 20 GB 可用（映像＋下載暫存）的 Pi，記憶體建議 8 GB。
+- 工具層平時不佔記憶體（LibreOffice、ffmpeg 等只在被呼叫時啟動）；同時對話與工具並行時的用量沒有在 Pi 上量過。
 
 ## 沒有驗證的事（驗收前不得對外宣稱可用）
 
-1. **真模型對話。** 沒有登入 Claude／Codex，所以沒有送過任何一則對話；CLI 只驗到能啟動。
+1. **真模型對話。** 沒有登入 Claude／Codex，沒有送過任何一則對話；CLI 只驗到能啟動。
 2. **HA 側邊欄的 Ingress 畫面與瀏覽器配對頁。** 需要 HA 網頁登入；只驗了 Ingress 邊界對非 Supervisor 來源回 403。
-3. **多個對話同時進行的記憶體。** 先前在 x86 量到每個對話的引擎約 250–700 MB；arm64 上只量了瀏覽器分頁與閒置。該 Pi 只有 4 GB，建議 8 GB 以上。
-4. 還原、升級（rc 版本之間）、手機 App 連線、發布網址（`public_url`）。
-5. 沒有工具層時文件相關修補的實際表現（見上）。
-6. CI 工作流程、`scripts/build.sh` 的 aarch64 路徑、GHCR 發布與商店流程。
+3. **完整版映像在 Pi 上**的安裝、記憶體與效能（沒有夠大的 Pi）。
+4. 多個對話同時進行的記憶體（先前在 x86 量到每個對話的引擎約 250–700 MB；arm64 只量了閒置與一個瀏覽器分頁）。
+5. 還原、版本升級、手機 App 連線、發布網址（`public_url`）。
+6. GHCR 發布與商店流程：目前沒有任何 aarch64 映像被推到登錄服務；工作流程只建置與驗證。
+7. aarch64 素材包的授權盤點沿用 amd64 的同等程度（雜湊鎖定、來源明確），**不是**獨立審核。
 
 Google Antigravity 不在這個版本內（已決定 HA 外掛不加）。
 
 ## 驗收清單
 
-- [x] 在 Pi 5 的 HAOS 上由 Supervisor 安裝、啟動、重啟、冷備份、卸載。
-- [x] 執行期斷言（配對、邊界、MCP 閘道、引擎版本）在 Pi 上通過。
-- [ ] 在 arm64 建置機上用 `scripts/build.sh` 建出映像（需要同意使用 CI 或提供 arm64 主機）。
-- [ ] 真模型回覆一輪（Claude／Codex 擇一登入），確認引擎在該核心上可用。
+- [x] 精簡版：Pi 5 的 HAOS 上由 Supervisor 安裝、啟動、重啟、冷備份、卸載。
+- [x] 兩種映像：在 arm64 建置機上用 `scripts/build.sh` 建出並通過驗證。
+- [x] 完整版：工具層全部測試與十種文件格式交付在 arm64 上通過。
+- [ ] 完整版：在磁碟足夠的 Pi 上安裝並量記憶體。
+- [ ] 真模型回覆一輪（Claude／Codex 擇一登入）。
 - [ ] HA 側邊欄 Ingress 與配對頁在 Pi 上開啟正常。
-- [ ] 記錄 4 GB 與 8 GB 兩種 Pi 的同時對話數。
-- [ ] 決定是否補 aarch64 工具層，以及發布與商店流程（另案）。
+- [ ] GHCR 發布（`aarch64-woowtechbot`）與商店流程，另案。
