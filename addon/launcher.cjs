@@ -13,6 +13,7 @@ const { publicationSettings, managementOriginAllowed } = require('./publication-
 const { createPublishedEdge } = require('./published-edge.cjs');
 const { androidPushSettings } = require('./android-push-settings.cjs');
 const { serverName } = require('./server-name.cjs');
+const { withoutSupervisorAccess } = require('./child-env.cjs');
 
 function start() {
   const options = JSON.parse(fs.readFileSync('/data/options.json', 'utf8'));
@@ -52,7 +53,7 @@ function start() {
   const seedStatus = seedAdminEmail({ dataDir: statePath, email: options.first_admin_email }).status;
   const mainSocket = path.join(run, 'http.sock');
   const hookSocket = path.join(run, 'hooks.sock');
-  const childEnvironment = { ...process.env };
+  const childEnvironment = withoutSupervisorAccess(process.env);
   delete childEnvironment.WOOWTECHBOT_MANAGED_MCP_JSON;
   delete childEnvironment.WOOWTECH_ANDROID_PUSH;
   delete childEnvironment.WOOWTECH_ANDROID_PUSH_RELAY;

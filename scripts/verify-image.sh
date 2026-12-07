@@ -35,7 +35,9 @@ docker run -d --name "$name" --network none --cpus 2 --memory "$memory" \
   --tmpfs /data:uid=1001,gid=1001,mode=700,size=256m \
   --mount "type=bind,src=$runtime/options.json,dst=/data/options.json,readonly" \
   -e OMB_CONTROL_PLANE_URL= -e OMB_DISABLE_MODEL_MANIFEST_FETCH=1 \
-  -e OMB_DISABLE_MODEL_CATALOG_FETCH=1 "$image" >/dev/null
+  -e OMB_DISABLE_MODEL_CATALOG_FETCH=1 \
+  -e SUPERVISOR_TOKEN=verify-placeholder -e HASSIO_TOKEN=verify-placeholder -e SUPERVISOR_SOCKET=/run/verify-placeholder.sock \
+  "$image" >/dev/null
 docker exec -i "$name" node --input-type=module <<'NODE'
 import assert from 'node:assert/strict';
 import { setTimeout } from 'node:timers/promises';
@@ -96,6 +98,22 @@ const { execFileSync }=await import('node:child_process');
 const versions={};
 for(const command of ['claude','codex']) versions[command]=execFileSync(command,['--version'],{encoding:'utf8',timeout:15000}).trim();
 console.log(JSON.stringify({healthy,edition:edition.edition,unpaired:unpaired.status,forgedIngress:forged.status,engines:versions}));
+NODE
+# Supervisor credentials are for the add-on's own (root) processes: nothing running as the app user (the upstream server and every
+# command the AI runs) may inherit them. Run as that user: it can read only its own processes' environment, which is the point.
+docker exec -i --user 1001:1001 "$name" node --input-type=module <<'NODE'
+import assert from 'node:assert/strict';
+import { readdirSync, readFileSync } from 'node:fs';
+let checked=0;
+for (const pid of readdirSync('/proc').filter(entry=>/^\d+$/.test(entry))) {
+  if (Number(pid)===process.pid) continue;   // this checker was started by `docker exec` and carries the container's own environment
+  let environment;
+  try { environment=readFileSync(`/proc/${pid}/environ`,'latin1'); } catch { continue; }
+  checked++;
+  for (const name of ['SUPERVISOR_TOKEN','HASSIO_TOKEN','SUPERVISOR_SOCKET']) assert(!new RegExp('(^|\\0)'+name+'=').test(environment),`${name} reached app-user process ${pid}`);
+}
+assert(checked>0,'no app-user process was readable, so nothing was checked');
+console.log(JSON.stringify({appUserProcessesWithoutSupervisorCredentials:checked}));
 NODE
 if [ "$tools" = 1 ]; then
   timeout 90 docker exec -i --user 1001:1001 "$name" /bin/bash -lc 'python3 -' < "$root/scripts/file-generation-smoke.py"
