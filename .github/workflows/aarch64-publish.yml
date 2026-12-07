@@ -1,0 +1,137 @@
+name: aarch64 image publish (manual)
+# Builds the aarch64 image from the checked-out revision, verifies it exactly like aarch64-image.yml,
+# and pushes it to GHCR only when `confirm` is PUBLISH; with anything else the run stops after the
+# verification (a dry run). It can be started by hand and only from the default branch.
+# A release tag is exactly the manifest version and only the full image may carry it; test tags end in
+# -test.<n> (full) or -lite-test.<n> (lite), so a test image can never be mistaken for a release.
+on:
+  workflow_dispatch:
+    inputs:
+      variant:
+        description: 'Which aarch64 image: full (document and data tool layer) or lite'
+        type: choice
+        options:
+          - full
+          - lite
+        default: full
+      tag:
+        description: 'GHCR tag: the manifest version (release, full only), <version>-test.<n> (full) or <version>-lite-test.<n> (lite)'
+        required: true
+        type: string
+      confirm:
+        description: 'Type PUBLISH to push the image to GHCR. Anything else is a dry run.'
+        required: false
+        type: string
+        default: ''
+concurrency:
+  group: aarch64-publish
+  cancel-in-progress: false
+permissions:
+  contents: read
+jobs:
+  publish:
+    name: build, verify and, when confirmed, publish
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 150
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Check the requested tag and the target image against the manifest
+        env:
+          VARIANT: ${{ inputs.variant }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          version=$(python3 scripts/check-release-inputs.py --arch aarch64)
+          escaped=${version//./\\.}
+          case "$VARIANT" in
+            full) test_re="^${escaped}-test\\.[0-9]+$"; release_allowed=1 ;;
+            lite) test_re="^${escaped}-lite-test\\.[0-9]+$"; release_allowed=0 ;;
+            *) echo "unsupported variant: $VARIANT" >&2; exit 1 ;;
+          esac
+          if [ "$TAG" = "$version" ] && [ "$release_allowed" = 1 ]; then
+            kind=release
+          elif printf '%s' "$TAG" | grep -Eq "$test_re"; then
+            kind=test
+          else
+            echo "tag '$TAG' is not allowed for the $VARIANT image of $version" >&2
+            exit 1
+          fi
+          template=$(sed -n 's/^image: //p' config.yaml)
+          repo="${template//\{arch\}/aarch64}"
+          owner="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/"
+          case "$repo" in "$owner"*) ;; *) echo "image $repo is outside $owner" >&2; exit 1 ;; esac
+          { echo "VERSION=$version"; echo "KIND=$kind"; echo "IMAGE_REPO=$repo"; } >> "$GITHUB_ENV"
+          echo "version $version, $kind tag '$TAG' of the $VARIANT image -> $repo:$TAG"
+      - name: Obtain the pinned upstream source
+        run: |
+          set -euo pipefail
+          source_url=$(python3 -c 'import json; print(json.load(open("source.lock.json"))["upstream_repository"])')
+          source_commit=$(python3 -c 'import json; print(json.load(open("source.lock.json"))["upstream_commit"])')
+          git init .build/unmodified
+          git -C .build/unmodified fetch --depth=1 "$source_url" "$source_commit"
+          git -C .build/unmodified checkout --detach FETCH_HEAD
+          test "$(git -C .build/unmodified rev-parse HEAD)" = "$source_commit"
+      - name: Check the inputs and prepare the patched source
+        run: |
+          set -euo pipefail
+          python3 scripts/check-release-inputs.py --arch aarch64
+          python3 -B scripts/test-dockerfile-parity.py
+          python3 -B scripts/test-fetch-vendor.py
+          python3 scripts/prepare-source.py --repo .build/unmodified
+      - name: Free disk space (preinstalled toolchains this build never uses)
+        run: |
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/share/boost /usr/local/julia* \
+            /usr/local/.ghcup /opt/hostedtoolcache/CodeQL 2>/dev/null || true
+          df -h / | tail -n 1
+      - name: Build the image
+        env:
+          VARIANT: ${{ inputs.variant }}
+        run: |
+          set -euo pipefail
+          if [ "$VARIANT" = lite ]; then export OMB_VARIANT=lite; fi
+          OMB_ARCH=aarch64 bash scripts/build.sh
+      - name: Verify the image
+        env:
+          VARIANT: ${{ inputs.variant }}
+        run: |
+          set -euo pipefail
+          suffix=-aarch64
+          if [ "$VARIANT" = lite ]; then export OMB_VARIANT=lite; suffix=-aarch64-lite; fi
+          OMB_ARCH=aarch64 bash scripts/verify-image.sh "woowtechbot-candidate:${VERSION}${suffix}"
+      - name: Publish to GHCR
+        if: ${{ inputs.confirm == 'PUBLISH' }}
+        env:
+          VARIANT: ${{ inputs.variant }}
+          TAG: ${{ inputs.tag }}
+          REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          suffix=-aarch64
+          if [ "$VARIANT" = lite ]; then suffix=-aarch64-lite; fi
+          source_image="woowtechbot-candidate:${VERSION}${suffix}"
+          target="${IMAGE_REPO}:${TAG}"
+          printf '%s' "$REGISTRY_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          # The source label links the package to this repository, which is what lets this workflow keep pushing to it.
+          printf 'FROM %s\nLABEL org.opencontainers.image.source="%s/%s"\n' "$source_image" "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" \
+            | docker build --tag "$target" -
+          docker push "$target"
+          digest=$(docker inspect --format '{{index .RepoDigests 0}}' "$target")
+          docker logout ghcr.io
+          {
+            echo "### Published ($KIND tag)"
+            echo "- image: \`$digest\`"
+            echo "- tag: \`$target\`"
+            echo "- variant: $VARIANT, version: $VERSION"
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "published $digest"
+      - name: Dry run notice
+        if: ${{ inputs.confirm != 'PUBLISH' }}
+        run: |
+          echo "Dry run: the image was built and verified, nothing was pushed. Re-run with confirm=PUBLISH to publish."
+          echo "### Dry run: built and verified, nothing pushed" >> "$GITHUB_STEP_SUMMARY"
