@@ -2,6 +2,8 @@
 
 基於 OpenMausBot 開源專案，將 AI 團隊、Claude Code／Codex／OpenAI 相容模型、瀏覽器與文件工具封裝為獨立的 HAOS add-on。
 
+**aarch64（Raspberry Pi 等 arm64 主機）**：候選，尚未發布。完整版（含文件／資料工具層）與精簡版（不含）都已在 arm64 建置機上建出並通過驗證；精簡版另在 Pi 5 的 HAOS 上驗證安裝、啟動、重啟與備份。真模型對話與側邊欄畫面尚未驗證，完整版映像很大（CI 6.85 GB），4 GB／小容量的 Pi 適合精簡版。做法、差異與未驗證項目見 [`docs/aarch64.md`](docs/aarch64.md)。
+
 前一版 **`0.1.7-rc.21`** 沿用 PaaS 的 woowtechbot 圖示與名稱（rc.19）及移除上游廣告的修補（rc.20），補上所有網頁圖示與 manifest 的內容版本，避免瀏覽器／Cloudflare 繼續使用舊圖，並修正帶版本圖示的 HA Ingress 路徑。原 HA 的舊幕僚長也依使用者要求改成 woowtechbot。11/26 實機升級的公開探測約 4 秒中斷；升級前冷備份 `e9225294` 保留，bot／session、設定雜湊及三個 Cloudflare 外掛不變。完整映像工具 36/36、真 Chromium 14 個設定頁與 Ingress 圖示、實際公開網址圖示雜湊均通過。見 [rc.21 驗收](docs/acceptance.md#2026-11-26-rc21-圖示快取與舊幕僚長改名)與[品牌記錄](docs/branding.md)。rc.15–rc.17 曾內建 Hermes 引擎，依使用者決定已移除，那幾版也已刪除；目前仍未安裝 Hermes。
 
 目前原 HA 已升級 **`0.1.7-rc.27`**：瀏覽器分頁、Android 主畫面、「關於」、設定和外掛商店的圖示改成去背的泡泡頭盔（iPhone 主畫面圖示維持白底，因為 iOS 會把透明處填黑），網頁圖示和 Podman、PaaS 用同一組檔，映像已推上 GHCR（`0.1.7-rc.27`），見 [rc.27 驗收](docs/acceptance.md#2026-11-29-rc27-網頁與商店圖示改成去背)。rc.26 把這些圖示換成泡泡頭盔，映像已推上 GHCR（`0.1.7-rc.26`）。rc.25 把機器人頭像改成 owner 定案的泡泡頭盔，和 iOS、Android 畫法相同；另補 458 句 owner 同意的繁中翻譯。這兩份共用修補（0019、0020）由這裡寫，PaaS 原檔採用；映像已推上 GHCR（`0.1.7-rc.25`），Podman 可換底層。見 [rc.25 驗收](docs/acceptance.md#2026-11-29-rc25-泡泡頭盔頭像與-458-句繁中)。rc.24 起伺服器名稱是 woowtechbot，與 PaaS 相同。rc.23 起 Android 推播已在此安裝啟用，[PR #31](https://github.com/WOOWTECH/Woow_ha_woowtechbot_add_on/pull/31) 已合併。POCO 的真 FCM 收件、通知本文導頁、真模型自然完成與冷程序喚起已有手機、HA 與 relay 交叉證據；各 App 版本／來源的結果分開記錄，見 [rc.23 推播驗收及剩餘條件](docs/android-fcm-rc23.md)。新安裝的推播選項仍預設關閉，需自己的 installation identity 與 HTTPS relay。
@@ -72,3 +74,43 @@ Chromium 使用 `OMB_BROWSER_SANDBOX=0` 配合容器隔離；應用仍以非 roo
 `source.lock.json` 記錄上游 commit、基底映像 digest、CLI 版本。`bash scripts/check.sh /path/to/unmodified-oss-source` 執行封裝與代理測試；不等於 HA 實機驗收。
 
 上游來源為 [OpenMausBot](https://github.com/milind-soni/OpenMausBot)。程式碼使用 Apache-2.0；保留上游 NOTICE 與各元件授權。本專案不表示上游背書。品牌修改範圍及仍需處理的素材見 [品牌記錄](docs/branding.md)。
+
+
+## 2026-12-02 檔案製作候選
+
+共用修補 0023 新增 `generate_file`：模型可用文字、表格、投影片和 ZIP
+項目資料，製作並直接附上 PDF、Word DOCX、PowerPoint PPTX、MP4、HTML、ZIP、
+XLSX、CSV、PNG、SVG。MP4 是無聲文字卡影片；精緻排版、外部圖片與其他影片
+處理仍需原有獲授權的工作區工具。這不會替模型開啟任意 shell、程式碼或路徑。
+成功回執只在真正附件已保存並發到目前對話後產生；不建立虛構 sandbox 連結。
+
+伺服器每次最多兩個產檔工作、每回合沿用十個附件名額，輸入 256 KiB、輸出
+32 MiB，逾時或取消會終止子程序。HTML／SVG 以隔離下載交付，不執行於應用來源。
+工具鏈已提供文件、試算表、圖片、字型與 FFmpeg；這次補的是模型可呼叫的工具
+和附件交付，不把「套件已安裝」當成完整功能已上線。
+
+此提交為可審查候選，沒有更新正式服務。`file-generation-smoke.py` 產檔並重新
+讀取十格式；共用 `file-delivery-smoke.mjs` 使用隔離的假模型驗證真實工具清單、
+產檔／附檔、保存與下載雜湊。`FILE_DELIVERY_CREATE=1` 測內建產檔，預設測既有
+`attach_file`。來源與 Docker 檢查不可替代真正 Podman 或正式站的驗收。
+
+## 2026-12-03 進階檔案製作
+
+rc.31 的共用修補 0031／0032 擴充上述工具，可直接要求：
+
+- 「把這個對話的插圖放進 Word、PDF 和簡報，加上角色表格、統計圖、品牌色及標誌。」
+- 「用這張圖片和影片做三個場景，加中文字幕、中文旁白及這份配樂，影片只取第 1 秒到第 3 秒。」
+- 「把這個對話已附上的 PDF、圖片、影片和試算表收進 ZIP，保留原檔名。」
+
+素材必須是目前對話可存取的附件；工具不會以任意網址或模型自行寫出的路徑取檔。
+影片最多 10 個場景、總長 30 秒，旁白可用離線通用語音或既有音訊附件，配樂為
+使用者提供的音訊。這是有界影片製作工具，沒有完整時間軸剪輯器或聲音複製功能。
+
+附件可依格式預覽：PDF／Word／PowerPoint 顯示文字，ZIP 顯示內容清單；圖片、
+音訊、影片及原有試算表／網頁使用各自的預覽方式。Office 預覽不保證版面還原。
+文字、Markdown、CSV／TSV、JSON、HTML、SVG 可用「編輯副本」另存到對話，
+不覆寫原附件、不啟動新的模型回合；尚不提供 Word／PowerPoint 的所見即所得編輯。
+圖片預覽下載也保留附件原名，包括中文名稱。
+
+`FILE_DELIVERY_CREATE=1 FILE_DELIVERY_RICH=1` 啟用封裝內的進階驗收案例。
+部署狀態與每個正式環境的驗收以各自紀錄為準，不能由同一來源或套件安裝推定。

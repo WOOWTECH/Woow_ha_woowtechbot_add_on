@@ -76,6 +76,19 @@ def main():
             "0019-bubble-helmet-avatar.patch",
             # Shared: the 458 Traditional Chinese strings the owner approved, released with the helmet.
             "0020-zh-tw-translations.patch",
+            # Native paired sessions use an explicit Bearer contract; the browser route stays cookie-only.
+            "0021-native-android-push.patch",
+            "0022-audio-download-mimes.patch",
+            "0023-file-generation-and-inert-downloads.patch",
+            "0024-handoff-file-delivery.patch",
+            "0025-attach-requested-files.patch",
+            "0026-handoff-file-boundaries.patch",
+            "0027-refresh-bridged-catalog.patch",
+            "0028-handoff-attachment-receipts.patch",
+            "0029-file-delivery-verification.patch",
+            "0030-render-content-bounds.patch",
+            "0031-package-delivered-attachments.patch",
+            "0032-rich-file-generation-and-previews.patch",
         ):
             patch = ROOT / "patches" / patch_name
             if patch_name == "0017-neutral-avatar-controls.patch" and hashlib.sha256(patch.read_bytes()).hexdigest() != PAAS_AVATAR_PATCH_SHA256:
@@ -114,8 +127,9 @@ def main():
             "src/components/BotProfileAvatarCard.tsx": 'import.meta.env.MODE !== "production" && FESTIVAL_IDS.map',
             "src/components/bot-panel/AvatarEditorCard.tsx": '!neutral && FESTIVAL_IDS.map',
             "src/lib/festival-dress.ts": 'import.meta.env.MODE === "production"',
-            "server/routes/woowtech-android-push.ts": "createAndroidPushRoutes",
-            "server/woowtech-android-push.ts": "androidRelayFromEnv",
+            "server/routes/woowtech-android-push.ts": '"x-woowtech-environment-id"',
+            "server/woowtech-android-push.ts": "nativeContractVersion: 1 as const",
+            "server/attachments.ts": 'return "audio/flac";',
         }
         for relpath, marker in required_markers.items():
             if marker not in (context / relpath).read_text():

@@ -1,5 +1,6 @@
 import importlib.metadata as metadata
 import os
+import platform
 import warnings
 
 assert not os.environ.get('POLARS_SKIP_CPU_CHECK'), 'CPU checks must remain enabled'
@@ -13,6 +14,10 @@ assert metadata.version('polars') == metadata.version('polars-runtime-32') == me
 assert cpu.get_runtime_repr() == 'rtcompat', cpu.get_runtime_repr()
 assert pl.DataFrame({'x': [1, 2, 3]}).select(pl.col('x').sum()).item() == 6
 
+if platform.machine().lower() not in ('x86_64', 'amd64'):
+    # The AVX simulation below is about x86 feature flags; the runtime selection and DataFrame checks above are not.
+    print('rtcompat selected; DataFrame check passed (x86 AVX simulation skipped on ' + platform.machine() + ')')
+    raise SystemExit(0)
 # Simulate a CPU with the compat baseline but no AVX/AVX2. This tests the
 # Python feature-check path, not actual instruction execution on such a CPU.
 compat = {flag.lstrip('+') for flag in compat_flags.split(',') if flag.startswith('+')}

@@ -14,16 +14,24 @@ class ReleaseInputs(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name)
-        (self.root / 'source.lock.json').write_text(json.dumps({'version': '0.1.7-rc.4', 'arch': 'amd64'}))
-        (self.root / 'config.yaml').write_text('version: "0.1.7-rc.4"\n')
+        self.write(['amd64', 'aarch64'], ['amd64', 'aarch64'])
         self.image = [{'Architecture': 'amd64', 'Config': {'Labels': {
             'io.hass.version': '0.1.7-rc.4', 'org.opencontainers.image.version': '0.1.7-rc.4'}}}]
+
+    def write(self, lock_arches, config_arches, version='0.1.7-rc.4'):
+        (self.root / 'source.lock.json').write_text(json.dumps({'version': '0.1.7-rc.4', 'arch': lock_arches}))
+        (self.root / 'config.yaml').write_text(
+            f'version: "{version}"\narch: [{", ".join(config_arches)}]\n')
 
     def test_matching_version(self):
         self.assertEqual(release.check(self.root, self.image), '0.1.7-rc.4')
 
+    def test_matching_version_aarch64(self):
+        self.image[0]['Architecture'] = 'arm64'
+        self.assertEqual(release.check(self.root, self.image, 'aarch64'), '0.1.7-rc.4')
+
     def test_stale_manifest(self):
-        (self.root / 'config.yaml').write_text('version: "0.1.7-rc.3"\n')
+        self.write(['amd64', 'aarch64'], ['amd64', 'aarch64'], version='0.1.7-rc.3')
         with self.assertRaisesRegex(ValueError, 'disagree'):
             release.check(self.root)
 
@@ -41,6 +49,30 @@ class ReleaseInputs(unittest.TestCase):
         self.image[0]['Architecture'] = 'arm64'
         with self.assertRaisesRegex(ValueError, 'architecture mismatch'):
             release.check(self.root, self.image)
+
+    def test_aarch64_expected_but_amd64_image(self):
+        with self.assertRaisesRegex(ValueError, 'architecture mismatch'):
+            release.check(self.root, self.image, 'aarch64')
+
+    def test_architecture_not_in_lock(self):
+        self.write(['amd64'], ['amd64'])
+        with self.assertRaisesRegex(ValueError, 'unverified architecture'):
+            release.check(self.root, arch='aarch64')
+
+    def test_docker_architecture_name_is_not_a_home_assistant_name(self):
+        self.write(['amd64', 'arm64'], ['amd64', 'arm64'])
+        with self.assertRaisesRegex(ValueError, 'unverified architecture'):
+            release.check(self.root)
+
+    def test_manifest_and_lock_architectures_disagree(self):
+        self.write(['amd64', 'aarch64'], ['amd64'])
+        with self.assertRaisesRegex(ValueError, 'architectures disagree'):
+            release.check(self.root)
+
+    def test_lock_architecture_must_be_a_list(self):
+        self.write('amd64', ['amd64'])
+        with self.assertRaisesRegex(ValueError, 'unverified architecture'):
+            release.check(self.root)
 
 
 if __name__ == '__main__':

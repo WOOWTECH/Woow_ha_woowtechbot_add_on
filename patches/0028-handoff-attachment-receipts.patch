@@ -1,0 +1,434 @@
+diff --git a/scripts/control-omb.ts b/scripts/control-omb.ts
+index 30ded8c..6e73328 100644
+--- a/scripts/control-omb.ts
++++ b/scripts/control-omb.ts
+@@ -289,7 +289,7 @@ export async function launchVerificationServer(
+   /** A stand-in enterprise layer (the folder shape core loads) and the key
+    * it should accept, so a recipe can prove entitled behaviour offline. */
+   enterprise?: { dir: string; licenseKey: string },
+-  room?: { scripted: boolean },
++  room?: { scripted: boolean; systemPythonRenderer?: boolean },
+   /** Optional repository-owned fake providers for multi-engine setup checks. */
+   extraProviders: Array<"codex" | "cline" | "copilot" | "customAcp" | "opencode" | "kimi"> = [],
+   /** Programmatic tests only: an owned loopback Boat provider, never a live account. */
+@@ -388,7 +388,21 @@ export async function launchVerificationServer(
+   });
+   if (boatFixtureApi) childEnv.OMB_BOAT_API = boatFixtureApi;
+   if (staticDir) childEnv.OMB_STATIC_DIR = staticDir;
+-  const child = spawn(process.execPath, verificationServerArgs(childEnv), {
++  // Fixture-only substitution: run the real stdlib renderer with this host's Python in isolated tests.
++  const rendererPrelude = room?.systemPythonRenderer ? `data:text/javascript,${encodeURIComponent(`
++    import fs from "node:fs";
++    import cp from "node:child_process";
++    import { syncBuiltinESMExports } from "node:module";
++    const exists = fs.existsSync, spawn = cp.spawn;
++    fs.existsSync = function(path) { return path === "/opt/woowtechbot/conda/bin/python3" || exists(path); };
++    cp.spawn = function(command, args, options) {
++      if (command === "/usr/bin/prlimit" && args?.includes("/opt/woowtechbot/conda/bin/python3"))
++        args = args.map(arg => arg === "/opt/woowtechbot/conda/bin/python3" ? "/usr/bin/python3" : arg);
++      return spawn(command, args, options);
++    };
++    syncBuiltinESMExports();
++  `)}` : undefined;
++  const child = spawn(process.execPath, [...(rendererPrelude ? ["--import", rendererPrelude] : []), ...verificationServerArgs(childEnv)], {
+     cwd: ROOT,
+     env: childEnv,
+     stdio: ["ignore", log, log],
+diff --git a/server/drivers/agents-call.test.ts b/server/drivers/agents-call.test.ts
+index 6c41ff3..0e00c97 100644
+--- a/server/drivers/agents-call.test.ts
++++ b/server/drivers/agents-call.test.ts
+@@ -38,6 +38,23 @@ describe("generate_file", () => {
+   });
+ });
+ 
++describe("file attachment handoff receipts", () => {
++  for (const status of ["queued", "not_queued"] as const) {
++    it(`passes the ${status} handoff outcome to the model for both file tools`, async () => {
++      const handoff = { status, message: status === "queued" ? "Queued, not yet delivered." : "Attached here, not queued for the requester: daily limit." };
++      for (const tool of ["attach_file", "generate_file"]) {
++        const body = tool === "attach_file" ? { ok: true, name: "file.csv", bytes: 10, handoff }
++          : { text: JSON.stringify({ attached: true, name: "file.csv", bytes: 10, handoff }) };
++        const result = await callTool(tool, tool === "attach_file" ? { path: "file.csv" } : { format: "csv", name: "file.csv" }, context({
++          client: { api: async () => ({}), apiResponse: async () => ({ ok: true, status: 200, body }) },
++        }));
++        expect(result.isError).toBeFalsy();
++        expect(result.text).toContain(handoff.message);
++      }
++    });
++  }
++});
++
+ describe("send_voice_note", () => {
+   it("refuses a missing or blank note with the shape a retry needs", async () => {
+     for (const args of [{}, { text: "   " }]) {
+diff --git a/server/drivers/agents-call.ts b/server/drivers/agents-call.ts
+index f19d5c7..c528278 100644
+--- a/server/drivers/agents-call.ts
++++ b/server/drivers/agents-call.ts
+@@ -241,7 +241,9 @@ export async function callTool(called: string, input: Json, context: ToolCallCon
+       body: JSON.stringify({ path: args.path, ...(typeof args.name === "string" ? { name: args.name } : {}) }),
+     });
+     if (!ok) return { text: String(body.error ?? "Could not attach that file."), isError: true };
+-    return { text: `Attached ${String(body.name ?? "the file")} (${Number(body.bytes ?? 0)} bytes). It now appears in the chat with a preview.` };
++    const handoff = body.handoff && typeof body.handoff === "object" ? body.handoff as { message?: unknown } : undefined;
++    const note = typeof handoff?.message === "string" ? ` ${handoff.message}` : "";
++    return { text: `Attached ${String(body.name ?? "the file")} (${Number(body.bytes ?? 0)} bytes). It now appears in this chat.${note}` };
+   }
+   if (CARD_TOOL_NAMES.has(name)) return callCardTool(name, args, context);
+   if (RESEARCH_TOOL_NAMES.has(name)) return callResearchTool(name, args, context);
+diff --git a/server/drivers/agents-proxy.test.ts b/server/drivers/agents-proxy.test.ts
+index dd3ca8d..41c37f3 100644
+--- a/server/drivers/agents-proxy.test.ts
++++ b/server/drivers/agents-proxy.test.ts
+@@ -666,6 +666,8 @@ describe("agents-proxy MCP surface", () => {
+       "request_credential",
+       "request_sign_in",
+       "fill_login",
++      "generate_file",
++      "document_read",
+       "decide",
+       "extract",
+       "message_person",
+@@ -951,6 +953,17 @@ describe("agents-proxy MCP surface", () => {
+     expect(lastAttachBody).toEqual({ path: "clip.mp4" });
+   });
+ 
++  it("passes handoff failure to the model without denying the local attachment", async () => {
++    attachResponse = { ok: true, name: "report.pdf", bytes: 10,
++      handoff: { status: "not_queued", reason: "daily_limit", message: "Attached here but not queued for the requester: daily limit." } };
++    try {
++      const res = await callTool("attach_file", { path: "report.pdf" });
++      expect(res.result.isError).toBeFalsy();
++      expect(res.result.content[0].text).toContain("Attached report.pdf");
++      expect(res.result.content[0].text).toContain("not queued for the requester");
++    } finally { attachResponse = { ok: true, name: "report.pdf", bytes: 48639 }; }
++  });
++
+   it("attach_file hands a refusal to the model so it can fix the file and retry", async () => {
+     attachStatus = 415;
+     attachResponse = { error: "logo.svg is not a supported attachment type. Supported: images (png, jpg, gif, webp)." };
+diff --git a/server/handoff-files.e2e.test.ts b/server/handoff-files.e2e.test.ts
+index 379508b..c313ef1 100644
+--- a/server/handoff-files.e2e.test.ts
++++ b/server/handoff-files.e2e.test.ts
+@@ -14,8 +14,8 @@ const told = (turn: any): string => {
+ /** How often `text` holds `part`, as written or as JSON spells it (a turn's content may be a serialised list). */
+ const count = (text: string, part: string): number => Math.max(text.split(part).length, text.split(JSON.stringify(part).slice(1, -1)).length) - 1;
+ 
+-async function fixture(test: (f: any) => Promise<void>) {
+-  const session = await launchVerificationServer({ ...process.env }, undefined, undefined, undefined, undefined, { scripted: true });
++async function fixture(test: (f: any) => Promise<void>, systemPythonRenderer = false) {
++  const session = await launchVerificationServer({ ...process.env }, undefined, undefined, undefined, undefined, { scripted: true, systemPythonRenderer });
+   const cli = (...args: string[]) => runControlOmb(args, { env: { OPENMAUSBOT_URL: session.info.url } }) as Promise<any>;
+   const api = (path: string, body?: unknown, method = "POST") => request(path, body === undefined ? {} : { method, body: JSON.stringify(body) }, session.info.url) as Promise<any>;
+   try {
+@@ -101,6 +101,64 @@ it("passes a file to a teammate in another folder, and brings back the file it a
+   expect(otherThread.status).toBe(404);
+ }), 60_000);
+ 
++const rendererIt = it.skipIf(process.platform !== "linux" || !existsSync("/usr/bin/python3") || !existsSync("/usr/bin/prlimit"));
++for (const limit of [false, true]) rendererIt(`reports and preserves both local file tools when handoff ${limit ? "is at its daily limit" : "is available"}`, () => fixture(async f => {
++  f.own(f.teammate.id, "table.csv", "quarter,number\nq1,4\n");
++  if (limit) writeFileSync(join(f.dataDir, "handoff-files.json"), JSON.stringify({ batches: [], days: {
++    [f.teammate.id]: { day: new Date().toISOString().slice(0, 10), files: 100, bytes: 0 },
++  } }));
++  f.plan[f.sender.id] = { steps: [{ arguments: { bot_ids: [f.teammate.id], message: "Return the files." } }], reply: "Assigned", resumeReply: "Reviewed" };
++  f.plan[f.teammate.id] = { steps: [
++    { tool: "attach_file", arguments: { path: "table.csv" } },
++    { tool: "generate_file", arguments: { format: "html", name: "report.html", text: "Generated for the requester" } },
++  ], reply: "Done" };
++  await f.start();
++  expect((await f.wait()).status).toBe("settled");
++  const sent = f.turns(f.sender.id)[0].evidence.find((entry: any) => entry.step?.arguments?.bot_ids).response.result;
++  const { threadId } = JSON.parse(sent.content[0].text).receipts[0];
++  const work = f.turns(f.teammate.id)[0];
++  const calls = work.evidence.filter((entry: any) => ["attach_file", "generate_file"].includes(entry.step?.tool));
++  expect(calls).toHaveLength(2);
++  const attachText = calls[0].response.result.content[0].text;
++  const generated = JSON.parse(calls[1].response.result.content[0].text);
++  expect(generated.attached).toBe(true);
++  expect(generated.handoff.status).toBe(limit ? "not_queued" : "queued");
++  expect(attachText).toContain(limit ? "not queued for the requester" : "queued to return");
++  if (limit) {
++    expect(generated.handoff.reason).toBe("daily_limit");
++    expect(generated.handoff.message).toContain("not queued for the requester");
++  } else expect(generated.handoff.message).toContain("not yet been delivered");
++  const childMessages = await f.messages(threadId);
++  const childFiles = childMessages.flatMap((message: any) => message.attachments ?? []);
++  expect(childFiles.map((file: any) => file.name).sort()).toEqual(["report.html", "table.csv"]);
++  for (const file of childFiles) {
++    expect(existsSync(file.path)).toBe(true);
++    const message = childMessages.find((entry: any) => entry.attachments?.some((item: any) => item.path === file.path));
++    const download = await fetch(`${f.base}/api/threads/${threadId}/messages/${message.id}/file`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ path: file.path }) });
++    expect(download.status).toBe(200);
++    expect(await download.text()).toContain(file.name === "table.csv" ? "quarter,number" : "Generated for the requester");
++  }
++  const result = (await f.messages(f.sender.activeTaskId)).find((message: any) => message.roomRequest?.phase === "result");
++  expect((result.attachments ?? []).map((file: any) => file.name).sort()).toEqual(limit ? [] : ["report.html", "table.csv"]);
++}, true), 60_000);
++
++rendererIt("keeps ordinary local attachments successful for both file tools without claiming a handoff", () => fixture(async f => {
++  f.own(f.sender.id, "local.csv", "local,data\n");
++  f.plan[f.sender.id] = { steps: [
++    { tool: "attach_file", arguments: { path: "local.csv" } },
++    { tool: "generate_file", arguments: { format: "html", name: "local.html", text: "local output" } },
++  ], reply: "Done" };
++  await f.start();
++  expect((await f.wait()).status).toBe("settled");
++  const calls = f.turns(f.sender.id)[0].evidence.filter((entry: any) => ["attach_file", "generate_file"].includes(entry.step?.tool));
++  expect(calls).toHaveLength(2);
++  expect(calls[0].response.result.content[0].text).toContain("Attached local.csv");
++  expect(calls[0].response.result.content[0].text).not.toContain("queued");
++  expect(JSON.parse(calls[1].response.result.content[0].text).handoff).toEqual({ status: "not_applicable" });
++  const attachments = (await f.messages(f.sender.activeTaskId)).flatMap((message: any) => message.attachments ?? []);
++  expect(attachments.map((file: any) => file.name).sort()).toEqual(["local.csv", "local.html"]);
++}, true), 60_000);
++
+ it("lets an OpenAI-compatible requester attach the exact returned inbox path through its tools", () => fixture(async f => {
+   let stage = "delegate";
+   let returnedPath = "";
+diff --git a/server/host/handoff-files.test.ts b/server/host/handoff-files.test.ts
+index ad216e9..709a78a 100644
+--- a/server/host/handoff-files.test.ts
++++ b/server/host/handoff-files.test.ts
+@@ -368,8 +368,8 @@ describe("returning", () => {
+   it("returns what the teammate attached while it worked, once, to the requester it resumes", async () => {
+     const { files, parent, child } = assigned(setup());
+     const { attachment: table, saved } = await attachment("table.csv");
+-    expect(files.attached("a1", table, saved.bytes)).toBe(true);
+-    expect(files.attached("a1", table, saved.bytes)).toBe(true);
++    expect(files.attached("a1", table, saved.bytes)).toMatchObject({ status: "queued" });
++    expect(files.attached("a1", table, saved.bytes)).toMatchObject({ status: "queued" });
+     expect((await files.forTurn(parent, true, "resume")).text).toBe("");
+     expect(files.returnedWith(child, parent)).toEqual({});
+ 
+@@ -467,13 +467,13 @@ describe("returning", () => {
+   it("returns nothing from a one-way notice, a conversation's own turn, or past the assignment's limit", async () => {
+     const { files, child } = assigned(setup());
+     const { attachment: table, saved } = await attachment("table.csv");
+-    expect(files.attached(undefined, table, saved.bytes)).toBe(false);
+-    expect(files.attached("root", table, saved.bytes)).toBe(false);
++    expect(files.attached(undefined, table, saved.bytes)).toMatchObject({ status: "not_applicable" });
++    expect(files.attached("root", table, saved.bytes)).toMatchObject({ status: "not_applicable" });
+     node("n1", "ben", "t-n", { parentId: "root", mode: "notify", reply: "none" });
+-    expect(files.attached("n1", table, saved.bytes)).toBe(false);
+-    expect(files.attached("a1", { ...table, path: join(ATTACHMENTS_DIR, "huge.zip") }, HANDOFF_BYTES_PER_ASSIGNMENT + 1)).toBe(false);
+-    for (let i = 0; i < HANDOFF_FILES_PER_ASSIGNMENT; i += 1) expect(files.attached("a1", { ...table, path: join(ATTACHMENTS_DIR, `f${i}.csv`) }, 1)).toBe(true);
+-    expect(files.attached("a1", { ...table, path: join(ATTACHMENTS_DIR, "one-more.csv") }, 1)).toBe(false);
++    expect(files.attached("n1", table, saved.bytes)).toMatchObject({ status: "not_queued", reason: "no_result" });
++    expect(files.attached("a1", { ...table, path: join(ATTACHMENTS_DIR, "huge.zip") }, HANDOFF_BYTES_PER_ASSIGNMENT + 1)).toMatchObject({ status: "not_queued", reason: "assignment_limit" });
++    for (let i = 0; i < HANDOFF_FILES_PER_ASSIGNMENT; i += 1) expect(files.attached("a1", { ...table, path: join(ATTACHMENTS_DIR, `f${i}.csv`) }, 1)).toMatchObject({ status: "queued" });
++    expect(files.attached("a1", { ...table, path: join(ATTACHMENTS_DIR, "one-more.csv") }, 1)).toMatchObject({ status: "not_queued", reason: "assignment_limit" });
+     child.status = "completed";
+     expect(files.returnedWith(child, nodes.get("root")).attachments).toHaveLength(HANDOFF_FILES_PER_ASSIGNMENT);
+   });
+@@ -482,13 +482,37 @@ describe("returning", () => {
+     const { files, child } = assigned(setup());
+     const { attachment: table } = await attachment("table.csv");
+     expect(files.reserveDay("ben", HANDOFF_FILES_PER_DAY - 1, 0)).toBeNull();
+-    expect(files.attached("a1", table, 10)).toBe(true);
+-    expect(files.attached("a1", { ...table, path: join(ATTACHMENTS_DIR, "second.csv") }, 10)).toBe(false);
++    expect(files.attached("a1", table, 10)).toMatchObject({ status: "queued" });
++    expect(files.attached("a1", { ...table, path: join(ATTACHMENTS_DIR, "second.csv") }, 10)).toMatchObject({ status: "not_queued", reason: "daily_limit" });
+     expect(files.reserveDay("ben", 1, 0)).toContain("daily limit");
+     child.status = "completed";
+     expect(files.returnedWith(child, nodes.get("root")).attachments).toHaveLength(1);
+     files.releaseDay("ben", HANDOFF_FILES_PER_DAY, 10);
+-    expect(files.attached("a1", { ...table, path: join(ATTACHMENTS_DIR, "big.csv") }, HANDOFF_BYTES_PER_DAY)).toBe(false);
++    expect(files.attached("a1", { ...table, path: join(ATTACHMENTS_DIR, "big.csv") }, HANDOFF_BYTES_PER_DAY)).toMatchObject({ status: "not_queued", reason: "assignment_limit" });
++  });
++
++  it("returns a previously sent file when it is explicitly attached back", async () => {
++    const { files, parent, child } = assigned(setup());
++    const sent = (await files.stage([write("same.csv")], saver())).files;
++    files.sent("a1", ANA, sent);
++    const saved = await saver()("same.csv");
++    expect(files.attached("a1", saved.attachment, saved.bytes)).toMatchObject({ status: "queued" });
++    child.status = "completed";
++    expect(files.returnedWith(child, parent).attachments).toHaveLength(1);
++  });
++
++  it("reports a failed handoff ledger write, keeps no queued file, and releases its quota", async () => {
++    const missing = join(ROOT, `missing-ledger-${serial}`);
++    const { files, parent, child } = assigned(setup({ dataDir: missing }));
++    const { attachment: table, saved } = await attachment("table.csv");
++    expect(files.attached("a1", table, saved.bytes)).toMatchObject({ status: "not_queued", reason: "record_error" });
++    child.status = "completed";
++    expect(files.returnedWith(child, parent)).toEqual({});
++    expect(files.reserveDay("ben", HANDOFF_FILES_PER_DAY, HANDOFF_BYTES_PER_DAY)).toBeNull();
++    files.releaseDay("ben", HANDOFF_FILES_PER_DAY, HANDOFF_BYTES_PER_DAY);
++    mkdirSync(missing);
++    expect(files.attached("a1", table, saved.bytes)).toMatchObject({ status: "queued" });
++    expect(files.returnedWith(child, parent).attachments).toHaveLength(1);
+   });
+ 
+   it("keeps a file sent to itself and the file returned under the same name apart", async () => {
+diff --git a/server/host/handoff-files.ts b/server/host/handoff-files.ts
+index 13ebf59..a86fd17 100644
+--- a/server/host/handoff-files.ts
++++ b/server/host/handoff-files.ts
+@@ -18,6 +18,7 @@ import { escapeAttribute } from "../../src/lib/composer-attachments.ts";
+ import { isOwnThreadFolder } from "../../shared/thread-folder.ts";
+ import { FILE_MAX_BYTES } from "../../shared/upload-limits.ts";
+ import { writeFileAtomic } from "../atomic.ts";
++import { handoffNotQueued, handoffQueued, type HandoffReceipt } from "./handoff-receipt.ts";
+ import type { SavedBotAttachment } from "../bot-attachment.ts";
+ import type { ComposedTurn, HandoffView, HostTurnResult } from "../coordinator.ts";
+ import { peerName } from "../peer-roster.ts";
+@@ -137,7 +138,7 @@ export function createHandoffFiles(deps: HandoffFilesDeps) {
+     for (const batch of batches) for (const path of Object.keys(batch.placed ?? {})) removeInboxCopy(path);
+   }
+ 
+-  function save(): void {
++  function save(): boolean {
+     const state = load(), oldest = now() - KEPT_MS, today = new Date(now()).toISOString().slice(0, 10);
+     const kept = state.batches.filter((batch) => batch.at >= oldest).slice(-KEPT_BATCHES);
+     if (kept.length !== state.batches.length) removeCopies(state.batches.filter((batch) => !kept.includes(batch)));
+@@ -145,8 +146,10 @@ export function createHandoffFiles(deps: HandoffFilesDeps) {
+     for (const [botId, day] of Object.entries(state.days)) if (day.day !== today) delete state.days[botId];
+     try {
+       writeFileAtomic(file, JSON.stringify(state), { mode: 0o600 });
++      return true;
+     } catch (error) {
+       deps.log?.(`handoff files: could not save the record: ${error instanceof Error ? error.message : String(error)}`);
++      return false;
+     }
+   }
+ 
+@@ -228,21 +231,34 @@ export function createHandoffFiles(deps: HandoffFilesDeps) {
+     save();
+   }
+ 
+-  /** A file the bot working on `assignmentId` attached to its chat: it goes back with the result. False when it does not
+-   * (no requester waits for a result, or the assignment already carries its limit). */
+-  function attached(assignmentId: string | undefined, attachment: NonNullable<Message["attachments"]>[number], bytes: number): boolean {
+-    const node = assignmentId ? deps.node(assignmentId) : undefined;
+-    if (!node?.parentId || node.mode === "notify" || node.reply === "none" || attachment.kind === "audio") return false;
++  /** Queue a local attachment for the requester; queuing does not imply result delivery. */
++  function attached(assignmentId: string | undefined, attachment: NonNullable<Message["attachments"]>[number], bytes: number): HandoffReceipt {
++    if (!assignmentId) return { status: "not_applicable" };
++    const node = deps.node(assignmentId);
++    if (!node) return handoffNotQueued("assignment_unavailable");
++    if (!node.parentId) return { status: "not_applicable" };
++    if (node.mode === "notify" || node.reply === "none") return handoffNotQueued("no_result");
++    if (attachment.kind === "audio") return handoffNotQueued("unsupported");
++    const batch = batchOf(node.id, "returned");
++    if (batch?.files.some((passed) => passed.path === attachment.path)) return handoffQueued;
+     const all = carried(node.id);
+-    if (all.some((passed) => passed.path === attachment.path)) return true;
+-    if (all.length >= HANDOFF_FILES_PER_ASSIGNMENT || total(all) + bytes > HANDOFF_BYTES_PER_ASSIGNMENT) return false;
+-    if (reserveDay(node.botId, 1, bytes)) return false;
++    if (all.length >= HANDOFF_FILES_PER_ASSIGNMENT || total(all) + bytes > HANDOFF_BYTES_PER_ASSIGNMENT) return handoffNotQueued("assignment_limit");
++    if (reserveDay(node.botId, 1, bytes)) return handoffNotQueued("daily_limit");
+     const passed: PassedFile = { kind: attachment.kind, path: attachment.path, name: attachment.name || basename(attachment.path), mime: attachment.mime, bytes };
+-    const batch = batchOf(node.id, "returned");
+-    if (batch) batch.files.push(passed);
+-    else load().batches.push({ assignmentId: node.id, way: "returned", from: { botId: node.botId, name: deps.botName(node.botId) ?? "Teammate" }, files: [passed], at: now() });
+-    save();
+-    return true;
++    let saved = false;
++    try {
++      if (batch) batch.files.push(passed);
++      else load().batches.push({ assignmentId: node.id, way: "returned", from: { botId: node.botId, name: deps.botName(node.botId) ?? "Teammate" }, files: [passed], at: now() });
++      saved = save();
++    } catch { /* preserve the local attachment and report that its return was not recorded */ }
++    if (saved) return handoffQueued;
++    const state = load(), returned = batchOf(node.id, "returned");
++    if (returned) {
++      returned.files = returned.files.filter((file) => file !== passed);
++      if (!returned.files.length) state.batches = state.batches.filter((entry) => entry !== returned);
++    }
++    releaseDay(node.botId, 1, bytes);
++    return handoffNotQueued("record_error");
+   }
+ 
+   /** Files that crossed from the person's other place with `assignmentId` (server/bot-link/): the ones sent with it, or the
+diff --git a/server/host/handoff-receipt.ts b/server/host/handoff-receipt.ts
+new file mode 100644
+index 0000000..30dc90b
+--- /dev/null
++++ b/server/host/handoff-receipt.ts
+@@ -0,0 +1,22 @@
++export type HandoffReceipt =
++  | { status: "not_applicable" }
++  | { status: "queued"; message: string }
++  | { status: "not_queued"; reason: "assignment_unavailable" | "no_result" | "unsupported" | "assignment_limit" | "daily_limit" | "record_error"; message: string };
++
++export function handoffNotQueued(reason: Extract<HandoffReceipt, { status: "not_queued" }>["reason"]): HandoffReceipt {
++  const details = {
++    assignment_unavailable: "the assignment is unavailable",
++    no_result: "this assignment does not return a result",
++    unsupported: "this attachment cannot be returned",
++    assignment_limit: "the assignment's file or byte limit was reached",
++    daily_limit: "the bot's daily handoff file or byte limit was reached",
++    record_error: "the handoff record could not be saved",
++  };
++  return { status: "not_queued", reason, message: `The file is attached in this conversation but was not queued for the requester because ${details[reason]}. Tell the requester it was not returned.` };
++}
++
++export const handoffQueued: HandoffReceipt = { status: "queued", message: "The file is queued to return with the assignment result, subject to completion and access checks; it has not yet been delivered to the requester." };
++
++export function recordHandoff(record: () => HandoffReceipt): HandoffReceipt {
++  try { return record(); } catch { return handoffNotQueued("record_error"); }
++}
+diff --git a/server/index.ts b/server/index.ts
+index f09a9aa..715b6e6 100644
+--- a/server/index.ts
++++ b/server/index.ts
+@@ -150,6 +150,7 @@ import {
+ import { containerComputerMcp } from "./local-vm-box.ts";
+ import { attachedFileLine, attachForTurn, saveBotAttachment } from "./bot-attachment.ts";
+ import { generationInput, withGeneratedFile } from "./file-generation.ts";
++import { recordHandoff, type HandoffReceipt } from "./host/handoff-receipt.ts";
+ import {
+   cacheUntilConfigChanges,
+   ensureDirs,
+@@ -13178,6 +13179,7 @@ const handleRequest = async (req: IncomingMessage, res: ServerResponse) => {
+         const permitted = () => allowsTool(toolScopeForTurn(from.id), { kind: "mcp", server: "agents", name: "generate_file" });
+         if (!permitted()) return json(res, 403, { error: "File generation is not in this bot's allowed tools." });
+         try {
++          let handoff: HandoffReceipt = { status: "not_applicable" };
+           const outcome = await attachForTurn(internalCapability, MAX_ATTACHED_FILES_PER_TURN, {
+             save: () => withGeneratedFile(parsed.data, callSignal, async (file) => {
+               requireActiveInternalCapability();
+@@ -13187,13 +13189,13 @@ const handleRequest = async (req: IncomingMessage, res: ServerResponse) => {
+             }),
+             stillLive: () => !callSignal.aborted && internalCapabilityIsActive(internalCapability) && connectorThread(from.id, threadId) !== null && permitted(),
+             publish: (saved) => { store.appendMessage(threadId, attachedFileLine(saved.attachment, liveTurnByThread.get(threadId),
+-              source.group ? { botId: from.id, name: from.name, color: from.color } : undefined)); handoffFiles.attached(internalCapability.roomHandoffId, saved.attachment, saved.bytes); },
++              source.group ? { botId: from.id, name: from.name, color: from.color } : undefined)); handoff = recordHandoff(() => handoffFiles.attached(internalCapability.roomHandoffId, saved.attachment, saved.bytes)); },
+             discard: (saved) => deleteAttachment(saved.attachment.path),
+           });
+           if (outcome.status === "limit") return json(res, 429, { error: `You already attached ${MAX_ATTACHED_FILES_PER_TURN} files this turn.` });
+           if (outcome.status === "ended") return json(res, 409, { error: "This turn ended before the generated file could be attached; nothing was posted." });
+           const { saved } = outcome;
+-          return json(res, 200, { text: JSON.stringify({ attached: true, name: parsed.data.name, bytes: saved.bytes, sha256: saved.sha256 }) });
++          return json(res, 200, { text: JSON.stringify({ attached: true, name: parsed.data.name, bytes: saved.bytes, sha256: saved.sha256, handoff }) });
+         } catch (error) {
+           const status = (error as { status?: number }).status;
+           return json(res, status && [400, 401, 403, 409, 422, 429, 503].includes(status) ? status : 422,
+@@ -13210,12 +13212,13 @@ const handleRequest = async (req: IncomingMessage, res: ServerResponse) => {
+         const requestedName = typeof body.name === "string" ? body.name : undefined;
+         try {
+           const vm = await attachmentVmForTurn(internalCapability);
++          let handoff: HandoffReceipt = { status: "not_applicable" };
+           const outcome = await attachForTurn(internalCapability, MAX_ATTACHED_FILES_PER_TURN, {
+             save: () => saveTurnFile(internalCapability, from.id, vm, requestedPath, requestedName, Boolean(internalCapability.roomHandoffId)),
+             stillLive: () => internalCapabilityIsActive({ ...internalCapability, ...(vm ? { localVmTarget: vm } : {}) }) &&
+               connectorThread(from.id, threadId) !== null,
+             publish: (saved) => { store.appendMessage(threadId, attachedFileLine(saved.attachment, liveTurnByThread.get(threadId),
+-              source.group ? { botId: from.id, name: from.name, color: from.color } : undefined)); handoffFiles.attached(internalCapability.roomHandoffId, saved.attachment, saved.bytes); },
++              source.group ? { botId: from.id, name: from.name, color: from.color } : undefined)); handoff = recordHandoff(() => handoffFiles.attached(internalCapability.roomHandoffId, saved.attachment, saved.bytes)); },
+             discard: (saved) => saved.fresh === undefined ? deleteAttachment(saved.attachment.path) : handoffFiles.drop(saved.fresh ? [saved.attachment.path] : []),
+           });
+           if (outcome.status === "limit") {
+@@ -13228,7 +13231,7 @@ const handleRequest = async (req: IncomingMessage, res: ServerResponse) => {
+           const label = saved.attachment.kind === "file"
+             ? saved.attachment.name
+             : (requestedName?.trim() || requestedPath.split(/[\\/]/).at(-1) || "image");
+-          return json(res, 200, { ok: true, name: label, bytes: saved.bytes });
++          return json(res, 200, { ok: true, name: label, bytes: saved.bytes, handoff });
+         } catch (error) {
+           const status = typeof (error as { status?: unknown }).status === "number" ? (error as { status: number }).status : 500;
+           const message = status === 404

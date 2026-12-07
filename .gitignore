@@ -12,3 +12,7 @@ node_modules/
 *.whl
 .env
 *.key
+
+# Local deployment receipts, private browser profiles and temporary test sessions.
+/evidence/
+toolchain/vendor-aarch64/

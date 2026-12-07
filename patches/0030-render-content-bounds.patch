@@ -1,0 +1,336 @@
+diff --git a/docs/verification/file-artifacts.md b/docs/verification/file-artifacts.md
+index d61d6b3..ca1fee7 100644
+--- a/docs/verification/file-artifacts.md
++++ b/docs/verification/file-artifacts.md
+@@ -5,6 +5,9 @@ downloadable attachment in the owning conversation. It supports PDF, DOCX,
+ PPTX, MP4, HTML, ZIP, XLSX, CSV, PNG and SVG. The MP4 renderer produces a silent
+ text card; it is not an AI film generator. Existing authorized workspace tools
+ and `attach_file` remain available for richer documents and media.
++Image and video cards wrap using measured font widths. Slides use readable
++fixed font sizes and reject content exceeding their layout capacity; split
++long content into more slides. File reopening alone is not visual validation.
+ 
+ The tool accepts data only: no code, shell, URLs or source paths. It runs a fixed
+ Python worker with a private temporary directory, a minimal environment,
+diff --git a/server/file-generation.test.ts b/server/file-generation.test.ts
+index b6a40ad..af84b4a 100644
+--- a/server/file-generation.test.ts
++++ b/server/file-generation.test.ts
+@@ -1,11 +1,15 @@
+ import { afterEach, describe, expect, it, vi } from "vitest";
+ import { EventEmitter } from "node:events";
+ import { PassThrough } from "node:stream";
+-import { access, writeFile } from "node:fs/promises";
++import { access, rm, writeFile } from "node:fs/promises";
+ import { dirname } from "node:path";
+ 
+ vi.mock("node:fs", async (original) => ({ ...await original<typeof import("node:fs")>(), existsSync: () => true }));
+ vi.mock("node:child_process", () => ({ spawn: vi.fn() }));
++vi.mock("node:fs/promises", async (original) => {
++  const actual = await original<typeof import("node:fs/promises")>();
++  return { ...actual, rm: vi.fn(actual.rm) };
++});
+ import { spawn } from "node:child_process";
+ import { generationInput, withGeneratedFile } from "./file-generation.ts";
+ 
+@@ -58,6 +62,25 @@ describe("bounded generation", () => {
+     await expect(access(dirname(String(args!.at(-1))))).rejects.toThrow();
+   });
+ 
++  it("rolls back a saved attachment if temporary cleanup fails before delivery", async () => {
++    const child = renderer(), rollback = vi.fn();
++    const saved = { attachment: "private-stored-copy" };
++    const pending = withGeneratedFile({ format: "html", name: "report.html" }, new AbortController().signal,
++      async () => saved, rollback);
++    const rejected = expect(pending).rejects.toThrow("synthetic cleanup failure");
++    const [, args] = await started();
++    const root = dirname(String(args!.at(-1)));
++    try {
++      await writeFile(String(args!.at(-1)), "hello");
++      vi.mocked(rm).mockRejectedValueOnce(new Error("synthetic cleanup failure"));
++      child.emit("close", 0);
++      await rejected;
++      expect(rollback).toHaveBeenCalledExactlyOnceWith(saved);
++    } finally {
++      await rm(root, { recursive: true, force: true });
++    }
++  });
++
+   it("kills the entire process group when the owning call is cancelled, without publishing", async () => {
+     const child = renderer(), use = vi.fn(), abort = new AbortController();
+     Object.assign(child, { pid: 99999999 });
+diff --git a/server/file-generation.ts b/server/file-generation.ts
+index 9cb0aea..32658c6 100644
+--- a/server/file-generation.ts
++++ b/server/file-generation.ts
+@@ -59,7 +59,7 @@ function render(python: string, input: string, output: string, cwd: string, sign
+   });
+ }
+ 
+-export async function withGeneratedFile<T>(spec: GenerationInput, signal: AbortSignal, use: (file: { path: string; root: string; name: string; bytes: number; sha256: string }) => Promise<T>): Promise<T> {
++export async function withGeneratedFile<T>(spec: GenerationInput, signal: AbortSignal, use: (file: { path: string; root: string; name: string; bytes: number; sha256: string }) => Promise<T>, rollback?: (saved: T) => void): Promise<T> {
+   const parsed = generationInput.safeParse(spec);
+   if (!parsed.success) throw failure(400, parsed.error.issues.map((issue) => issue.message).join(" "));
+   if (signal.aborted) throw failure(409, "File generation was cancelled.");
+@@ -68,6 +68,7 @@ export async function withGeneratedFile<T>(spec: GenerationInput, signal: AbortS
+   if (process.platform !== "linux" || !python || !existsSync("/usr/bin/prlimit")) throw failure(503, "This server does not have the document/video renderer installed.");
+   active += 1;
+   let root: string | undefined;
++  let saved: { value: T } | undefined;
+   try {
+     root = await mkdtemp(join(tmpdir(), "woowtechbot-generate-"));
+     const input = join(root, "input.json"), output = join(root, parsed.data.name);
+@@ -77,8 +78,11 @@ export async function withGeneratedFile<T>(spec: GenerationInput, signal: AbortS
+     const metadata = await stat(output);
+     if (!metadata.isFile() || metadata.size < 1 || metadata.size > MAX_OUTPUT) throw failure(422, "Renderer did not produce a bounded file.");
+     const sha256 = createHash("sha256").update(await readFile(output)).digest("hex");
+-    return await use({ path: output, root, name: parsed.data.name, bytes: metadata.size, sha256 });
++    saved = { value: await use({ path: output, root, name: parsed.data.name, bytes: metadata.size, sha256 }) };
++    return saved.value;
+   } finally {
+-    try { if (root) await rm(root, { recursive: true, force: true }); } finally { active -= 1; }
++    try { if (root) await rm(root, { recursive: true, force: true }); }
++    catch (error) { if (saved) rollback?.(saved.value); throw error; }
++    finally { active -= 1; }
+   }
+ }
+diff --git a/server/file-render-python-tests.py b/server/file-render-python-tests.py
+index 3d2f1b0..422bffb 100644
+--- a/server/file-render-python-tests.py
++++ b/server/file-render-python-tests.py
+@@ -138,6 +138,70 @@ class RendererTests(unittest.TestCase):
+         self.assertFalse(any(element.tag.endswith("script") for element in root.iter()))
+         self.assertIn('<script>alert(1)</script>', ''.join(root.itertext()))
+ 
++    def test_wide_text_has_visible_margins_and_svg_preserves_every_character(self):
++        from PIL import Image, ImageChops
++        import xml.etree.ElementTree as ET
++        text = "W" * 70 + "M" * 70 + "繁體中文" * 10
++        for video in (False, True):
++            output = self.root / ("frame.png" if video else "wide.png")
++            renderer.render_png({"name": "wide.png", "title": "", "text": text}, output, video=video)
++            with Image.open(output) as frame:
++                ink = ImageChops.difference(frame, Image.new("RGB", frame.size, "#faf9f6")).getbbox()
++                self.assertIsNotNone(ink)
++                self.assertGreaterEqual(ink[0], 48)
++                self.assertLessEqual(ink[2], frame.width - 48)
++                self.assertLessEqual(ink[3], frame.height - 30)
++        output = self.root / "wide.svg"
++        renderer.render_svg({"name": "wide.svg", "title": "", "text": text}, output)
++        lines = ET.parse(output).getroot().findall("{http://www.w3.org/2000/svg}text")
++        self.assertEqual("".join(line.text or "" for line in lines), text)
++        for line in lines:
++            if line.text:
++                self.assertLessEqual(float(line.attrib["x"]) + float(line.attrib["textLength"]), 1232)
++
++    def test_video_card_overflow_is_rejected_without_a_partial_frame(self):
++        output = self.root / "overflow.mp4"
++        with self.assertRaises(renderer.RenderError):
++            renderer.render({"format": "mp4", "name": "overflow.mp4", "text": "line\n" * 50}, output)
++        self.assertFalse(output.exists())
++        self.assertEqual(list(self.root.glob(".file-render-*")), [])
++
++    @unittest.skipUnless(importlib.util.find_spec("pptx"), "installed PPTX package required")
++    def test_pptx_readable_short_content_and_explicit_overflow_rejection(self):
++        from pptx import Presentation
++        from pptx.util import Pt
++        from pptx.enum.text import MSO_AUTO_SIZE
++        spec = {"format": "pptx", "name": "slides.pptx", "slides": [
++            {"title": "繁體中文簡報", "body": "First line\n第二行"}]}
++        result = self.root / "short.pptx"
++        renderer.render(spec, result)
++        slide = Presentation(result).slides[0]
++        self.assertEqual(slide.placeholders[1].text, spec["slides"][0]["body"])
++        self.assertEqual(slide.placeholders[1].text_frame.paragraphs[0].font.size, Pt(18))
++        self.assertFalse(slide.placeholders[1].text_frame.word_wrap)
++        self.assertEqual(slide.placeholders[1].text_frame.auto_size, MSO_AUTO_SIZE.NONE)
++        for title, body in (("Overflow", "Line\n" * 100), ("W" * 300, "short"), ("Wide", "W" * 12000),
++                            ("Words", " ".join(["W" * 20] * 20))):
++            output = self.root / "overflow.pptx"
++            spec["slides"] = [{"title": title, "body": body}]
++            with self.assertRaises(renderer.RenderError):
++                renderer.render(spec, output)
++            self.assertFalse(output.exists())
++
++    @unittest.skipUnless(importlib.util.find_spec("openpyxl"), "installed XLSX package required")
++    def test_maximum_sheet_reopens_without_formulas_or_missing_tail_cells(self):
++        from openpyxl import load_workbook
++        output = self.root / "maximum.xlsx"
++        rows = [[r * 50 + c for c in range(50)] for r in range(500)]
++        rows[-1][-1] = "=1+1"
++        renderer.render({"format": "xlsx", "name": "maximum.xlsx", "rows": rows}, output)
++        book = load_workbook(output, read_only=True)
++        try:
++            actual = list(book.active.iter_rows(values_only=True))
++            self.assertEqual(actual, [tuple(row) for row in rows])
++        finally:
++            book.close()
++
+     def test_failed_or_oversized_render_cleans_staging_and_output(self):
+         output = self.root / "result.html"
+         def fail(spec, path):
+diff --git a/server/file-render.py b/server/file-render.py
+index b65a571..573928e 100644
+--- a/server/file-render.py
++++ b/server/file-render.py
+@@ -225,17 +225,38 @@ def render_docx(spec, target):
+ 
+ def render_pptx(spec, target):
+     pptx = dependency("pptx", "python-pptx")
++    from pptx.util import Pt
++    from pptx.enum.text import MSO_AUTO_SIZE
+     presentation = pptx.Presentation()
+     slides = spec.get("slides") or [{"title": title_for(spec), "body": "\n".join(body_lines(spec))}]
++    layouts = []
+     for item in slides:
+         slide = presentation.slides.add_slide(presentation.slide_layouts[1])
+         slide.shapes.title.text = item["title"]
+         slide.placeholders[1].text = item["body"]
++        texts = []
++        for shape, size in ((slide.shapes.title, 28), (slide.placeholders[1], 18)):
++            frame = shape.text_frame
++            frame.word_wrap = False
++            frame.auto_size = MSO_AUTO_SIZE.NONE
++            width = (shape.width - frame.margin_left - frame.margin_right) / 9525
++            height = (shape.height - frame.margin_top - frame.margin_bottom) / 9525
++            font = pillow_font(round(size * 96 / 72))
++            lines = list(pixel_lines(shape.text, font, width))
++            require(len(lines) * size * 2 <= height, "slide text does not fit; shorten it or split it into more slides")
++            shape.text = "\n".join(lines)
++            texts.append(shape.text)
++            for paragraph in frame.paragraphs:
++                paragraph.font.name = font.getname()[0]
++                paragraph.font.size = Pt(size)
++                paragraph.line_spacing = Pt(size * 1.5)
++                paragraph.space_before = paragraph.space_after = Pt(0)
++        layouts.append(texts)
+     presentation.save(target)
+     reopened = pptx.Presentation(target)
+     require(len(reopened.slides) == len(slides), "PPTX validation failed")
+-    for slide, item in zip(reopened.slides, slides):
+-        require(slide.shapes.title.text == item["title"] and slide.placeholders[1].text == item["body"],
++    for slide, texts in zip(reopened.slides, layouts):
++        require(slide.shapes.title.text == texts[0] and slide.placeholders[1].text == texts[1],
+                 "PPTX content validation failed")
+ 
+ 
+@@ -255,9 +276,10 @@ def render_xlsx(spec, target):
+     reopened = openpyxl.load_workbook(target, read_only=True, data_only=False, keep_links=False)
+     try:
+         sheet = reopened.active
+-        for r, row in enumerate(rows, 1):
+-            for c, value in enumerate(row, 1):
+-                cell = sheet.cell(r, c)
++        width = max((len(row) for row in rows), default=0)
++        actual_rows = sheet.iter_rows(max_row=len(rows), max_col=width) if rows and width else iter(())
++        for row, actual in zip(rows, actual_rows):
++            for value, cell in zip(row, actual):
+                 require(cell.data_type != "f", "XLSX formula validation failed")
+                 equal_number = (type(value) in (int, float) and type(cell.value) in (int, float) and
+                                 math.isclose(cell.value, value, rel_tol=1e-14, abs_tol=0))
+@@ -301,34 +323,52 @@ def render_pdf(spec, target):
+         require(0 < len(reader.pages) <= 250, "PDF page validation failed")
+ 
+ 
+-def wrapped_lines(text, width=70):
+-    for source in text.splitlines() or [""]:
+-        line = ""
+-        used = 0
+-        for char in source.expandtabs(4):
+-            size = 2 if unicodedata.east_asian_width(char) in ("W", "F") else 1
+-            if used + size > width:
+-                yield line
+-                line, used = "", 0
+-            line += char
+-            used += size
+-        yield line
++def text_width(font, text):
++    left, _, right, _ = font.getbbox(text)
++    return max(font.getlength(text), right - left)
+ 
+ 
+-def card_lines(spec):
+-    return list(wrapped_lines(title_for(spec))) + [""] + [part for line in body_lines(spec) for part in wrapped_lines(line)]
++def pixel_lines(text, font, width):
++    for source in text.splitlines() or [""]:
++        remaining = source.expandtabs(4)
++        if not remaining:
++            yield ""
++        while remaining:
++            low, high = 0, min(len(remaining), 256)
++            while low < high:
++                middle = (low + high + 1) // 2
++                if text_width(font, remaining[:middle]) <= width:
++                    low = middle
++                else:
++                    high = middle - 1
++            require(low > 0, "a glyph does not fit the output width")
++            if low < len(remaining):
++                word_end = remaining.rfind(" ", 0, low)
++                if word_end > 0:
++                    low = word_end + 1
++            line, remaining = remaining[:low], remaining[low:]
++            require(font.getbbox(line)[3] - font.getbbox(line)[1] <= font.size * 1.5,
++                    "text exceeds line height")
++            yield line
++
++
++def card_lines(spec, font):
++    return list(pixel_lines(title_for(spec), font, 1184)) + [""] + [
++        part for line in body_lines(spec) for part in pixel_lines(line, font, 1184)]
+ 
+ 
+ def render_svg(spec, target):
+     import xml.etree.ElementTree as ET
+-    lines = card_lines(spec)
++    font = pillow_font(26)
++    lines = card_lines(spec, font)
+     require(len(lines) <= 200, "too much text for image")
+-    height = max(240, 70 + 34 * len(lines))
++    height = max(240, 70 + 40 * len(lines))
+     elements = ['<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="' + str(height) + '" viewBox="0 0 1280 ' + str(height) + '">',
+                 '<rect width="100%" height="100%" fill="#faf9f6"/>']
+     for index, line in enumerate(lines):
+-        elements.append('<text x="48" y="' + str(56 + index * 34) +
+-                        '" font-family="Noto Sans TC,sans-serif" font-size="26" fill="#202326" xml:space="preserve">' +
++        length = ' textLength="' + str(max(1, math.ceil(text_width(font, line)))) + '" lengthAdjust="spacingAndGlyphs"' if line else ''
++        elements.append('<text x="48" y="' + str(56 + index * 40) +
++                        '" font-family="Noto Sans TC,sans-serif" font-size="26" fill="#202326" xml:space="preserve"' + length + '>' +
+                         html.escape(line, quote=True) + '</text>')
+     elements.append('</svg>')
+     target.write_text("".join(elements), encoding="utf-8")
+@@ -352,15 +392,16 @@ def pillow_font(size):
+ def render_png(spec, target, video=False):
+     image_module = dependency("PIL.Image", "Pillow")
+     draw_module = dependency("PIL.ImageDraw", "Pillow")
+-    lines = card_lines(spec)
+-    require(len(lines) <= (18 if video else 200), "too much text for title card" if video else "too much text for image")
+-    height = 720 if video else max(240, 70 + 34 * len(lines))
++    font = pillow_font(26)
++    lines = card_lines(spec, font)
++    require(len(lines) <= (16 if video else 200), "too much text for title card" if video else "too much text for image")
++    height = 720 if video else max(240, 70 + 40 * len(lines))
+     image = image_module.new("RGB", (1280, height), "#faf9f6")
+     try:
+         draw = draw_module.Draw(image)
+-        font = pillow_font(26)
+         for index, line in enumerate(lines):
+-            draw.text((48, 30 + index * 34), line, fill="#202326", font=font)
++            left = font.getbbox(line)[0]
++            draw.text((48 - min(0, left), 30 + index * 40), line, fill="#202326", font=font, anchor="lt")
+         image.save(target, format="PNG")
+     finally:
+         image.close()
+diff --git a/server/index.ts b/server/index.ts
+index 715b6e6..ded15f5 100644
+--- a/server/index.ts
++++ b/server/index.ts
+@@ -13186,7 +13186,7 @@ const handleRequest = async (req: IncomingMessage, res: ServerResponse) => {
+               if (!permitted() || !connectorThread(from.id, threadId)) throw Object.assign(new Error("File generation authorization changed."), { status: 403 });
+               const saved = await saveBotAttachment({ path: file.path, name: file.name, roots: [file.root] });
+               return { ...saved, sha256: file.sha256 };
+-            }),
++            }, (saved) => deleteAttachment(saved.attachment.path)),
+             stillLive: () => !callSignal.aborted && internalCapabilityIsActive(internalCapability) && connectorThread(from.id, threadId) !== null && permitted(),
+             publish: (saved) => { store.appendMessage(threadId, attachedFileLine(saved.attachment, liveTurnByThread.get(threadId),
+               source.group ? { botId: from.id, name: from.name, color: from.color } : undefined)); handoff = recordHandoff(() => handoffFiles.attached(internalCapability.roomHandoffId, saved.attachment, saved.bytes)); },
