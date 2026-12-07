@@ -7,6 +7,7 @@ node --test scripts/test-audio-download-acceptance.test.cjs
 test -f "$OMB_TEST_SOURCE/package.json"
 python3 scripts/check-release-inputs.py
 python3 scripts/test-release-inputs.py
+python3 -B scripts/test-dockerfile-parity.py
 python3 -B scripts/check-distribution.py --self-test
 python3 -B scripts/check-distribution.py
 node --test scripts/test-engine-auth-recovery.test.mjs scripts/test-phone-reconnect-live.test.mjs scripts/test-installed-engine-application.test.cjs

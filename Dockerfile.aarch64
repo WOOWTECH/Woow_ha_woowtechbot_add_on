@@ -1,0 +1,38 @@
+# aarch64 "Lite" image for Raspberry Pi 4/5 class hosts (linux/arm64).
+#
+# APP_IMAGE is the OSS server image that the upstream Dockerfile builds for linux/arm64 (the
+# oss-server target scripts/prepare-source.py adds). It already carries this release's patched
+# /app, so unlike the amd64 image there is no second application layer to swap in.
+#
+# Left out on purpose: the amd64 image's document/data tool layer (toolchain/: the conda
+# environment, LibreOffice, Tesseract, espeak-ng, ffmpeg and their audited offline bundle).
+# That bundle only exists for amd64, so reading PDF/Office files and generating documents,
+# slides, charts and videos are unavailable here until an audited aarch64 bundle exists.
+#
+# From the groupadd line down this file is kept identical to Dockerfile (except io.hass.arch)
+# by scripts/test-dockerfile-parity.py, so a new add-on file cannot reach one image only.
+ARG APP_IMAGE
+FROM ${APP_IMAGE}
+ARG BUILD_VERSION
+USER root
+RUN test -n "$BUILD_VERSION"
+RUN groupadd --system woow-mcp && \
+    useradd --system --gid woow-mcp --no-create-home --home-dir /nonexistent --shell /usr/sbin/nologin woow-mcp
+COPY addon/launcher.cjs addon/ingress-path.cjs addon/supervisor.cjs addon/llm-gw.mjs /opt/omb-addon/
+COPY addon/hosting-settings.cjs addon/hosting-relay.mjs /opt/omb-addon/
+COPY addon/auth-cache.cjs addon/publication-settings.cjs addon/published-edge.cjs /opt/omb-addon/
+COPY addon/admin-email.cjs addon/ha-admin.cjs addon/pairing-portal.cjs addon/qr.cjs /opt/omb-addon/
+COPY addon/mail-settings.cjs /opt/omb-addon/
+COPY addon/android-push-settings.cjs addon/server-name.cjs /opt/omb-addon/
+COPY addon/managed-mcp.cjs addon/odoo-mcp-settings.cjs addon/odoo-mcp-readonly.mjs /opt/omb-addon/
+COPY addon/pairing-ui /opt/omb-addon/pairing-ui
+COPY addon/vendor /opt/omb-addon/vendor
+COPY LICENSE NOTICE CHANGES.md /usr/share/doc/woowtechbot/
+# HA's container cannot create Chrome's nested user namespaces. The app still
+# drops to maus; Docker/Supervisor provide the isolation boundary for Chromium.
+ENV OMB_COMPOSIO_BROKER=off OMB_DISABLE_ANNOUNCEMENTS=1 DISABLE_AUTOUPDATER=1 \
+    OMB_BROWSER_SANDBOX=0
+LABEL io.hass.type="addon" io.hass.arch="aarch64" io.hass.name="woowtechbot" \
+      io.hass.version="${BUILD_VERSION}" org.opencontainers.image.version="${BUILD_VERSION}" \
+      org.opencontainers.image.licenses="Apache-2.0"
+CMD ["node", "/opt/omb-addon/supervisor.cjs"]

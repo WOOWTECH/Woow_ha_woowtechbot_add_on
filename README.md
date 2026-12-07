@@ -2,6 +2,8 @@
 
 基於 OpenMausBot 開源專案，將 AI 團隊、Claude Code／Codex／OpenAI 相容模型、瀏覽器與文件工具封裝為獨立的 HAOS add-on。
 
+**aarch64（Raspberry Pi 等 arm64 主機）**：候選精簡版，不含文件／資料工具層（PDF／Office 讀寫、OCR、文件與影片產生）；已在 Pi 5 的 HAOS 上驗證安裝、啟動、重啟與備份，真模型對話與側邊欄畫面尚未驗證。做法、差異與未驗證項目見 [`docs/aarch64-lite.md`](docs/aarch64-lite.md)。
+
 前一版 **`0.1.7-rc.21`** 沿用 PaaS 的 woowtechbot 圖示與名稱（rc.19）及移除上游廣告的修補（rc.20），補上所有網頁圖示與 manifest 的內容版本，避免瀏覽器／Cloudflare 繼續使用舊圖，並修正帶版本圖示的 HA Ingress 路徑。原 HA 的舊幕僚長也依使用者要求改成 woowtechbot。11/26 實機升級的公開探測約 4 秒中斷；升級前冷備份 `e9225294` 保留，bot／session、設定雜湊及三個 Cloudflare 外掛不變。完整映像工具 36/36、真 Chromium 14 個設定頁與 Ingress 圖示、實際公開網址圖示雜湊均通過。見 [rc.21 驗收](docs/acceptance.md#2026-11-26-rc21-圖示快取與舊幕僚長改名)與[品牌記錄](docs/branding.md)。rc.15–rc.17 曾內建 Hermes 引擎，依使用者決定已移除，那幾版也已刪除；目前仍未安裝 Hermes。
 
 目前原 HA 已升級 **`0.1.7-rc.27`**：瀏覽器分頁、Android 主畫面、「關於」、設定和外掛商店的圖示改成去背的泡泡頭盔（iPhone 主畫面圖示維持白底，因為 iOS 會把透明處填黑），網頁圖示和 Podman、PaaS 用同一組檔，映像已推上 GHCR（`0.1.7-rc.27`），見 [rc.27 驗收](docs/acceptance.md#2026-11-29-rc27-網頁與商店圖示改成去背)。rc.26 把這些圖示換成泡泡頭盔，映像已推上 GHCR（`0.1.7-rc.26`）。rc.25 把機器人頭像改成 owner 定案的泡泡頭盔，和 iOS、Android 畫法相同；另補 458 句 owner 同意的繁中翻譯。這兩份共用修補（0019、0020）由這裡寫，PaaS 原檔採用；映像已推上 GHCR（`0.1.7-rc.25`），Podman 可換底層。見 [rc.25 驗收](docs/acceptance.md#2026-11-29-rc25-泡泡頭盔頭像與-458-句繁中)。rc.24 起伺服器名稱是 woowtechbot，與 PaaS 相同。rc.23 起 Android 推播已在此安裝啟用，[PR #31](https://github.com/WOOWTECH/Woow_ha_woowtechbot_add_on/pull/31) 已合併。POCO 的真 FCM 收件、通知本文導頁、真模型自然完成與冷程序喚起已有手機、HA 與 relay 交叉證據；各 App 版本／來源的結果分開記錄，見 [rc.23 推播驗收及剩餘條件](docs/android-fcm-rc23.md)。新安裝的推播選項仍預設關閉，需自己的 installation identity 與 HTTPS relay。

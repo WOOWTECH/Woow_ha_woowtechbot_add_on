@@ -3,25 +3,31 @@
 set -euo pipefail
 root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)"
 image="${1:?supply the exact local candidate image}"
+# OMB_ARCH=aarch64 verifies the Lite image: no tool-layer suites, no document-generation smokes.
+# OMB_VERIFY_MEMORY lowers the runtime container limit for small hosts (a 4 GB Raspberry Pi).
+arch="${OMB_ARCH:-amd64}"
+memory="${OMB_VERIFY_MEMORY:-4g}"
 inspect_file=$(mktemp)
 trap 'rm -f "$inspect_file"' EXIT
 docker image inspect "$image" > "$inspect_file"
-python3 "$root/scripts/check-release-inputs.py" --image-inspect "$inspect_file"
+python3 "$root/scripts/check-release-inputs.py" --arch "$arch" --image-inspect "$inspect_file"
 rm -f "$inspect_file"
 docker image inspect --format 'Image={{.Id}} bytes={{.Size}}' "$image"
-for suite in smoke.sh portability.sh sandbox-verify-tools.sh; do
-  docker run --rm --network none --cpus 2 --memory 4g --user 1001 \
-    --tmpfs /data:uid=1001,gid=1001,mode=700,size=256m \
-    --mount "type=bind,src=$root/toolchain/tests,dst=/test,readonly" \
-    --entrypoint bash "$image" "/test/$suite"
-done
+if [ "$arch" = amd64 ]; then
+  for suite in smoke.sh portability.sh sandbox-verify-tools.sh; do
+    docker run --rm --network none --cpus 2 --memory 4g --user 1001 \
+      --tmpfs /data:uid=1001,gid=1001,mode=700,size=256m \
+      --mount "type=bind,src=$root/toolchain/tests,dst=/test,readonly" \
+      --entrypoint bash "$image" "/test/$suite"
+  done
+fi
 runtime=$(mktemp -d "${TMPDIR:-/tmp}/woowtechbot-runtime.XXXXXX")
 name="woowtechbot-verify-${runtime##*.}"
 cleanup() { docker rm -f "$name" >/dev/null 2>&1 || :; rm -rf "$runtime"; }
 trap cleanup EXIT
 printf '%s\n' '{"public_url":"","ingress_origin":"https://ha.example.invalid","llm_gw_enabled":false,"apporo_odoo_mcp_url":"https://apun-mcp-odoo.woowtech.io/private_fixture_a/mcp","woow_prod_odoo_mcp_url":"https://woowtech-mcp-odoo.woowtech.io/private_fixture_b/mcp"}' > "$runtime/options.json"
 # The data directory is ephemeral and contains no user's state or logins.
-docker run -d --name "$name" --network none --cpus 2 --memory 4g \
+docker run -d --name "$name" --network none --cpus 2 --memory "$memory" \
   --tmpfs /data:uid=1001,gid=1001,mode=700,size=256m \
   --mount "type=bind,src=$runtime/options.json,dst=/data/options.json,readonly" \
   -e OMB_CONTROL_PLANE_URL= -e OMB_DISABLE_MODEL_MANIFEST_FETCH=1 \
@@ -87,8 +93,10 @@ const versions={};
 for(const command of ['claude','codex']) versions[command]=execFileSync(command,['--version'],{encoding:'utf8',timeout:15000}).trim();
 console.log(JSON.stringify({healthy,edition:edition.edition,unpaired:unpaired.status,forgedIngress:forged.status,engines:versions}));
 NODE
-timeout 90 docker exec -i --user 1001:1001 "$name" /bin/bash -lc 'python3 -' < "$root/scripts/file-generation-smoke.py"
-timeout 10 docker exec -i --user 1001:1001 "$name" /bin/bash -c 'umask 077; cat > /tmp/generate.py' < "$root/scripts/file-generation-smoke.py"
-timeout 250 docker exec -i --user 1001:1001 -e HOME=/data -e OMB_DATA_DIR=/data/.openmausbot "$name" node --input-type=module < "$root/scripts/file-delivery-smoke.mjs"
-timeout 510 docker exec -i --user 1001:1001 -e HOME=/data -e OMB_DATA_DIR=/data/.openmausbot -e FILE_DELIVERY_CREATE=1 -e FILE_DELIVERY_RICH=1 "$name" node --input-type=module < "$root/scripts/file-delivery-smoke.mjs"
+if [ "$arch" = amd64 ]; then
+  timeout 90 docker exec -i --user 1001:1001 "$name" /bin/bash -lc 'python3 -' < "$root/scripts/file-generation-smoke.py"
+  timeout 10 docker exec -i --user 1001:1001 "$name" /bin/bash -c 'umask 077; cat > /tmp/generate.py' < "$root/scripts/file-generation-smoke.py"
+  timeout 250 docker exec -i --user 1001:1001 -e HOME=/data -e OMB_DATA_DIR=/data/.openmausbot "$name" node --input-type=module < "$root/scripts/file-delivery-smoke.mjs"
+  timeout 510 docker exec -i --user 1001:1001 -e HOME=/data -e OMB_DATA_DIR=/data/.openmausbot -e FILE_DELIVERY_CREATE=1 -e FILE_DELIVERY_RICH=1 "$name" node --input-type=module < "$root/scripts/file-delivery-smoke.mjs"
+fi
 docker inspect --format 'Runtime state={{.State.Status}} oom={{.State.OOMKilled}}' "$name"

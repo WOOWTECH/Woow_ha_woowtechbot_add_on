@@ -46,8 +46,9 @@ def main():
         '請保留原安裝與備份，未完成遷移演練前不要刪除原安裝。\n')
     (addon / 'README.md').write_text(
         '# woowtechbot\n\n'
-        f'目前候選 {lock["version"]}，僅 amd64，experimental。'
-        '提供 AI 團隊、Claude Code／Codex、OpenAI 相容模型、瀏覽器及完整文件工具。'
+        f'目前候選 {lock["version"]}，amd64（完整版）與 aarch64（Raspberry Pi 等 arm64 主機的精簡版），experimental。'
+        '提供 AI 團隊、Claude Code／Codex、OpenAI 相容模型與瀏覽器；amd64 另含完整文件工具，'
+        'aarch64 精簡版不含文件／資料工具層（PDF／Office 讀寫、OCR、文件與影片產生）。'
         '模型訂閱／金鑰由使用者自行登入；CLI 存在不代表帳號有可用額度。\n\n'
         '設定 ingress_origin 為 HA 網址的 origin，再從側邊欄管理頁產生配對碼。'
         'first_admin_email 選填，只初始化第一個管理員；'

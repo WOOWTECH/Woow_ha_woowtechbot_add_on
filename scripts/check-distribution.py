@@ -15,6 +15,9 @@ import re
 ROOT = Path(__file__).resolve().parents[1]
 VERSION = r"\d+\.\d+\.\d+(?:-rc\.\d+)?"
 IMAGE = r"ghcr\.io/[a-z0-9][a-z0-9_.-]*/(?:[a-z0-9_.-]|\{arch\})+"
+# Home Assistant architecture names, in the order the manifest and the lock list them.
+# amd64 is the full image; aarch64 is the Lite image (no document/data tool layer).
+ARCHES = ["amd64", "aarch64"]
 
 
 def read(root, name):
@@ -47,13 +50,13 @@ def release_reference(config, lock):
     arch = scalar(config, "arch")
     if not re.fullmatch(VERSION, version) or version != lock.get("version"):
         raise ValueError("release version mismatch")
-    if arch != "[amd64]" or lock.get("arch") != "amd64":
+    if arch != "[" + ", ".join(ARCHES) + "]" or lock.get("arch") != ARCHES:
         raise ValueError("unverified architecture or unsupported manifest style")
     if not re.fullmatch(IMAGE, image):
         raise ValueError("image must be an untagged GHCR name using only {arch}")
     if not re.fullmatch(r"[a-z0-9][a-z0-9_.-]*", scalar(config, "slug")):
         raise ValueError("invalid slug")
-    return image.replace("{arch}", "amd64") + ":" + version
+    return [image.replace("{arch}", name) + ":" + version for name in ARCHES]
 
 
 def manifest_entries(text):
@@ -80,7 +83,7 @@ def audit(root):
 
     config = read(root, "config.yaml").decode()
     lock = json.loads(read(root, "source.lock.json"))
-    reference = release_reference(config, lock)
+    references = release_reference(config, lock)
     repository = read(root, "repository.yaml").decode()
     expected_repo = "https://github.com/WOOWTECH/Woow_ha_woowtechbot_add_on"
     add("ha.root_repository_metadata", "pass" if (
@@ -88,19 +91,21 @@ def audit(root):
         and scalar(repository, "name") and scalar(repository, "maintainer")
     ) else "blocked")
     add("ha.root_config_discoverable", "pass", basis="Supervisor **/config.* rule; static only")
-    add("release.config_lock_reference", "pass", expected_image=reference)
+    add("release.config_lock_reference", "pass", expected_images=references)
 
     license_ok = b"Apache License" in read(root, "LICENSE") and bool(read(root, "NOTICE").strip())
     add("oss.license_notice_present", "pass" if license_ok else "blocked")
     prepare = read(root, "scripts/prepare-source.py").decode()
     build = read(root, "scripts/build.sh").decode()
     dockerfile = read(root, "Dockerfile").decode()
+    aarch64_dockerfile = read(root, "Dockerfile.aarch64").decode()
     exclusion_ok = (not (root / "enterprise").exists()
                     and 'm.name.split("/")[0] != "enterprise"' in prepare
                     and 'test ! -e "$source_dir/enterprise"' in build
                     and "--target oss-server" in build
                     and "/app/dist-server/enterprise" in build
-                    and "COPY LICENSE NOTICE CHANGES.md" in dockerfile)
+                    and "COPY LICENSE NOTICE CHANGES.md" in dockerfile
+                    and "COPY LICENSE NOTICE CHANGES.md" in aarch64_dockerfile)
     add("oss.enterprise_exclusion_controls", "pass" if exclusion_ok else "blocked",
         scope="source/build guards; not an image filesystem inspection")
 
@@ -153,15 +158,15 @@ def self_test():
     fixture = json.loads(read(ROOT, "scripts/fixtures/distribution.json"))
     results = []
     base = {"version": '"0.1.7-rc.11"', "image": "ghcr.io/woowtech/{arch}-woowtechbot",
-            "arch": "[amd64]", "slug": "woowtechbot"}
+            "arch": "[amd64, aarch64]", "slug": "woowtechbot"}
     for case in fixture["release_cases"]:
         values = {**base, **case.get("overrides", {})}
         config = "\n".join(key + ": " + value for key, value in values.items())
         config += case.get("suffix", "")
-        lock = {"version": "0.1.7-rc.11", "arch": "amd64", **case.get("lock_overrides", {})}
+        lock = {"version": "0.1.7-rc.11", "arch": ["amd64", "aarch64"], **case.get("lock_overrides", {})}
         try:
-            ref = release_reference(config, lock)
-            passed = case["valid"] and ref == fixture["expected_image"]
+            refs = release_reference(config, lock)
+            passed = case["valid"] and refs == fixture["expected_images"]
         except (ValueError, TypeError):
             passed = not case["valid"]
         results.append({"id": case["id"], "passed": passed})
