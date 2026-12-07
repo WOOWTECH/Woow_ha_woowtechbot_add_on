@@ -3,6 +3,7 @@ set -euo pipefail
 root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)"
 cd "$root"
 # OMB_ARCH picks the Home Assistant architecture to build: amd64 (the default) or aarch64.
+# amd64 builds the full image from the audited bundle (toolchain/vendor, assembled by fetch-vendor.py when absent).
 # aarch64 builds the full image (document/data tool layer from toolchain/aarch64 and the bundle that
 # toolchain/scripts/fetch-vendor.py assembles); OMB_VARIANT=lite builds the aarch64 image without
 # that tool layer. See docs/aarch64.md. Build aarch64 on an arm64 host; QEMU emulation works but is slow.
@@ -29,8 +30,11 @@ test -f "$source_dir/Dockerfile"
 test ! -e "$source_dir/enterprise"
 docker buildx version >/dev/null
 if test "$arch" = amd64; then
-  # The audited tool bundle for amd64 is supplied by hand.
-  cmp toolchain/locks/SHA256SUMS toolchain/vendor/SHA256SUMS
+  # The audited amd64 tool bundle: a hand-supplied toolchain/vendor is used as it is; without one it is assembled from
+  # pinned public sources. Either way its manifest must be exactly toolchain/locks/SHA256SUMS.
+  if test ! -f toolchain/vendor/SHA256SUMS; then python3 toolchain/scripts/fetch-vendor.py --arch amd64; fi
+  cmp toolchain/locks/SHA256SUMS toolchain/vendor/SHA256SUMS || {
+    printf 'toolchain/vendor does not match toolchain/locks/SHA256SUMS: remove it and run toolchain/scripts/fetch-vendor.py --arch amd64\n' >&2; exit 1; }
   docker run --rm --network none --mount "type=bind,src=$root/toolchain,dst=/checks,readonly" \
     "$node_base" bash /checks/scripts/validate-inputs.sh /checks/vendor
 elif test "$variant" = full; then

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""toolchain/scripts/fetch-vendor.py: verified download of the aarch64 offline bundle."""
+"""toolchain/scripts/fetch-vendor.py: verified download of the amd64 and aarch64 offline bundles."""
 import hashlib
 import http.server
 import importlib.util
@@ -134,6 +134,7 @@ class RealAarch64Locks(unittest.TestCase):
     """The committed manifest, source map and lock files describe one consistent bundle."""
 
     locks = ROOT / 'toolchain/aarch64/locks'
+    platform = 'linux-aarch64'
 
     def test_manifest_and_sources_cover_the_same_files(self):
         manifest = fv.read_manifest(self.locks / 'SHA256SUMS')
@@ -163,14 +164,14 @@ class RealAarch64Locks(unittest.TestCase):
             count += 1
         self.assertEqual(count, len(files), 'one file per requirement')
 
-    def test_conda_lock_is_an_explicit_aarch64_list_with_md5(self):
+    def test_conda_lock_is_an_explicit_list_for_the_platform_with_md5(self):
         lines = (self.locks / 'conda-explicit.txt').read_text().splitlines()
-        self.assertIn('# platform: linux-aarch64', lines)
+        self.assertIn(f'# platform: {self.platform}', lines)
         self.assertIn('@EXPLICIT', lines)
         urls = [line for line in lines if line.startswith('https://')]
         self.assertGreater(len(urls), 300)
         for url in urls:
-            self.assertRegex(url, r'^https://conda\.anaconda\.org/conda-forge/(linux-aarch64|noarch)/[^#/ ]+#[0-9a-f]{32}$')
+            self.assertRegex(url, rf'^https://conda\.anaconda\.org/conda-forge/({self.platform}|noarch)/[^#/ ]+#[0-9a-f]{{32}}$')
         self.assertEqual(len(urls), len(set(urls)))
 
     def test_architecture_independent_files_match_the_amd64_bundle(self):
@@ -182,6 +183,31 @@ class RealAarch64Locks(unittest.TestCase):
             self.assertEqual(arm[name], amd64[name], name)
         for name in ('micromamba', 'libreoffice.tar.gz', 'requirements-hashed.txt'):
             self.assertNotEqual(arm[name], amd64[name], f'{name} is architecture-specific')
+
+
+class RealAmd64Locks(RealAarch64Locks):
+    """The audited amd64 bundle can be rebuilt from public sources as well (the same checks, with the amd64 platform)."""
+
+    locks = ROOT / 'toolchain/locks'
+    platform = 'linux-64'
+
+    def test_requirement_hashes_are_the_hashes_of_the_listed_files(self):
+        manifest = fv.read_manifest(self.locks / 'SHA256SUMS')
+        files = {digest for name, digest in manifest.items() if name.startswith('wheels/')}
+        listed = set()
+        for line in (self.locks / 'requirements-hashed.txt').read_text().splitlines():
+            self.assertRegex(line, r'^[A-Za-z0-9_.-]+==[^ ]+( --hash=sha256:[0-9a-f]{64})+$')
+            listed.update(digest.strip() for digest in line.split('--hash=sha256:')[1:])
+        self.assertEqual(listed, files, 'every listed file is a requirement hash, and the other way round')
+
+    def test_architecture_independent_files_match_the_amd64_bundle(self):
+        self.skipTest('this is the amd64 bundle itself')
+
+    def test_jieba_comes_from_its_hash_locked_source_archive(self):
+        manifest = fv.read_manifest(self.locks / 'SHA256SUMS')
+        self.assertIn('wheels/jieba-0.42.1.tar.gz', manifest)
+        self.assertEqual([name for name in manifest if 'jieba' in name and name.endswith('.whl')], [],
+                         'PyPI has no jieba wheel; a locally built one cannot be rebuilt from public sources')
 
 
 if __name__ == '__main__':

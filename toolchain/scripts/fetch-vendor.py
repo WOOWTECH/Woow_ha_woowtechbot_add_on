@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
 """Assemble an offline vendor bundle from pinned public sources and verify every file.
 
-The amd64 bundle (toolchain/vendor/) is supplied by hand. The aarch64 bundle can be rebuilt
-from public sources: toolchain/aarch64/locks/sources.json maps every bundle path to a URL (or to
-a file in this repository, written local:<path relative to toolchain/>) and
-toolchain/aarch64/locks/SHA256SUMS pins its bytes. A downloaded file whose hash differs from
-the manifest is deleted and the run fails; nothing unlisted is ever added to the bundle.
+Both offline bundles can be rebuilt from public sources. The sources.json next to each SHA256SUMS
+maps every bundle path to a URL (or to a file in this repository, written local:<path relative to
+toolchain/>) and the SHA256SUMS pins its bytes: amd64 uses toolchain/locks/ and writes
+toolchain/vendor/, aarch64 uses toolchain/aarch64/locks/ and writes toolchain/vendor-aarch64/.
+A downloaded file whose hash differs from the manifest is deleted and the run fails; nothing
+unlisted is ever added to the bundle.
 
+    python3 toolchain/scripts/fetch-vendor.py --arch amd64
     python3 toolchain/scripts/fetch-vendor.py --arch aarch64
 """
 import argparse
@@ -126,12 +128,12 @@ def fetch(manifest_path, sources_path, dest, repo_base, jobs=6, only=None):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument('--arch', choices=['aarch64'], default='aarch64')
-    parser.add_argument('--dest', type=Path, help='default: toolchain/vendor-<arch>')
+    parser.add_argument('--arch', choices=['amd64', 'aarch64'], required=True)
+    parser.add_argument('--dest', type=Path, help='default: toolchain/vendor (amd64) or toolchain/vendor-aarch64')
     parser.add_argument('--jobs', type=int, default=6)
     args = parser.parse_args()
-    locks = TOOLCHAIN / args.arch / 'locks'
-    dest = (args.dest or TOOLCHAIN / f'vendor-{args.arch}').resolve()
+    locks = TOOLCHAIN / 'locks' if args.arch == 'amd64' else TOOLCHAIN / args.arch / 'locks'
+    dest = (args.dest or (TOOLCHAIN / 'vendor' if args.arch == 'amd64' else TOOLCHAIN / f'vendor-{args.arch}')).resolve()
     total, fetched = fetch(locks / 'SHA256SUMS', locks / 'sources.json', dest, TOOLCHAIN, args.jobs)
     print(f'{args.arch} vendor bundle ready in {dest}: {total} files verified, {fetched} downloaded')
 
