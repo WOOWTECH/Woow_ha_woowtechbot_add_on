@@ -2,7 +2,7 @@
 
 基於 OpenMausBot 開源專案，將 AI 團隊、Claude Code／Codex／OpenAI 相容模型、瀏覽器與文件工具封裝為獨立的 HAOS add-on。
 
-**aarch64（Raspberry Pi 等 arm64 主機）**：已合併，尚未正式發布。完整版（含文件／資料工具層）與精簡版（不含）都已在 arm64 建置機上建出並通過驗證，並以私有測試標籤發布到 GHCR；在 Pi 5 的 HAOS 上，精簡版驗證了安裝、啟動、重啟與備份，完整版通過全部工具層與執行期測試（磁碟佔用約 9 GB，4 GB／小容量的 Pi 適合精簡版）。真模型對話與側邊欄畫面尚未驗證。做法、差異與未驗證項目見 [`docs/aarch64.md`](docs/aarch64.md)。
+**aarch64（Raspberry Pi 等 arm64 主機）**：已合併，尚未正式發布。完整版（含文件／資料工具層）與精簡版（不含）都已在 arm64 建置機上建出並通過驗證，並以測試標籤發布到 GHCR（套件已公開）；在 Pi 5 的 HAOS 上，精簡版驗證了安裝、啟動、重啟與備份，完整版通過全部工具層與執行期測試（磁碟佔用約 9 GB，4 GB／小容量的 Pi 適合精簡版）。真模型對話與側邊欄畫面尚未驗證。做法、差異與未驗證項目見 [`docs/aarch64.md`](docs/aarch64.md)。
 
 前一版 **`0.1.7-rc.21`** 沿用 PaaS 的 woowtechbot 圖示與名稱（rc.19）及移除上游廣告的修補（rc.20），補上所有網頁圖示與 manifest 的內容版本，避免瀏覽器／Cloudflare 繼續使用舊圖，並修正帶版本圖示的 HA Ingress 路徑。原 HA 的舊幕僚長也依使用者要求改成 woowtechbot。11/26 實機升級的公開探測約 4 秒中斷；升級前冷備份 `e9225294` 保留，bot／session、設定雜湊及三個 Cloudflare 外掛不變。完整映像工具 36/36、真 Chromium 14 個設定頁與 Ingress 圖示、實際公開網址圖示雜湊均通過。見 [rc.21 驗收](docs/acceptance.md#2026-11-26-rc21-圖示快取與舊幕僚長改名)與[品牌記錄](docs/branding.md)。rc.15–rc.17 曾內建 Hermes 引擎，依使用者決定已移除，那幾版也已刪除；目前仍未安裝 Hermes。
 
