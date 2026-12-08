@@ -2,7 +2,7 @@ name: aarch64 image candidates
 # GitHub's arm64 runner is billed for private repositories, so this runs only when started by
 # hand or when a feat/ha-aarch64-* branch is pushed (a manual dispatch needs the workflow on the default
 # branch, which a candidate branch is not). It builds and verifies on a native arm64 host and never
-# publishes an image; aarch64-publish.yml is the manual way to publish.
+# publishes an image; image-publish.yml is the manual way to publish.
 on:
   workflow_dispatch:
     inputs:

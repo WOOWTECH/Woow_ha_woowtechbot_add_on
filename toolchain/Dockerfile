@@ -11,7 +11,7 @@ RUN --mount=type=bind,source=vendor,target=/tmp/build/vendor cd /tmp/build/vendo
     install -m 755 micromamba /usr/local/bin/micromamba && \
     micromamba create -y -p /opt/omb-tools -f /tmp/build/conda-explicit.txt && \
     micromamba clean -a -y && \
-    /opt/omb-tools/bin/python -m pip install --no-cache-dir --no-index --find-links=/tmp/build/vendor/wheels \
+    /opt/omb-tools/bin/python -m pip install --no-cache-dir --no-index --no-build-isolation --find-links=/tmp/build/vendor/wheels \
       --require-hashes --no-deps -r /tmp/build/vendor/requirements-hashed.txt && \
     /opt/omb-tools/bin/python -m pip check && \
     mkdir -p /opt/omb-node && cp package.json package-lock.json /opt/omb-node/ && \

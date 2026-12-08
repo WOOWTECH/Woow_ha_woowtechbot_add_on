@@ -137,6 +137,9 @@ def audit(root):
             for name in ("package.json", "package-lock.json"))
         and hashlib.sha256(read(root, "toolchain/aarch64/locks/requirements-hashed.txt")).hexdigest()
         == arm_entries.get("requirements-hashed.txt"))
+    amd_sources = json.loads(read(root, "toolchain/locks/sources.json"))
+    add("vendor.amd64_sources_cover_manifest", "pass" if set(amd_sources) == set(entries) else "blocked",
+        scope="every audited amd64 bundle file has a public source or a repository file; fetch-vendor.py verifies the bytes")
     add("vendor.aarch64_lock_mirrors", "pass" if arm_mirrors_ok else "blocked", manifest_entries=len(arm_entries))
     arm_sources = json.loads(read(root, "toolchain/aarch64/locks/sources.json"))
     add("vendor.aarch64_sources_cover_manifest", "pass" if set(arm_sources) == set(arm_entries) else "blocked")

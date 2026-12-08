@@ -76,7 +76,7 @@
 
 ## 發布（手動，GHCR）
 
-`.github/workflows/aarch64-publish.yml` 是唯一會把 aarch64 映像推到 GHCR 的流程：只能手動啟動、只能從預設分支、`confirm` 欄位不是 `PUBLISH` 時只建置與驗證（乾跑，不推）。
+`.github/workflows/image-publish.yml` 是唯一會把映像（amd64 或 aarch64，由 `arch` 輸入選擇）推到 GHCR 的流程：只能手動啟動、只能從預設分支、`confirm` 欄位不是 `PUBLISH` 時只建置與驗證（乾跑，不推）。
 
 - 目標映像由 `config.yaml` 的 `image:` 推出：`ghcr.io/woowtech/aarch64-woowtechbot`；流程會檢查它在 GitHub 擁有者的命名空間內。
 - 標籤規則：**正式標籤**必須等於清單版本（例如 `0.1.7-rc.31`），而且只有完整版可以用；**測試標籤**必須是 `<版本>-test.<n>`（完整版）或 `<版本>-lite-test.<n>`（精簡版），所以測試映像不會被誤認成正式版。其他標籤一律拒絕。

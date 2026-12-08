@@ -2,6 +2,16 @@
 
 Derived from OpenMausBot v0.1.169, commit b832de78c43c8d76e92d6f50fb1a8d33be364480.
 
+- 0.1.7-rc.32 is the first release for both CPUs from one repository: the manifest declares amd64 and
+  aarch64 and Home Assistant picks ghcr.io/woowtech/{arch}-woowtechbot for the host. The aarch64 image
+  (Raspberry Pi 4/5 and other arm64 hosts) has the same add-on layer and the same document and data tool
+  layer; a smaller aarch64 Lite image without the tool layer exists as a test tag only. The amd64 tool
+  bundle can now be rebuilt from pinned public sources and is checked against the audited manifest; the
+  one difference is jieba, which is installed from its hash-locked PyPI source archive instead of a
+  locally built wheel. Security: Supervisor credentials (SUPERVISOR_TOKEN, HASSIO_TOKEN,
+  SUPERVISOR_SOCKET) no longer reach the upstream server or any command the AI runs; with the default
+  API role that token could read only this add-on's own information.
+
 - 0.1.7-rc.31 adds shared rich-file tools: scoped conversation images, tables,
   charts, brand colours and logos in PDF/DOCX/PPTX; bounded multi-scene MP4
   with captions, clip trimming, generic offline narration, supplied narration

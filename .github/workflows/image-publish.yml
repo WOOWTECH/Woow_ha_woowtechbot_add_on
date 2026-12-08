@@ -1,14 +1,21 @@
-name: aarch64 image publish (manual)
-# Builds the aarch64 image from the checked-out revision, verifies it exactly like aarch64-image.yml,
-# and pushes it to GHCR only when `confirm` is PUBLISH; with anything else the run stops after the
+name: image publish (manual)
+# Builds the amd64 or aarch64 image from the checked-out revision, verifies it exactly like amd64-image.yml or
+# aarch64-image.yml, and pushes it to GHCR only when `confirm` is PUBLISH; with anything else the run stops after the
 # verification (a dry run). It can be started by hand and only from the default branch.
 # A release tag is exactly the manifest version and only the full image may carry it; test tags end in
-# -test.<n> (full) or -lite-test.<n> (lite), so a test image can never be mistaken for a release.
+# -test.<n> (full) or -lite-test.<n> (lite, aarch64 only), so a test image can never be mistaken for a release.
 on:
   workflow_dispatch:
     inputs:
+      arch:
+        description: 'CPU architecture of the image (the Home Assistant name): amd64 or aarch64'
+        type: choice
+        options:
+          - amd64
+          - aarch64
+        default: aarch64
       variant:
-        description: 'Which aarch64 image: full (document and data tool layer) or lite'
+        description: 'full (document and data tool layer) or lite (aarch64 only, no tool layer)'
         type: choice
         options:
           - full
@@ -24,7 +31,7 @@ on:
         type: string
         default: ''
 concurrency:
-  group: aarch64-publish
+  group: image-publish
   cancel-in-progress: false
 permissions:
   contents: read
@@ -32,7 +39,7 @@ jobs:
   publish:
     name: build, verify and, when confirmed, publish
     if: github.ref == 'refs/heads/main'
-    runs-on: ubuntu-24.04-arm
+    runs-on: ${{ inputs.arch == 'aarch64' && 'ubuntu-24.04-arm' || 'ubuntu-24.04' }}
     timeout-minutes: 150
     permissions:
       contents: read
@@ -43,15 +50,17 @@ jobs:
           persist-credentials: false
       - name: Check the requested tag and the target image against the manifest
         env:
+          ARCH: ${{ inputs.arch }}
           VARIANT: ${{ inputs.variant }}
           TAG: ${{ inputs.tag }}
         run: |
           set -euo pipefail
-          version=$(python3 scripts/check-release-inputs.py --arch aarch64)
+          version=$(python3 scripts/check-release-inputs.py --arch "$ARCH")
           escaped=${version//./\\.}
           case "$VARIANT" in
             full) test_re="^${escaped}-test\\.[0-9]+$"; release_allowed=1 ;;
-            lite) test_re="^${escaped}-lite-test\\.[0-9]+$"; release_allowed=0 ;;
+            lite) test_re="^${escaped}-lite-test\\.[0-9]+$"; release_allowed=0
+                  [ "$ARCH" = aarch64 ] || { echo "the lite image exists for aarch64 only" >&2; exit 1; } ;;
             *) echo "unsupported variant: $VARIANT" >&2; exit 1 ;;
           esac
           if [ "$TAG" = "$version" ] && [ "$release_allowed" = 1 ]; then
@@ -63,7 +72,7 @@ jobs:
             exit 1
           fi
           template=$(sed -n 's/^image: //p' config.yaml)
-          repo="${template//\{arch\}/aarch64}"
+          repo="${template//\{arch\}/$ARCH}"
           owner="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/"
           case "$repo" in "$owner"*) ;; *) echo "image $repo is outside $owner" >&2; exit 1 ;; esac
           { echo "VERSION=$version"; echo "KIND=$kind"; echo "IMAGE_REPO=$repo"; } >> "$GITHUB_ENV"
@@ -78,9 +87,11 @@ jobs:
           git -C .build/unmodified checkout --detach FETCH_HEAD
           test "$(git -C .build/unmodified rev-parse HEAD)" = "$source_commit"
       - name: Check the inputs and prepare the patched source
+        env:
+          ARCH: ${{ inputs.arch }}
         run: |
           set -euo pipefail
-          python3 scripts/check-release-inputs.py --arch aarch64
+          python3 scripts/check-release-inputs.py --arch "$ARCH"
           python3 -B scripts/test-dockerfile-parity.py
           python3 -B scripts/test-fetch-vendor.py
           python3 scripts/prepare-source.py --repo .build/unmodified
@@ -91,28 +102,33 @@ jobs:
           df -h / | tail -n 1
       - name: Build the image
         env:
+          ARCH: ${{ inputs.arch }}
           VARIANT: ${{ inputs.variant }}
         run: |
           set -euo pipefail
           if [ "$VARIANT" = lite ]; then export OMB_VARIANT=lite; fi
-          OMB_ARCH=aarch64 bash scripts/build.sh
+          OMB_ARCH="$ARCH" bash scripts/build.sh
       - name: Verify the image
         env:
+          ARCH: ${{ inputs.arch }}
           VARIANT: ${{ inputs.variant }}
         run: |
           set -euo pipefail
-          suffix=-aarch64
+          suffix=""
+          if [ "$ARCH" = aarch64 ]; then suffix=-aarch64; fi
           if [ "$VARIANT" = lite ]; then export OMB_VARIANT=lite; suffix=-aarch64-lite; fi
-          OMB_ARCH=aarch64 bash scripts/verify-image.sh "woowtechbot-candidate:${VERSION}${suffix}"
+          OMB_ARCH="$ARCH" bash scripts/verify-image.sh "woowtechbot-candidate:${VERSION}${suffix}"
       - name: Publish to GHCR
         if: ${{ inputs.confirm == 'PUBLISH' }}
         env:
+          ARCH: ${{ inputs.arch }}
           VARIANT: ${{ inputs.variant }}
           TAG: ${{ inputs.tag }}
           REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          suffix=-aarch64
+          suffix=""
+          if [ "$ARCH" = aarch64 ]; then suffix=-aarch64; fi
           if [ "$VARIANT" = lite ]; then suffix=-aarch64-lite; fi
           source_image="woowtechbot-candidate:${VERSION}${suffix}"
           target="${IMAGE_REPO}:${TAG}"
@@ -127,7 +143,7 @@ jobs:
             echo "### Published ($KIND tag)"
             echo "- image: \`$digest\`"
             echo "- tag: \`$target\`"
-            echo "- variant: $VARIANT, version: $VERSION"
+            echo "- arch: $ARCH, variant: $VARIANT, version: $VERSION"
           } >> "$GITHUB_STEP_SUMMARY"
           echo "published $digest"
       - name: Dry run notice
