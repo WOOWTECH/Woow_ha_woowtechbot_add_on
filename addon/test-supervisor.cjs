@@ -99,3 +99,47 @@ test('Supervisor refuses a hosting data symlink before dropping privileges', () 
     require: fakeRequire, process: { env: {}, on() {}, exit() {} }, console, setTimeout, clearTimeout,
   }), /invalid woowtechbot hosting data directory/);
 });
+
+test('Supervisor hands server_name, turns_max_running and timezone to the launcher (settings parity)', () => {
+  const run = (options, env) => {
+    const spawns = [], warnings = [];
+    const fakeFs = { readFileSync(file) {
+      if (file === '/data/options.json') return JSON.stringify(options);
+      if (file === '/etc/passwd') return 'maus:x:1001:1001::/data:/bin/bash\nwoow-mcp:x:991:991::/nonexistent:/usr/sbin/nologin\n';
+      throw new Error(`unexpected file ${file}`);
+    }, chownSync() {}, existsSync: () => false };
+    const fakeSpawn = (command, args, spawnOptions) => {
+      const child = new EventEmitter();
+      child.exitCode = null; child.signalCode = null; child.kill = () => {};
+      spawns.push({ args, env: spawnOptions.env });
+      return child;
+    };
+    const fakeRequire = id => {
+      if (id === 'node:fs') return fakeFs;
+      if (id === 'node:child_process') return { spawn: fakeSpawn, execFileSync() { throw new Error('unexpected chown'); } };
+      return require(id);
+    };
+    vm.runInNewContext(fs.readFileSync(path.join(__dirname, 'supervisor.cjs'), 'utf8'), {
+      require: fakeRequire, process: { execPath: '/usr/local/bin/node', env, on() {}, exit() {} },
+      console: { ...console, warn: message => warnings.push(message) }, setTimeout, clearTimeout,
+    });
+    assert.deepEqual(spawns.map(call => call.args[0]), ['/opt/omb-addon/launcher.cjs']);
+    return { env: spawns[0].env, warnings };
+  };
+  const set = run({ server_name: 'Office bot', turns_max_running: 4, timezone: 'Asia/Taipei' },
+    { TZ: 'Europe/London', SUPERVISOR_TOKEN: 'fixture' });
+  assert.equal(set.env.OMB_SERVER_NAME, 'Office bot');
+  assert.equal(set.env.OMB_TURNS_MAX_RUNNING, '4');
+  assert.equal(set.env.TZ, 'Asia/Taipei');
+  assert.equal(Object.hasOwn(set.env, 'SUPERVISOR_TOKEN'), false);
+  assert.deepEqual(set.warnings, []);
+  const unset = run({ server_name: '', timezone: '' }, { TZ: 'Europe/London' });
+  assert.equal(Object.hasOwn(unset.env, 'OMB_SERVER_NAME'), false);
+  assert.equal(Object.hasOwn(unset.env, 'OMB_TURNS_MAX_RUNNING'), false);
+  assert.equal(unset.env.TZ, 'Europe/London');
+  const edition = run({ server_name: 'option-name', timezone: 'Mars/Base' }, { OMB_SERVER_NAME: 'podman-name', TZ: 'UTC' });
+  assert.equal(edition.env.OMB_SERVER_NAME, 'podman-name');
+  assert.equal(edition.env.TZ, 'UTC');
+  assert.equal(edition.warnings.length, 1);
+  assert.match(edition.warnings[0], /^settings: timezone "Mars\/Base"/);
+});

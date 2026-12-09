@@ -5,11 +5,15 @@ const { spawn, execFileSync } = require('node:child_process');
 const { hostingSettings } = require('./hosting-settings.cjs');
 const { odooMcpSettings } = require('./odoo-mcp-settings.cjs');
 const { withoutSupervisorAccess } = require('./child-env.cjs');
+const { serverOptionsEnv } = require('./server-name.cjs');
 
 const options = JSON.parse(fs.readFileSync('/data/options.json', 'utf8'));
 const enabled = options.llm_gw_enabled === true;
 const hostingConfig = hostingSettings(options);
 const odooMcp = odooMcpSettings(options);
+// server_name, turns_max_running and timezone for the server, through launcher.cjs (server-name.cjs).
+const serverOptions = serverOptionsEnv(process.env, options);
+for (const warning of serverOptions.warnings) console.warn(`settings: ${warning}`);
 const user = fs.readFileSync('/etc/passwd', 'utf8').split('\n').find(line => line.startsWith('maus:'));
 if (!user) throw new Error('upstream maus user not found');
 const [, , uid, gid] = user.split(':');
@@ -45,7 +49,7 @@ process.on('SIGINT', () => stop(0));
 function startApp() {
   if (stopping) return;
   app = spawn('node', ['/opt/omb-addon/launcher.cjs'], { stdio: 'inherit', env: { ...withoutSupervisorAccess(process.env),
-    ...(hostingConfig.appEnv || {}), WOOWTECHBOT_MANAGED_MCP_JSON: JSON.stringify(odooMcp.managed) } });
+    ...serverOptions.env, ...(hostingConfig.appEnv || {}), WOOWTECHBOT_MANAGED_MCP_JSON: JSON.stringify(odooMcp.managed) } });
   app.on('error', () => stop(1));
   app.on('exit', code => stop(code || 1));
 }
