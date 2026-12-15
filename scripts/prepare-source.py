@@ -17,6 +17,22 @@ PAAS_ANDROID_PUSH_PATCH_SHA256 = "f53bca4f04622d5718fc01f3fcc2b85c7c1de1931aae9b
 # Written here and taken byte for byte into the PaaS series and the Podman base, as 0017 and 0018 came from PaaS.
 SHARED_BUBBLE_HELMET_PATCH_SHA256 = "2666de0a7cb5c93a64b1f1abadafaa3ec2e8e3a069cda1c1685c074e06d63290"
 SHARED_ZH_TW_PATCH_SHA256 = "87129d6322acdc3952168b3be475f56a26a4cbbf471e13cc3942ee6ff07813df"
+# The later shared patches: the PaaS series and the Podman base (this image) carry the same bytes.
+SHARED_PATCH_SHA256 = {
+    "0021-native-android-push.patch": "2eb01efb79319b6c1987313865dc1535ca63da259ea893e50c4beafc0787efd3",
+    "0022-audio-download-mimes.patch": "746e5a3d1a25172727a21ad4581ce4e6ecfc1e5774054a0db5146e2e329c7d81",
+    "0023-file-generation-and-inert-downloads.patch": "f355e657329cb46a7675819530184ee74d1fcc35d6873b03597d3c5c694e32a5",
+    "0024-handoff-file-delivery.patch": "89217af8fb3085517680ff8a5b773fa2c85370efa2c1bfd6b1bea4b2de791414",
+    "0025-attach-requested-files.patch": "9008214c0030de3abc96d6c7cedd729c9f3679aa2e931b516b31a6a4ea7c7052",
+    "0026-handoff-file-boundaries.patch": "c0d4e51d19929d98392583d9736c067e0ea54046734f32460e79a05d010b423d",
+    "0027-refresh-bridged-catalog.patch": "1088e74e46a427cff45d51a0cef0145cb9c09c1853c9f8cf11a72f512aeb8e5d",
+    "0028-handoff-attachment-receipts.patch": "d541c198f87e9457fc74c96be1a3c4e0fc974dc664ec74345770eaf9dc79109c",
+    "0029-file-delivery-verification.patch": "0179a2c62a9cdf5ac3f0d34203da118728091a6b4417e70d73914c710d6ac3cc",
+    "0030-render-content-bounds.patch": "9905c04e3d7355cda3b738e85ae0b6ed4dd3d141ebede0baa9828a32283a3109",
+    "0031-package-delivered-attachments.patch": "2126b5d4c0f26e4fdeee8a90c693635ed0fa86dad2759df66721e8a203b438f8",
+    "0032-rich-file-generation-and-previews.patch": "11fe973d9f73f9c44cb2791f8f78e38c3c5614be1711077315a1b912ac11ad90",
+    "0035-attachment-live-ordering.patch": "731dbc5a9270ce2b6768d4169f1d13c071b204a0e61b35f79b2312c8547b7abc",
+}
 
 
 def main():
@@ -89,6 +105,8 @@ def main():
             "0030-render-content-bounds.patch",
             "0031-package-delivered-attachments.patch",
             "0032-rich-file-generation-and-previews.patch",
+            # Shared: files a bot attaches stay in the chat whatever order the page sees the live rows in (0033 and 0034 were never adopted).
+            "0035-attachment-live-ordering.patch",
         ):
             patch = ROOT / "patches" / patch_name
             if patch_name == "0017-neutral-avatar-controls.patch" and hashlib.sha256(patch.read_bytes()).hexdigest() != PAAS_AVATAR_PATCH_SHA256:
@@ -99,6 +117,8 @@ def main():
                 raise RuntimeError("shared bubble helmet patch digest mismatch")
             if patch_name == "0020-zh-tw-translations.patch" and hashlib.sha256(patch.read_bytes()).hexdigest() != SHARED_ZH_TW_PATCH_SHA256:
                 raise RuntimeError("shared Traditional Chinese patch digest mismatch")
+            if patch_name in SHARED_PATCH_SHA256 and hashlib.sha256(patch.read_bytes()).hexdigest() != SHARED_PATCH_SHA256[patch_name]:
+                raise RuntimeError(f"shared patch digest mismatch: {patch_name}")
             subprocess.run(["git", "apply", "--check", str(patch)], cwd=context, env=patch_env, check=True)
             subprocess.run(["git", "apply", str(patch)], cwd=context, env=patch_env, check=True)
         if not (context / "server/sign-in-relay.ts").is_file() or 'from "./sign-in-relay.ts"' not in (context / "server/account-signin.ts").read_text():
@@ -130,6 +150,7 @@ def main():
             "server/routes/woowtech-android-push.ts": '"x-woowtech-environment-id"',
             "server/woowtech-android-push.ts": "nativeContractVersion: 1 as const",
             "server/attachments.ts": 'return "audio/flac";',
+            "src/state/store.tsx": 'from "./leaf-follow";',
         }
         for relpath, marker in required_markers.items():
             if marker not in (context / relpath).read_text():

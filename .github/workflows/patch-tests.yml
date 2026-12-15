@@ -1,0 +1,74 @@
+name: HA shared patch tests
+# The shared patches carry their own tests for the patched upstream code. They run here on the prepared source, and only
+# when a patch or the way the source is prepared changes (about three minutes).
+on:
+  pull_request:
+    paths:
+      - "patches/**"
+      - "frontend/**"
+      - "scripts/prepare-source.py"
+      - "source.lock.json"
+      - ".github/workflows/patch-tests.yml"
+  push:
+    branches: [main]
+    paths:
+      - "patches/**"
+      - "frontend/**"
+      - "scripts/prepare-source.py"
+      - "source.lock.json"
+      - ".github/workflows/patch-tests.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: patch-tests-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  patched-source:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: "24.12.0"
+      - name: Prepare the pinned source with every patch
+        run: |
+          set -euo pipefail
+          source_url=$(python3 -c 'import json; print(json.load(open("source.lock.json"))["upstream_repository"])')
+          source_commit=$(python3 -c 'import json; print(json.load(open("source.lock.json"))["upstream_commit"])')
+          git init .build/unmodified
+          git -C .build/unmodified fetch --depth=1 "$source_url" "$source_commit"
+          python3 scripts/prepare-source.py --repo .build/unmodified
+      - name: Install the locked test dependencies
+        working-directory: .build/upstream
+        env:
+          ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
+          COREPACK_ENABLE_DOWNLOAD_PROMPT: "0"
+        run: |
+          corepack enable
+          pnpm install --frozen-lockfile
+      - name: Test the order live rows reach the chat
+        working-directory: .build/upstream
+        run: pnpm exec vitest run src/state/live-transcript-ordering.test.ts src/state/leaf-follow.test.ts --maxWorkers=1 --no-file-parallelism
+      - name: Test attachment handling, previews and the tool catalog
+        working-directory: .build/upstream
+        run: >-
+          pnpm exec vitest run
+          server/attachments.test.ts server/bot-attachment.test.ts server/file-generation.test.ts
+          server/drivers/agents-call.test.ts server/drivers/agents-proxy.test.ts server/drivers/agents-catalog-wire.test.ts
+          server/drivers/agents-bridge-wire.test.ts server/workspace.test.ts server/host/handoff-files.test.ts
+          server/host/handoff-inbox.test.ts src/components/AttachmentPreview.test.ts
+          --maxWorkers=1 --no-file-parallelism
+      - name: Test ZIP packaging of delivered attachments
+        working-directory: .build/upstream
+        # Patch 0032 removed the binary fixtures that one case reads, so that case cannot run from the patches.
+        run: pnpm exec vitest run server/attachment-zip.test.ts --maxWorkers=1 --no-file-parallelism -t '^(?!.*preserves real PDF)'
+      - name: Test file downloads over HTTP
+        working-directory: .build/upstream
+        run: pnpm exec vitest run server/index.test.ts --maxWorkers=1 --no-file-parallelism -t 'lets a bot attach a file it made|lets a bot send an archive'
+      - name: Test teammate handoff and loopback model file delivery
+        working-directory: .build/upstream
+        run: pnpm exec vitest run server/handoff-files.e2e.test.ts --maxWorkers=1 --no-file-parallelism

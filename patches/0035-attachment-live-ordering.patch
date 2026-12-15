@@ -1,0 +1,747 @@
+diff --git a/src/state/leaf-follow.test.ts b/src/state/leaf-follow.test.ts
+new file mode 100644
+index 0000000..fc47631
+--- /dev/null
++++ b/src/state/leaf-follow.test.ts
+@@ -0,0 +1,89 @@
++// @vitest-environment happy-dom
++import { describe, expect, it } from "vitest";
++import { answerOverHeldRows, followLeaf, framesOverAnswer } from "./leaf-follow";
++import { initialState, reducer, type Bot, type Message } from "./store";
++
++const row = (id: string, parentId: string | null, at: number): Message => ({ id, parentId, at, role: "bot", kind: "text", text: id });
++
++describe("followLeaf", () => {
++  it("returns the leaf itself when no held row hangs from it", () => {
++    expect(followLeaf([row("a", null, 1), row("b", "a", 2)], "b")).toBe("b");
++    expect(followLeaf([], "gone")).toBe("gone");
++  });
++
++  it("leaves a leaf the page does not hold as it is, whatever hangs from it", () => {
++    expect(followLeaf([row("c", "b", 3), row("d", "c", 4)], "b")).toBe("b");
++  });
++
++  it("goes down through held rows to the tip", () => {
++    expect(followLeaf([row("c", "b", 3), row("b", "a", 2), row("a", null, 1)], "a")).toBe("c");
++  });
++
++  it("takes the newest child at each step, and the one held last on a tie", () => {
++    const a = row("a", null, 1);
++    expect(followLeaf([a, row("x", "a", 2), row("y", "a", 3), row("z", "y", 4)], "a")).toBe("z");
++    expect(followLeaf([a, row("x", "a", 2), row("y", "a", 2)], "a")).toBe("y");
++    expect(followLeaf([a, row("y", "a", 2), row("x", "a", 2)], "a")).toBe("x");
++  });
++
++  it("is not moved by rows that hang from somewhere else", () => {
++    expect(followLeaf([row("a", null, 1), row("b", "a", 2), row("side", "a", 1)], "b")).toBe("b");
++  });
++
++  it("stops after at most one step per held row when the parent links form a cycle", () => {
++    const held = [row("p", "q", 1), row("q", "p", 2)];
++    expect(["p", "q"]).toContain(followLeaf(held, "p"));
++    const selfParent = [row("s", "s", 1)];
++    expect(followLeaf(selfParent, "s")).toBe("s");
++    const long = Array.from({ length: 2001 }, (_, i) => row(`m${i}`, i ? `m${i - 1}` : null, i));
++    expect(followLeaf(long, "m0")).toBe("m2000");
++  });
++
++  it("picks the row the branch arrows pick", () => {
++    const trees: Message[][] = [
++      [row("a", null, 1), row("b", "a", 2), row("c", "a", 3), row("d", "b", 4), row("e", "c", 5), row("f", "c", 5)],
++      [row("a", null, 1), row("x", "a", 2), row("y", "a", 2), row("z", "x", 9)],
++      [row("a", null, 1), row("late", "a", 7), row("b", "late", 3), row("c", "b", 4)],
++    ];
++    for (const messages of trees) {
++      const bot = { id: "bot", threadId: "t", messages, activeLeafId: "a" } as never as Bot;
++      const next = reducer({ ...initialState, bots: [bot] }, { type: "switchBranch", botId: "bot", messageId: "a" });
++      expect(followLeaf(messages, "a")).toBe(next.bots[0]!.activeLeafId);
++    }
++  });
++});
++
++describe("answerOverHeldRows", () => {
++  const bot = (messages: Message[], extra: Partial<Bot> = {}) => ({ id: "bot", threadId: "t", messages, activeLeafId: messages.at(-1)?.id ?? null, hasMore: false, ...extra }) as never as Bot;
++  const rows = [row("a", null, 1), row("b", "a", 2), row("c", "b", 3), row("d", "c", 4)];
++
++  it("keeps the rows the page holds and adds the ones before them", () => {
++    const merged = answerOverHeldRows(bot(rows.slice(0, 3), { hasMore: true, name: "new" }), bot(rows.slice(1), { name: "old" }));
++    expect(merged.messages.map((message) => message.id)).toEqual(["a", "b", "c", "d"]);
++    expect(merged).toMatchObject({ activeLeafId: "d", hasMore: true, name: "new" });
++  });
++
++  it("keeps the page's own word on older rows when the answer reaches no further back, or has no row in common", () => {
++    const held = bot(rows.slice(1), { hasMore: true });
++    expect(answerOverHeldRows(bot(rows.slice(1, 3)), held)).toMatchObject({ messages: held.messages, hasMore: true });
++    expect(answerOverHeldRows(bot([row("z", null, 0)]), held)).toMatchObject({ messages: held.messages, hasMore: true });
++  });
++
++  it("takes the answer as it is when a click waits for it, when the page shows another conversation, or when it holds nothing", () => {
++    const answer = bot(rows.slice(0, 1));
++    for (const held of [undefined, bot([]), bot(rows, { switchingTo: "t" }), bot(rows, { threadId: "other" }), bot(rows, { awaitingThreadSnapshot: true })]) expect(answerOverHeldRows(answer, held)).toBe(answer);
++  });
++});
++
++describe("framesOverAnswer", () => {
++  const added = (message: Message) => ({ type: "messageAdded", threadId: "t", message }) as const;
++  const thread = (activeLeafId: string) => ({ type: "threadActive", threadId: "t", activeLeafId }) as const;
++  const patched = { type: "messagePatched", threadId: "t", message: row("a", null, 1) } as const;
++
++  it("leaves out only the thread frames from before a row the answer has", () => {
++    const frames = [thread("a"), added(row("b", "a", 2)), patched, thread("a"), added(row("c", "a", 3)), thread("b")];
++    expect(framesOverAnswer(frames, [row("a", null, 1), row("b", "a", 2)])).toEqual(frames.slice(1));
++    expect(framesOverAnswer(frames, [row("c", "a", 3)])).toEqual([frames[1], patched, frames[4], frames[5]]);
++    expect(framesOverAnswer(frames, [row("a", null, 1)])).toEqual(frames);
++  });
++});
+diff --git a/src/state/leaf-follow.ts b/src/state/leaf-follow.ts
+new file mode 100644
+index 0000000..0fb5cbb
+--- /dev/null
++++ b/src/state/leaf-follow.ts
+@@ -0,0 +1,83 @@
++import type { Action, AppState, Bot, Message } from "./store";
++
++/**
++ * The tip reached from `leafId` through the rows already held, taking the newest child at each step (a tie goes to the
++ * row held last, as `switchBranch` does). A leaf the page does not hold is returned as it is. Stops after at most one step
++ * per row, so parent links that form a cycle cannot loop.
++ */
++export function followLeaf(messages: readonly Message[], leafId: string): string {
++  let held = false;
++  let hung = false;
++  for (const message of messages) {
++    held ||= message.id === leafId;
++    hung ||= message.parentId === leafId;
++  }
++  if (!held || !hung) return leafId;
++  const newest = new Map<string, Message>();
++  for (const message of messages) {
++    if (typeof message.parentId !== "string") continue;
++    const known = newest.get(message.parentId);
++    if (!known || message.at >= known.at) newest.set(message.parentId, message);
++  }
++  const seen = new Set<string>([leafId]);
++  let current: string = leafId;
++  for (let child = newest.get(current); child && !seen.has(child.id); child = newest.get(current)) {
++    seen.add(child.id);
++    current = child.id;
++  }
++  return current;
++}
++
++type FrameAction = Extract<Action, { type: "messageAdded" | "messagePatched" | "threadActive" | "optimisticMessageRemoved" }>;
++
++const FRAMES_KEPT_PER_THREAD = 256;
++
++/**
++ * A switch to the conversation a bot already shows reads it again, and the snapshot that answers was taken on the server
++ * before the frames the page applies while it waits. A conversation that is not open has those frames buffered and replayed
++ * over its snapshot (`taskSwitched`); this keeps a copy for the open one, which is still applied at once.
++ */
++export function recordFrameDuringReread(state: AppState, action: FrameAction): AppState {
++  const bot = state.bots.find((candidate) => candidate.threadId === action.threadId);
++  if (bot?.switchingTo !== action.threadId || bot.awaitingThreadSnapshot) return state;
++  // A row the page holds already (the answer to a send and its own frame race) would be recorded out of order.
++  if (action.type === "messageAdded" && bot.messages.some((message) => message.id === action.message.id)) return state;
++  const frames = [...(state.backgroundThreadEvents[action.threadId] ?? []), action].slice(-FRAMES_KEPT_PER_THREAD);
++  return { ...state, backgroundThreadEvents: { ...state.backgroundThreadEvents, [action.threadId]: frames } };
++}
++
++export function dropRecordedFrames(state: AppState, threadId: string | undefined): AppState {
++  if (threadId === undefined || !state.backgroundThreadEvents[threadId]) return state;
++  const { [threadId]: _dropped, ...backgroundThreadEvents } = state.backgroundThreadEvents;
++  return { ...state, backgroundThreadEvents };
++}
++
++/**
++ * A fleet snapshot covers the frames buffered before it, so they are forgotten, except for a conversation a click still
++ * waits for: the answer to that click may have been read before them.
++ */
++export function framesClicksWaitFor(frames: AppState["backgroundThreadEvents"], bots: readonly Bot[]): AppState["backgroundThreadEvents"] {
++  return Object.fromEntries(Object.entries(frames).filter(([threadId]) => bots.some((bot) => bot.switchingTo === threadId)));
++}
++
++/**
++ * An answer for the conversation the page already shows, which no click waits for any more: a fleet snapshot that was
++ * read later got there first. The page holds those rows or newer ones, so the answer only adds the rows before them.
++ */
++export function answerOverHeldRows(answer: Bot, held: Bot | undefined): Bot {
++  if (!held?.messages.length || held.threadId !== answer.threadId || held.switchingTo === answer.threadId || held.awaitingThreadSnapshot) return answer;
++  const ids = new Set(held.messages.map((message) => message.id));
++  const rows = answer.messages ?? [];
++  const older = rows.slice(0, Math.max(0, rows.findIndex((message) => ids.has(message.id))));
++  return { ...answer, messages: [...older, ...held.messages], activeLeafId: held.activeLeafId, hasMore: older.length ? answer.hasMore : held.hasMore };
++}
++
++/**
++ * The buffered frames to apply over an answer. A `thread` frame that came before a row the answer already has is older than
++ * the answer, and the leaf it names can lie outside the rows the answer carries, so it is left out.
++ */
++export function framesOverAnswer(frames: readonly FrameAction[], rows: readonly Message[]): readonly FrameAction[] {
++  const ids = new Set(rows.map((message) => message.id));
++  const covered = frames.findLastIndex((frame) => frame.type === "messageAdded" && ids.has(frame.message.id));
++  return frames.filter((frame, index) => index > covered || frame.type !== "threadActive");
++}
+diff --git a/src/state/live-transcript-ordering.test.ts b/src/state/live-transcript-ordering.test.ts
+new file mode 100644
+index 0000000..96fe99e
+--- /dev/null
++++ b/src/state/live-transcript-ordering.test.ts
+@@ -0,0 +1,451 @@
++// @vitest-environment happy-dom
++// A bot's attached files are rows chained one after the other onto the conversation, and the chat shows the branch from the
++// leaf back to the root. A row is adopted as the leaf only when it hangs from the leaf, so a row that is dropped with a
++// replaced snapshot, held before its parent, or cut off by a stale `thread` frame stays off the branch, with every row after it.
++// These tests replay the server's frames in the orders that can happen and compare the chat with the server's branch.
++import { createElement, type Dispatch } from "react";
++import { flushSync } from "react-dom";
++import { createRoot, type Root } from "react-dom/client";
++import { afterEach, describe, expect, it, vi } from "vitest";
++import type { ServerFrame } from "../../shared/wire";
++import { initialState, reducer, StoreProvider, useStore, visibleMessages, type Action, type AppState, type Bot, type Message } from "./store";
++
++// The server's chain operations (appendMessage, insertMessageAfter, branchMessage, setActiveLeaf) and the frames they broadcast.
++
++type Frame = { kind: "message"; message: Message } | { kind: "message.patch"; message: Message } | { kind: "thread"; activeLeafId: string };
++type Op =
++  | { op: "append"; tag: string }
++  | { op: "insertAfter"; tag: string; anchorIndex: number }
++  | { op: "patch"; target: number }
++  | { op: "branch"; tag: string }
++  | { op: "setLeaf"; target: number };
++type Boundary = { frames: number; rows: Message[]; leaf: string | null };
++
++class ServerThread {
++  rows: Message[] = [];
++  leaf: string | null = null;
++  frames: Frame[] = [];
++  history: Boundary[] = [];
++  private clock = 0;
++  private n = 0;
++  mark() { this.history.push({ frames: this.frames.length, rows: structuredClone(this.rows), leaf: this.leaf }); }
++  private row(tag: string, extra: Partial<Message>): Message {
++    return { id: `${tag}${++this.n}`, at: ++this.clock, role: "bot", kind: "text", text: tag, attachments: [{ kind: "file", path: `/files/${tag}`, name: tag, mime: "text/plain" }], ...extra } as Message;
++  }
++  append(tag: string): Message {
++    const message = this.row(tag, { parentId: this.leaf });
++    this.rows.push(message);
++    this.leaf = message.id;
++    this.frames.push({ kind: "message", message: structuredClone(message) });
++    return message;
++  }
++  patch(id: string, patch: Partial<Message>) {
++    const at = this.rows.findIndex((row) => row.id === id);
++    if (at < 0) return;
++    this.rows[at] = { ...this.rows[at]!, ...patch };
++    this.frames.push({ kind: "message.patch", message: structuredClone(this.rows[at]!) });
++  }
++  insertAfter(tag: string, anchorId: string | undefined) {
++    if (anchorId === undefined || !this.rows.some((row) => row.id === anchorId) || this.leaf === anchorId) { this.append(tag); return; }
++    const message = this.row(tag, { parentId: anchorId });
++    const children = this.rows.filter((row) => row.parentId === anchorId);
++    this.rows.push(message);
++    this.frames.push({ kind: "message", message: structuredClone(message) });
++    for (const child of children) this.patch(child.id, { parentId: message.id });
++  }
++  branch(sourceId: string, tag: string) {
++    const source = this.rows.find((row) => row.id === sourceId);
++    if (!source) return;
++    const message = this.row(tag, { parentId: source.parentId ?? null, role: "user" });
++    this.rows.push(message);
++    this.leaf = message.id;
++    this.frames.push({ kind: "message", message: structuredClone(message) });
++    this.frames.push({ kind: "thread", activeLeafId: message.id });
++  }
++  setLeaf(messageId: string) {
++    if (!this.rows.some((row) => row.id === messageId)) return;
++    let current = messageId;
++    for (;;) {
++      const children = this.rows.filter((row) => row.parentId === current);
++      if (!children.length) break;
++      current = children.reduce((a, b) => (b.at >= a.at ? b : a)).id;
++    }
++    this.leaf = current;
++    this.frames.push({ kind: "thread", activeLeafId: current });
++  }
++  path(): string[] {
++    const byId = new Map(this.rows.map((row) => [row.id, row]));
++    const out: string[] = [];
++    for (let at = this.leaf ? byId.get(this.leaf) : undefined; at; at = at.parentId ? byId.get(at.parentId) : undefined) out.push(at.id);
++    return out.reverse();
++  }
++}
++
++function build(ops: Op[]) {
++  const server = new ServerThread();
++  server.append("u");
++  server.append("a");
++  server.mark();
++  const first = server.frames.length;
++  for (const op of ops) {
++    const path = server.path();
++    const at = (index: number) => path[Math.min(index, path.length - 1)];
++    if (op.op === "append") server.append(op.tag);
++    else if (op.op === "insertAfter") server.insertAfter(op.tag, at(op.anchorIndex));
++    else if (op.op === "patch") { const target = server.rows.find((row) => row.id === at(op.target)); if (target) server.patch(target.id, { text: `${target.text}+` }); }
++    else if (op.op === "branch") { const source = server.rows.find((row) => row.id === path[0]); if (source) server.branch(source.id, op.tag); }
++    else if (op.op === "setLeaf") { const target = at(op.target); if (target) server.setLeaf(target); }
++    server.mark();
++  }
++  return { server, frames: server.frames.slice(first), history: server.history.map((boundary) => ({ ...boundary, frames: boundary.frames - first })) };
++}
++
++const tasks = [{ threadId: "A", title: "A", createdAt: 1 }, { threadId: "B", title: "B", createdAt: 2 }];
++const botShowing = (threadId: string, snapshot: { rows: Message[]; leaf: string | null }): Bot => ({
++  id: "bot", threadId, name: "Bot", title: "", description: "", notifications: false, color: "green", unread: false,
++  modelSelection: { instanceId: "default", model: "m" }, approvalMode: "ask", alwaysAllow: [], tasks,
++  messages: structuredClone(snapshot.rows), hasMore: false, activeLeafId: snapshot.leaf,
++}) as never as Bot;
++
++function apply(state: AppState, threadId: string, frame: Frame): AppState {
++  if (frame.kind === "message") return reducer(state, { type: "messageAdded", threadId, message: structuredClone(frame.message) });
++  if (frame.kind === "message.patch") return reducer(state, { type: "messagePatched", threadId, message: structuredClone(frame.message) });
++  return reducer(state, { type: "threadActive", threadId, activeLeafId: frame.activeLeafId });
++}
++const shown = (state: AppState) => visibleMessages(state.bots[0]!).map((message) => message.id);
++
++const SEQUENCES: Array<{ name: string; ops: Op[] }> = [
++  { name: "three attachments in a turn", ops: [{ op: "append", tag: "x" }, { op: "append", tag: "y" }, { op: "append", tag: "z" }] },
++  { name: "a late file inserted under the reply, then more rows", ops: [{ op: "append", tag: "x" }, { op: "insertAfter", tag: "L", anchorIndex: 1 }, { op: "append", tag: "y" }] },
++  { name: "a row, its patch, another row", ops: [{ op: "append", tag: "x" }, { op: "patch", target: 0 }, { op: "append", tag: "y" }] },
++  { name: "the person edits a message, then the bot attaches a file", ops: [{ op: "append", tag: "x" }, { op: "branch", tag: "E" }, { op: "append", tag: "y" }] },
++  { name: "an edit, a branch arrow, then a file", ops: [{ op: "append", tag: "x" }, { op: "branch", tag: "E" }, { op: "setLeaf", target: 1 }, { op: "append", tag: "y" }] },
++  { name: "a late file inserted further back, then two rows", ops: [{ op: "append", tag: "x" }, { op: "append", tag: "y" }, { op: "insertAfter", tag: "L", anchorIndex: 1 }, { op: "append", tag: "z" }] },
++];
++
++function everyInterleaving(run: (sequence: ReturnType<typeof build>, record: (label: string, state: AppState) => void) => number): void {
++  for (const { name, ops } of SEQUENCES) {
++    const sequence = build(ops);
++    const failures: string[] = [];
++    const runs = run(sequence, (label, state) => {
++      const got = shown(state).join(",");
++      const want = sequence.server.path().join(",");
++      if (got !== want) failures.push(`${label}: the chat shows [${got}] but the conversation is [${want}]`);
++    });
++    expect(runs, name).toBeGreaterThan(0);
++    expect(failures, name).toEqual([]);
++  }
++}
++
++describe("rows the server made in order stay on the branch the chat shows, whatever the order the page sees them in", () => {
++  it("when the person clicks the conversation that is already open while the bot keeps adding rows", () => {
++    // The snapshot is read on the server after `s` rows; the stream delivers `b` rows before the reply arrives.
++    everyInterleaving(({ frames, history }, record) => {
++      let runs = 0;
++      for (const boundary of history) {
++        for (let a = 0; a <= boundary.frames; a++) {
++          for (let b = a; b <= frames.length; b++) {
++            runs++;
++            let state: AppState = { ...initialState, bots: [botShowing("A", { rows: history[0]!.rows, leaf: history[0]!.leaf })], selectedId: "bot" };
++            for (let i = 0; i < a; i++) state = apply(state, "A", frames[i]!);
++            state = reducer(state, { type: "switchTask", botId: "bot", threadId: "A" });
++            for (let i = a; i < b; i++) state = apply(state, "A", frames[i]!);
++            state = reducer(state, { type: "taskSwitched", bot: botShowing("A", boundary) });
++            for (let i = b; i < frames.length; i++) state = apply(state, "A", frames[i]!);
++            record(`click on the open conversation after ${a} rows, snapshot at ${boundary.frames}, reply after ${b}`, state);
++          }
++        }
++      }
++      return runs;
++    });
++  });
++
++  it("when the person switches to another conversation while the bot keeps adding rows to it", () => {
++    everyInterleaving(({ frames, history }, record) => {
++      let runs = 0;
++      const open = botShowing("A", { rows: [{ id: "A-root", at: 1, role: "user", kind: "text", text: "A", parentId: null } as Message], leaf: "A-root" });
++      for (const boundary of history) {
++        for (let a = 0; a <= boundary.frames; a++) {
++          for (let b = a; b <= frames.length; b++) {
++            runs++;
++            let state: AppState = { ...initialState, bots: [open], selectedId: "bot" };
++            for (let i = 0; i < a; i++) state = apply(state, "B", frames[i]!);
++            state = reducer(state, { type: "switchTask", botId: "bot", threadId: "B" });
++            for (let i = a; i < b; i++) state = apply(state, "B", frames[i]!);
++            state = reducer(state, { type: "taskSwitched", bot: botShowing("B", boundary) });
++            for (let i = b; i < frames.length; i++) state = apply(state, "B", frames[i]!);
++            record(`switch after ${a} rows, snapshot at ${boundary.frames}, reply after ${b}`, state);
++          }
++        }
++      }
++      return runs;
++    });
++  });
++
++  it("when the page loads a snapshot while frames are queued behind it and replayed over it", () => {
++    // Frames received while the snapshot is read are applied after it, including ones it already holds.
++    everyInterleaving(({ frames, history }, record) => {
++      let runs = 0;
++      for (const boundary of history) {
++        for (let a = 0; a <= boundary.frames; a++) {
++          runs++;
++          let state: AppState = { ...initialState, bots: [botShowing("A", { rows: history[0]!.rows, leaf: history[0]!.leaf })], selectedId: "bot" };
++          for (let i = 0; i < a; i++) state = apply(state, "A", frames[i]!);
++          state = reducer(state, { type: "hydrate", bots: [botShowing("A", boundary)], groups: [], computerControl: {} });
++          for (let i = a; i < frames.length; i++) state = apply(state, "A", frames[i]!);
++          record(`snapshot at ${boundary.frames}, frames queued from ${a}`, state);
++        }
++      }
++      return runs;
++    });
++  });
++
++  it.each(["A", "B"])("when a fleet snapshot lands while a click on conversation %s (A is the open one) still waits for its answer", (clicked) => {
++    // The click is answered from what the server had at `read`, the fleet snapshot from what it had at `fleet`: it shows the
++    // clicked conversation when the server had dealt with the click by then. Frames received while the fleet snapshot is
++    // read are applied after it. The answer comes last, after `c` rows.
++    const open = { rows: [{ id: "A-root", at: 1, role: "user", kind: "text", text: "A", parentId: null } as Message], leaf: "A-root" };
++    everyInterleaving(({ frames, history }, record) => {
++      let runs = 0;
++      for (const read of history) for (const fleet of history) {
++        for (let a = 0; a <= Math.min(read.frames, fleet.frames); a++) for (let b = a; b <= fleet.frames; b++) for (let c = b; c <= frames.length; c++) {
++          runs++;
++          const before = clicked === "A" ? botShowing("A", { rows: history[0]!.rows, leaf: history[0]!.leaf }) : botShowing("A", open);
++          let state: AppState = { ...initialState, bots: [before], selectedId: "bot" };
++          for (let i = 0; i < a; i++) state = apply(state, clicked, frames[i]!);
++          state = reducer(state, { type: "switchTask", botId: "bot", threadId: clicked });
++          for (let i = a; i < b; i++) state = apply(state, clicked, frames[i]!);
++          const shows = clicked === "A" || fleet.frames >= read.frames ? botShowing(clicked, fleet) : botShowing("A", open);
++          state = reducer(state, { type: "hydrate", bots: [shows], groups: [], computerControl: {} });
++          for (let i = b; i < c; i++) state = apply(state, clicked, frames[i]!);
++          state = reducer(state, { type: "taskSwitched", bot: botShowing(clicked, read) });
++          for (let i = c; i < frames.length; i++) state = apply(state, clicked, frames[i]!);
++          record(`click after ${a} rows, read at ${read.frames}, fleet snapshot of ${fleet.frames} after ${b}, answer after ${c}`, state);
++        }
++      }
++      return runs;
++    });
++  });
++});
++
++describe("rows held before their parent", () => {
++  const start = (): AppState => ({
++    ...initialState, selectedId: "bot",
++    bots: [botShowing("A", { rows: [
++      { id: "u1", at: 1, role: "user", kind: "text", text: "u", parentId: null } as Message,
++      { id: "a2", at: 2, parentId: "u1", role: "bot", kind: "text", text: "a" } as Message,
++    ], leaf: "a2" })],
++  });
++  const file = (id: string, parentId: string, at: number): Message => ({ id, at, parentId, role: "bot", kind: "text", text: "", attachments: [{ kind: "file", path: `/files/${id}`, name: id, mime: "text/plain" }] } as Message);
++  const added = (state: AppState, message: Message) => reducer(state, { type: "messageAdded", threadId: "A", message });
++
++  it("joins the branch as soon as the row it hangs from is added", () => {
++    let state = start();
++    state = added(state, file("z5", "y4", 5));
++    state = added(state, file("y4", "x3", 4));
++    expect(shown(state)).toEqual(["u1", "a2"]);
++    expect(state.bots[0]!.messages.map((message) => message.id)).toEqual(["u1", "a2", "z5", "y4"]);
++    state = added(state, file("x3", "a2", 3));
++    expect(shown(state)).toEqual(["u1", "a2", "x3", "y4", "z5"]);
++    expect(state.bots[0]!.activeLeafId).toBe("z5");
++  });
++
++  it("never moves the leaf for a row that hangs from an earlier row on the branch", () => {
++    const state = added(added(start(), file("x3", "a2", 3)), file("shot", "u1", 4));
++    expect(shown(state)).toEqual(["u1", "a2", "x3"]);
++    expect(state.bots[0]!.messages.map((message) => message.id)).toContain("shot");
++  });
++
++  it("follows the newest of two rows that hang from the same parent, as the branch arrows do", () => {
++    let state = start();
++    state = added(state, file("old", "x3", 4));
++    state = added(state, file("new", "x3", 5));
++    state = added(state, file("x3", "a2", 3));
++    expect(state.bots[0]!.activeLeafId).toBe("new");
++  });
++
++  it("joins the branch when the person's own message replaces its optimistic copy after rows that hang from it", () => {
++    let state = reducer(start(), { type: "send", botId: "bot", threadId: "A", text: "hello", sendId: "s1" });
++    expect(state.bots[0]!.activeLeafId).toBe("optimistic-s1");
++    state = added(state, file("y4", "U3", 4));
++    state = added(state, { id: "U3", at: 3, parentId: "a2", role: "user", kind: "text", text: "hello", sendId: "s1" } as Message);
++    expect(shown(state)).toEqual(["u1", "a2", "U3", "y4"]);
++  });
++
++  it("joins the branch when the person's own message replaces its optimistic copy after the leaf moved to the row it hangs from", () => {
++    let state = reducer(start(), { type: "send", botId: "bot", threadId: "A", text: "hello", sendId: "s1" });
++    state = added(state, file("side", "u1", 3));
++    state = reducer(state, { type: "threadActive", threadId: "A", activeLeafId: "side" });
++    expect(state.bots[0]!.activeLeafId).toBe("side");
++    state = added(state, { id: "U4", at: 4, parentId: "side", role: "user", kind: "text", text: "hello", sendId: "s1" } as Message);
++    state = added(state, file("r5", "U4", 5));
++    expect(shown(state)).toEqual(["u1", "side", "U4", "r5"]);
++  });
++
++  it("stays on the tip when a stale thread frame names a row that already has rows below it", () => {
++    let state = start();
++    state = added(state, file("x3", "a2", 3));
++    state = added(state, file("y4", "x3", 4));
++    state = reducer(state, { type: "threadActive", threadId: "A", activeLeafId: "x3" });
++    expect(shown(state)).toEqual(["u1", "a2", "x3", "y4"]);
++  });
++});
++
++it("keeps a row that was added while the click waited when the fleet snapshot leaves the click its conversation", () => {
++  const history = { rows: [
++    { id: "u1", at: 1, role: "user", kind: "text", text: "u", parentId: null } as Message,
++    { id: "a2", at: 2, parentId: "u1", role: "bot", kind: "text", text: "a" } as Message,
++  ], leaf: "a2" };
++  const row = (id: string, parentId: string, at: number) => ({ id, at, parentId, role: "bot", kind: "text", text: id } as Message);
++  const added = (state: AppState, message: Message) => reducer(state, { type: "messageAdded", threadId: "A", message });
++  let state: AppState = { ...initialState, selectedId: "bot", bots: [botShowing("A", history)], backgroundThreadEvents: { B: [{ type: "messageAdded", threadId: "B", message: row("b1", "b0", 1) }] } };
++  state = reducer(state, { type: "switchTask", botId: "bot", threadId: "A" });
++  state = added(state, row("x3", "a2", 3));
++  // The click came after the fleet was asked for, so the snapshot leaves the conversation alone and the click still waits.
++  state = reducer(state, { type: "hydrate", bots: [botShowing("A", history)], groups: [], computerControl: {}, preserveNavigation: true, navigationSince: {} });
++  expect(state.bots[0]!.switchingTo).toBe("A");
++  expect(Object.keys(state.backgroundThreadEvents)).toEqual(["A"]);
++  state = added(state, row("y4", "x3", 4));
++  state = reducer(state, { type: "taskSwitched", bot: botShowing("A", history) });
++  state = added(state, row("z5", "y4", 5));
++  expect(shown(state)).toEqual(["u1", "a2", "x3", "y4", "z5"]);
++});
++
++describe("a thread frame that arrives while a click waits for its answer", () => {
++  const row = (id: string, parentId: string | null, at: number) => ({ id, at, parentId, role: "bot", kind: "text", text: id } as Message);
++  // An old branch r2-r3 and a newer one e4-e8, both from r1. The chat shows the newer one, and someone steps the arrow back to r3.
++  const rows = [row("r1", null, 1), row("r2", "r1", 2), row("r3", "r2", 3), row("e4", "r1", 4), row("e5", "e4", 5), row("e6", "e5", 6), row("e7", "e6", 7), row("e8", "e7", 8)];
++  const waiting = () => reducer({ ...initialState, selectedId: "bot", bots: [botShowing("A", { rows, leaf: "e8" })] }, { type: "switchTask", botId: "bot", threadId: "A" });
++  const steppedBack = { type: "threadActive", threadId: "A", activeLeafId: "r3" } as const;
++
++  it("is left out when the answer is newer, whose rows need not reach back to the one it names", () => {
++    const r9 = row("r9", "r3", 9);
++    const state = reducer(reducer(waiting(), steppedBack), { type: "messageAdded", threadId: "A", message: r9 });
++    expect(shown(state)).toEqual(["r1", "r2", "r3", "r9"]);
++    const answered = reducer(state, { type: "taskSwitched", bot: { ...botShowing("A", { rows: [...rows, r9].slice(-5), leaf: "r9" }), hasMore: true } });
++    expect(answered.bots[0]!.activeLeafId).toBe("r9");
++    expect(shown(answered)).toEqual(["r9"]);
++  });
++
++  it("is applied when the answer is older, also after a row the page held already is delivered again", () => {
++    const state = reducer(reducer(waiting(), steppedBack), { type: "messageAdded", threadId: "A", message: rows[7]! });
++    expect(state.backgroundThreadEvents.A).toEqual([steppedBack]);
++    const answered = reducer(state, { type: "taskSwitched", bot: botShowing("A", { rows, leaf: "e8" }) });
++    expect(shown(answered)).toEqual(["r1", "r2", "r3"]);
++  });
++});
++
++class FixtureEventSource {
++  static opened: FixtureEventSource[] = [];
++  onopen: (() => void) | null = null;
++  onerror: (() => void) | null = null;
++  onmessage: ((event: { data: string; lastEventId?: string }) => void) | null = null;
++  constructor(readonly url: string) { FixtureEventSource.opened.push(this); }
++  close() {}
++  send(frame: object, id?: string) { this.onmessage?.({ data: JSON.stringify(frame), lastEventId: id }); }
++}
++
++describe("a click on the open conversation, through the provider", () => {
++  let root: Root;
++  let host: HTMLDivElement;
++  let dispatch: Dispatch<Action>;
++  let seen: AppState;
++  function Probe() {
++    const store = useStore();
++    dispatch = store.dispatch;
++    seen = store.state;
++    return null;
++  }
++  const settle = async () => { for (let i = 0; i < 6; i++) await new Promise((resolve) => setTimeout(resolve, 0)); };
++  const ok = (body: unknown) => Promise.resolve(new Response(JSON.stringify(body)));
++
++  afterEach(() => {
++    flushSync(() => root.unmount());
++    host.remove();
++    FixtureEventSource.opened = [];
++    vi.unstubAllGlobals();
++  });
++
++  it("keeps the files the bot attaches while the page waits for the re-read of the conversation", async () => {
++    const open = botShowing("A", { rows: [
++      { id: "u1", at: 1, role: "user", kind: "text", text: "u", parentId: null } as Message,
++      { id: "a2", at: 2, parentId: "u1", role: "bot", kind: "text", text: "a" } as Message,
++    ], leaf: "a2" });
++    const file = (id: string, parentId: string, at: number): Message => ({ id, at, parentId, role: "bot", kind: "text", text: "", attachments: [{ kind: "file", path: `/files/${id}`, name: id, mime: "text/plain" }] } as Message);
++    let answerReread!: (response: Response) => void;
++    const reread = new Promise<Response>((resolve) => { answerReread = resolve; });
++    const requests: string[] = [];
++    vi.stubGlobal("EventSource", FixtureEventSource);
++    vi.stubGlobal("fetch", (path: string, init?: RequestInit) => {
++      requests.push(`${init?.method ?? "GET"} ${path}`);
++      if (path.startsWith("/api/bots?")) return ok({ bots: [open], groups: [] });
++      if (path.startsWith("/api/bots/bot/tasks/A")) return reread;
++      return ok({ instances: [], routines: [], runs: [], webhooks: [], attempts: [] });
++    });
++    host = document.createElement("div");
++    document.body.append(host);
++    root = createRoot(host);
++    flushSync(() => root.render(createElement(StoreProvider, null, createElement(Probe))));
++    const stream = () => FixtureEventSource.opened[0]!;
++    let cursor = 0;
++    const send = async (frame: ServerFrame) => { stream().send(frame, `run:${++cursor}`); await settle(); };
++    stream().send({ kind: "hello", resumed: false, cursor: "run:0" });
++    await settle();
++    expect(shown(seen)).toEqual(["u1", "a2"]);
++
++    await send({ kind: "message", threadId: "A", message: file("x3", "a2", 3) } as ServerFrame);
++    expect(shown(seen)).toEqual(["u1", "a2", "x3"]);
++
++    // The server reads the conversation up to x3 and the reply is slow.
++    flushSync(() => dispatch({ type: "switchTask", botId: "bot", threadId: "A" }));
++    await vi.waitFor(() => expect(requests).toContain("POST /api/bots/bot/tasks/A?messages=80"));
++    await send({ kind: "message", threadId: "A", message: file("y4", "x3", 4) } as ServerFrame);
++    await send({ kind: "message", threadId: "A", message: file("z5", "y4", 5) } as ServerFrame);
++    expect(shown(seen)).toEqual(["u1", "a2", "x3", "y4", "z5"]);
++
++    answerReread(new Response(JSON.stringify({ bot: botShowing("A", { rows: [open.messages[0]!, open.messages[1]!, file("x3", "a2", 3)], leaf: "x3" }) })));
++    await settle();
++    expect(shown(seen)).toEqual(["u1", "a2", "x3", "y4", "z5"]);
++
++    await send({ kind: "message", threadId: "A", message: file("w6", "z5", 6) } as ServerFrame);
++    expect(shown(seen)).toEqual(["u1", "a2", "x3", "y4", "z5", "w6"]);
++    expect(seen.bots[0]!.switchingTo).toBeUndefined();
++  });
++});
++
++describe("the rows a click on the open conversation keeps while it waits", () => {
++  const open = (): AppState => ({
++    ...initialState, selectedId: "bot",
++    bots: [botShowing("A", { rows: [{ id: "u1", at: 1, role: "user", kind: "text", text: "u", parentId: null } as Message], leaf: "u1" })],
++  });
++  const row = (id: string, parentId: string | null, at: number): Message => ({ id, at, parentId, role: "bot", kind: "text", text: id } as Message);
++
++  it("are let go when the read fails, so a later snapshot is not replayed under old frames", () => {
++    let state = reducer(open(), { type: "switchTask", botId: "bot", threadId: "A" });
++    state = reducer(state, { type: "messageAdded", threadId: "A", message: row("x2", "u1", 2) });
++    expect(state.backgroundThreadEvents.A).toHaveLength(1);
++    state = reducer(state, { type: "switchTaskFailed", botId: "bot", threadId: "A" });
++    expect(state.backgroundThreadEvents.A).toBeUndefined();
++    expect(state.bots[0]!.switchingTo).toBeUndefined();
++    expect(shown(state)).toEqual(["u1", "x2"]);
++  });
++
++  it("are let go when the page moves to another conversation", () => {
++    let state = reducer(open(), { type: "switchTask", botId: "bot", threadId: "A" });
++    state = reducer(state, { type: "messageAdded", threadId: "A", message: row("x2", "u1", 2) });
++    expect(state.backgroundThreadEvents.A).toHaveLength(1);
++    state = reducer(state, { type: "switchTask", botId: "bot", threadId: "B" });
++    state = reducer(state, { type: "taskSwitched", bot: botShowing("B", { rows: [row("b1", null, 1)], leaf: "b1" }) });
++    expect(state.backgroundThreadEvents.A).toBeUndefined();
++    expect(state.bots[0]!.threadId).toBe("B");
++  });
++
++  it("are kept only for the conversation being re-read", () => {
++    let state = reducer(open(), { type: "messageAdded", threadId: "A", message: row("x2", "u1", 2) });
++    expect(state.backgroundThreadEvents.A).toBeUndefined();
++    state = reducer(state, { type: "switchTask", botId: "bot", threadId: "B" });
++    state = reducer(state, { type: "messageAdded", threadId: "A", message: row("y3", "x2", 3) });
++    expect(state.backgroundThreadEvents.A).toBeUndefined();
++    expect(shown(state)).toEqual(["u1", "x2", "y3"]);
++  });
++});
+diff --git a/src/state/store.tsx b/src/state/store.tsx
+index 61b6c6a..42bc5ec 100644
+--- a/src/state/store.tsx
++++ b/src/state/store.tsx
+@@ -21,6 +21,7 @@ import { optimisticMessageId, optimisticUserMessage, sendArrived, sendReconciled
+ import { patchedGroups, roomAnswers, snapshotPatch } from "./room-frames";
+ import { savedStateAction, type SavedOwner, type SavedSnapshot } from "./saved-state";
+ import { keepBotNavigation, keepGroupNavigation, navigatedSince, visibleMessages } from "./snapshot-navigation";
++import { answerOverHeldRows, dropRecordedFrames, followLeaf, framesClicksWaitFor, framesOverAnswer, recordFrameDuringReread } from "./leaf-follow";
+ export { visibleMessages } from "./snapshot-navigation";
+ export { awayFromMainThread, botOpensTo, markedThread, openBot, openBotRow, openBotThread, openRoomThread, openThread, visibleNotificationThread, type ThreadTarget } from "./thread-navigation";
+ import type { TurnDigest } from "../../shared/digest";
+@@ -865,6 +866,7 @@ export function reducer(state: AppState, action: Action): AppState {
+         ? bumpThreadUpdatedAt(buffered, action.threadId, action.message.at, true, action.message.turnCompletedAt ?? action.message.at)
+         : action.type === "messageAdded" ? bumpThreadUpdatedAt(buffered, action.threadId, action.message.at) : buffered;
+     }
++    state = recordFrameDuringReread(state, action);
+   }
+   if (isNotificationFeedAction(action)) return { ...state, notifications: reduceNotificationFeed(state.notifications, action) };
+   switch (action.type) {
+@@ -898,6 +900,7 @@ export function reducer(state: AppState, action: Action): AppState {
+         transcriptGeneration: {},
+         modelVariantSessions: {},
+       };
++      hydrated.backgroundThreadEvents = framesClicksWaitFor(state.backgroundThreadEvents, hydrated.bots);
+       const held = [...hydrated.bots, ...hydrated.groups].find((owner) => owner.threadId === state.unreadDivider?.threadId);
+       if (held) hydrated.unreadDivider = placeUnreadDivider(state.unreadDivider, held.threadId, visibleMessages(held), Boolean(held.hasMore));
+       return reconcileSnapshotQueues(
+@@ -1202,20 +1205,17 @@ export function reducer(state: AppState, action: Action): AppState {
+         ? bot.messages.findIndex((message) => message.id === optimisticId)
+         : -1;
+       if (optimisticIndex >= 0) {
+-        return updateBot(stamped, bot.id, (current) => ({
+-          ...current,
+-          messages: current.messages.map((message, index) =>
+-            index === optimisticIndex ? action.message : message
+-          ),
+-          activeLeafId: current.activeLeafId === optimisticId
+-            ? action.message.id
+-            : current.activeLeafId,
+-        }));
++        return updateBot(stamped, bot.id, (current) => {
++          const messages = current.messages.map((message, index) => index === optimisticIndex ? action.message : message);
++          const adoptsLeaf = current.activeLeafId === optimisticId || (action.message.parentId ?? null) === (current.activeLeafId ?? null);
++          return { ...current, messages, activeLeafId: adoptsLeaf ? followLeaf(messages, action.message.id) : current.activeLeafId };
++        });
+       }
+       const next = updateBot(stamped, bot.id, (b) => {
+         // A message parented off the leaf is a late chain-insert; the leaf stays put.
+         const adoptsLeaf = (action.message.parentId ?? null) === (b.activeLeafId ?? null);
+-        return { ...b, messages: [...b.messages, action.message], activeLeafId: adoptsLeaf ? action.message.id : b.activeLeafId };
++        const messages = [...b.messages, action.message];
++        return { ...b, messages, activeLeafId: adoptsLeaf ? followLeaf(messages, action.message.id) : b.activeLeafId };
+       });
+       const motion =
+         action.message.role === "user" && action.message.kind === "text" && Boolean(action.message.queueId)
+@@ -1555,7 +1555,7 @@ export function reducer(state: AppState, action: Action): AppState {
+       if (!bot) return state;
+       return updateBot(bumpTranscriptGeneration(state, action.threadId), bot.id, (b) => ({
+         ...b,
+-        activeLeafId: action.activeLeafId,
++        activeLeafId: followLeaf(b.messages, action.activeLeafId),
+       }));
+     }
+     case "switchBranch": {
+@@ -1683,8 +1683,11 @@ export function reducer(state: AppState, action: Action): AppState {
+       return updateBot({ ...closeTrayUnlessShown(state, action.botId, action.threadId), backgroundThreadEvents, selectedId: action.botId, forkPanel: null, activeView: "chat", revealThread: { threadId: action.threadId, nonce: (state.revealThread?.nonce ?? 0) + 1 } }, action.botId,
+         (bot) => ({ ...bot, switchingTo: action.threadId }));
+     }
+-    case "switchTaskFailed":
+-      return updateBot(state, action.botId, (bot) => bot.switchingTo === action.threadId ? { ...bot, switchingTo: undefined } : bot);
++    case "switchTaskFailed": {
++      const rereading = state.bots.some((bot) => bot.id === action.botId && bot.threadId === action.threadId && bot.switchingTo === action.threadId);
++      const settled = updateBot(state, action.botId, (bot) => bot.switchingTo === action.threadId ? { ...bot, switchingTo: undefined } : bot);
++      return rereading ? dropRecordedFrames(settled, action.threadId) : settled;
++    }
+     case "renameTask":
+       return updateBot(state, action.botId, (bot) => ({
+         ...bot,
+@@ -1702,20 +1705,20 @@ export function reducer(state: AppState, action: Action): AppState {
+       if (!action.dm) return patchGroupTask(state, action.groupId, action.threadId, { turnTimeoutMinutes: action.minutes ?? undefined });
+       return { ...state, groups: state.groups.map((group) => group.id === action.groupId ? { ...group, turnTimeoutMinutes: action.minutes ?? undefined } : group) };
+     case "taskSwitched": {
++      const before = state.bots.find((bot) => bot.id === action.bot.id), answer = answerOverHeldRows(action.bot, before);
+       let switched = updateBot(bumpTranscriptGeneration(state, action.bot.threadId), action.bot.id, (bot) => ({
+         ...bot,
+-        ...action.bot,
++        ...answer,
+         computer: action.bot.computer,
+         toolScope: action.bot.toolScope, managedSections: action.bot.managedSections,
+         vpsAlias: action.bot.vpsAlias, liveVoice: action.bot.liveVoice,
+-        messages: action.bot.messages ?? [],
+-        hasMore: action.bot.hasMore,
++        messages: answer.messages ?? [],
++        hasMore: answer.hasMore,
+         awaitingThreadSnapshot: false,
+         switchingTo: undefined,
+       }));
+-      for (const frame of state.backgroundThreadEvents[action.bot.threadId] ?? []) switched = reducer(switched, frame);
+-      const { [action.bot.threadId]: _settled, ...backgroundThreadEvents } = switched.backgroundThreadEvents;
+-      switched = { ...switched, backgroundThreadEvents };
++      for (const frame of framesOverAnswer(state.backgroundThreadEvents[action.bot.threadId] ?? [], action.bot.messages ?? [])) switched = reducer(switched, frame);
++      switched = dropRecordedFrames(dropRecordedFrames(switched, action.bot.threadId), before?.threadId);
+       const opened = switched.bots.find((bot) => bot.id === action.bot.id);
+       if (opened && opened.id === switched.selectedId) {
+         switched = { ...switched, unreadDivider: openedUnreadDivider(switched, opened.threadId, threadOpensUnread(opened), visibleMessages(opened), threadReadCursor(opened), opened.hasMore) };
