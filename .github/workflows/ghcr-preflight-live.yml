@@ -12,26 +12,30 @@ permissions:
   packages: write
 jobs:
   probe:
-    name: preflight for ${{ matrix.arch }}-woowtechbot
+    name: preflight ${{ matrix.mode }} for ${{ matrix.arch }}-woowtechbot
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     strategy:
       fail-fast: false
       matrix:
-        arch: [amd64, aarch64]
+        include:
+          - {arch: amd64, mode: publish}
+          - {arch: amd64, mode: dry-run}
+          - {arch: aarch64, mode: publish}
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-      - name: Run the preflight the way image-publish.yml does (publish mode)
+      - name: Run the preflight the way image-publish.yml does
         env:
           ARCH: ${{ matrix.arch }}
+          MODE: ${{ matrix.mode }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           OWNER_TYPE: ${{ github.event.repository.owner.type }}
         run: |
           set +e
           echo "owner type seen by the workflow: '${OWNER_TYPE}'"
-          python3 -B scripts/check-ghcr-write.py --image "ghcr.io/woowtech/${ARCH}-woowtechbot" --mode publish --owner-type "$OWNER_TYPE"
+          python3 -B scripts/check-ghcr-write.py --image "ghcr.io/woowtech/${ARCH}-woowtechbot" --mode "$MODE" --owner-type "$OWNER_TYPE"
           code=$?
-          echo "preflight exit code for ${ARCH}: ${code}"
+          echo "preflight exit code for ${ARCH} (${MODE}): ${code}"
           exit 0
