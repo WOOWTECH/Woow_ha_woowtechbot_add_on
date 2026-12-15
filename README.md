@@ -82,7 +82,7 @@ Cloudflare 兩個 header 與 `Authorization: Bearer <signin_relay_token>` 分開
 1. `python3 scripts/prepare-source.py --repo /path/to/OpenMausBot` 從固定 commit 匯出 OSS，排除 `enterprise/`，保留 LICENSE、NOTICE，套用品牌與 Ingress 修改。
 2. 將已鎖定的工具素材放入 `toolchain/vendor/`，其內容必須與 `toolchain/locks/SHA256SUMS` 完全一致。素材不放進 Git；目前尚未提供可公開下載的素材發行檔。
 3. `bash scripts/build.sh` 在外部 Docker 依序建立 OSS、完整工具鏈與外掛映像。此腳本不推送映像或發布商店。
-4. `bash scripts/verify-image.sh woowtechbot-candidate:0.1.7-rc.22` 在隔離容器執行完整工具、相容性與啟動檢查；不連模型、郵件或 MCP。建置前及映像驗證會檢查 HA manifest、source lock 與兩個映像版本標籤一致。
+4. `bash scripts/verify-image.sh woowtechbot-candidate:0.1.7-rc.33` 在隔離容器執行完整工具、相容性與啟動檢查；不連模型、郵件或 MCP。建置前及映像驗證會檢查 HA manifest、source lock 與兩個映像版本標籤一致。
 
 `scripts/test-candidate-browser.sh IMAGE OUTPUT_DIR` 和 `scripts/test-candidate-lifecycle.sh IMAGE OUTPUT_DIR` 補驗頁面／瀏覽器串流及資料重啟／冷還原，需先設定 `EXPECTED_IMAGE_ID` 為已記錄的完整 image id。只在外部 builder 執行，使用全新合成資料並自行清除；前者使用模擬 Supervisor 傳輸，兩者均不代表 HA 實機驗收。
 

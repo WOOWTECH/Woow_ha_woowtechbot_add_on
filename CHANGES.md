@@ -2,6 +2,26 @@
 
 Derived from OpenMausBot v0.1.169, commit b832de78c43c8d76e92d6f50fb1a8d33be364480.
 
+- 0.1.7-rc.33 adds three optional settings that PaaS and the Podman edition already have; they take effect
+  after the add-on restarts. server_name is the name the phone apps and the sign-in page show (empty keeps
+  woowtechbot). turns_max_running (1-64) caps the conversation turns that run at the same time (empty keeps
+  OpenMausBot's own choice from the host's memory). timezone (an IANA name such as Asia/Taipei) sets the
+  server's time zone (empty follows Home Assistant's). A name or turn limit that the installation already
+  passes in, as the Podman edition does, still wins, and an invalid value is skipped with a "settings:" line in
+  the log instead of stopping the add-on. The settings page now has English translations for every option
+  and both ports, and "Enable the model output limit gateway" and "Model service URL" gained descriptions.
+  Home Assistant also shows DOCS.md and CHANGELOG.md. It fixes cases where a file the bot attached stayed out
+  of the chat until the page was reloaded: rows that arrive while the conversation is being read again, while
+  the page reconnects, while a forked conversation opens beside the chat, or before the row they hang from,
+  now go back on the branch that the chat shows (patch 0035, which PaaS and Podman are to get as well; the
+  server always had the files).
+  The same patch fixes a chat that could lose messages after the person sent one while the bot was working:
+  the server queues such a message, and what the bot wrote while it was on its way, the message itself and
+  every later reply but the newest stayed hidden. Two messages sent in a row no longer hide the conversation
+  above them, and the version arrows in a forked conversation beside the chat no longer make the chat itself
+  show every version of its messages at once.
+  Everything else is as in rc.32.
+
 - 0.1.7-rc.32 is the first release for both CPUs from one repository: the manifest declares amd64 and
   aarch64 and Home Assistant picks ghcr.io/woowtech/{arch}-woowtechbot for the host. The aarch64 image
   (Raspberry Pi 4/5 and other arm64 hosts) has the same add-on layer and the same document and data tool

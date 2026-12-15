@@ -1,0 +1,106 @@
+name: HA shared patch tests
+# The shared patches bring and change tests of the patched upstream code. They run here on the prepared source, and only
+# when a patch or the way the source is prepared changes, so this check must not be a required one: a pull request that
+# touches none of these paths would wait for it forever.
+# Left out: DocumentFilePreview.browser.test.ts, which needs Chrome; rich-generation.e2e.test.ts and the three
+# server/file-render-*-tests.py, which need the image's renderer tools (verify-image.sh makes every file format with them
+# in the image); scripts/testing/file-artifacts-*, which are run by hand; one case of attachment-zip.test.ts (see there);
+# and server/index.test.ts but for the three cases the patches add or change.
+on:
+  pull_request:
+    paths:
+      - "patches/**"
+      - "frontend/**"
+      - "scripts/prepare-source.py"
+      - "source.lock.json"
+      - ".github/workflows/patch-tests.yml"
+  push:
+    branches: [main]
+    paths:
+      - "patches/**"
+      - "frontend/**"
+      - "scripts/prepare-source.py"
+      - "source.lock.json"
+      - ".github/workflows/patch-tests.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: patch-tests-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  patched-source:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: "24.12.0"
+      - name: Prepare the pinned source with every patch
+        run: |
+          set -euo pipefail
+          source_url=$(python3 -c 'import json; print(json.load(open("source.lock.json"))["upstream_repository"])')
+          source_commit=$(python3 -c 'import json; print(json.load(open("source.lock.json"))["upstream_commit"])')
+          git init .build/unmodified
+          git -C .build/unmodified fetch --depth=1 "$source_url" "$source_commit"
+          python3 scripts/prepare-source.py --repo .build/unmodified
+      - name: Install the locked test dependencies
+        working-directory: .build/upstream
+        env:
+          ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
+          COREPACK_ENABLE_DOWNLOAD_PROMPT: "0"
+        run: |
+          corepack enable
+          pnpm install --frozen-lockfile
+          # The PDF previews read with it; the add-on image brings its own.
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends poppler-utils
+      - name: Test the chat state, with the order live rows reach it
+        working-directory: .build/upstream
+        env:
+          # The add-on's path rewriting reads the page's address, which the tests that run without a page do not have.
+          NODE_OPTIONS: "--import=data:text/javascript,globalThis.location??=new(URL)('http://localhost/')"
+        run: pnpm exec vitest run src/state --maxWorkers=1 --no-file-parallelism
+      - name: Test attachment handling, previews, access and the tool catalog
+        working-directory: .build/upstream
+        # Vitest leaves out a file that is listed and not there, and still succeeds, so "ls" looks for each of them first.
+        run: |
+          files=(
+            server/attachments.test.ts server/bot-attachment.test.ts server/raw-attachment-access.test.ts
+            server/file-copy.test.ts server/file-generation.test.ts server/generation-assets.test.ts
+            server/document-prompt.test.ts server/workspace.test.ts server/bot-access.test.ts
+            server/drivers/agents-call.test.ts server/drivers/agents-proxy.test.ts server/drivers/agents-catalog-wire.test.ts
+            server/drivers/agents-bridge-wire.test.ts server/host/handoff-files.test.ts server/host/handoff-inbox.test.ts
+            server/host/member-uploads.test.ts server/routes/bots-create.test.ts server/routes/me.test.ts
+            server/routes/woowtech-native-push.test.ts src/components/AttachmentPreview.test.ts
+            src/components/DocumentFilePreview.test.ts src/lib/xlsx-preview.test.ts
+          )
+          ls "${files[@]}"
+          pnpm exec vitest run "${files[@]}" --maxWorkers=1 --no-file-parallelism
+      - name: Test ZIP packaging of delivered attachments
+        working-directory: .build/upstream
+        # Patch 0032 removed the binary fixtures that one case reads, so that case cannot run from the patches. A name filter
+        # also succeeds when it matches nothing, so here and in the next step the number of tests that passed is checked.
+        run: |
+          pnpm exec vitest run server/attachment-zip.test.ts --maxWorkers=1 --no-file-parallelism \
+            -t '^(?!.*preserves real PDF)' --reporter=default --reporter=json --outputFile.json="$RUNNER_TEMP/zip.json"
+          jq -e '.numPassedTests >= 9' "$RUNNER_TEMP/zip.json"
+      - name: Test file downloads and the access to document generation over HTTP
+        working-directory: .build/upstream
+        run: |
+          pnpm exec vitest run server/index.test.ts --maxWorkers=1 --no-file-parallelism \
+            -t 'lets a bot attach a file it made|lets a bot send an archive|refuses document generation without an owning capability' \
+            --reporter=default --reporter=json --outputFile.json="$RUNNER_TEMP/index.json"
+          jq -e '.numPassedTests == 3' "$RUNNER_TEMP/index.json"
+      - name: Test a running server (handoff, ZIP, previews and copies, avatars, phone notifications)
+        working-directory: .build/upstream
+        run: |
+          files=(
+            server/handoff-files.e2e.test.ts server/attachment-zip.e2e.test.ts server/file-preview-copy.e2e.test.ts
+            server/avatar-input.e2e.test.ts server/woowtech-android-push.e2e.test.ts
+          )
+          ls "${files[@]}"
+          pnpm exec vitest run "${files[@]}" --maxWorkers=1 --no-file-parallelism

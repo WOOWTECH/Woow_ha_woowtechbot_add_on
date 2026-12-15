@@ -52,6 +52,8 @@ node --check scripts/fixtures/publication-browser.cjs
 python3 -B scripts/test-commercial30-harness.py
 bash -n scripts/build.sh
 bash -n scripts/verify-image.sh
+node --check scripts/file-delivery-smoke.mjs
+python3 -m py_compile scripts/file-generation-smoke.py
 bash -n scripts/test-candidate-browser.sh
 bash -n scripts/test-candidate-lifecycle.sh
 bash -n scripts/test-candidate-pairing.sh
