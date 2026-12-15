@@ -4,9 +4,12 @@
 image-publish.yml builds and verifies a multi-gigabyte image for about ten minutes before it pushes. On 2026-12-08
 both amd64 attempts were refused at that last step ("denied: permission_denied: write_package"): the amd64 package
 was first pushed by hand, is not linked to this repository, and so the workflow's token has no write access to it.
-This asks GHCR the same question first, in seconds. It exchanges the token for a registry token with push scope,
-starts a blob upload (POST /v2/<name>/blobs/uploads/, the first request of every docker push) and cancels it again.
-It never completes an upload and never writes a manifest, so nothing is published and no package version appears.
+This asks GHCR the same question first, in seconds. It exchanges the token for a registry token with push scope and
+starts a blob upload (POST /v2/<name>/blobs/uploads/, the first request of every docker push), then leaves that upload
+alone: GHCR does not support cancelling one (a live run on 2026-12-15 got HTTP 405 for the cancel request), and a
+session that never receives data expires by itself. It never sends data, never completes an upload and never writes a
+manifest, so nothing is published and no package version appears (the package's version list was identical before and
+after that live run).
 
   outcome                    --mode publish          --mode dry-run
   writable (2xx)             exit 0                  exit 0
@@ -17,12 +20,13 @@ It never completes an upload and never writes a manifest, so nothing is publishe
 "Inconclusive" (no answer, 5xx, a status this script does not know) never stops a publish: the publish step itself
 stays the authority, and a probe that misjudged an unusual answer must not become a new reason for a release to fail.
 
-The token is read from GITHUB_TOKEN, sent only to the registry host and never printed; the registry token it is
-exchanged for is masked in the Actions log as well. Redirects are not followed, so a credential cannot be handed to
-another host. Python standard library only.
+The token is read from GITHUB_TOKEN, sent only to the registry host's token endpoint and never printed; the registry
+token it is exchanged for is masked in the Actions log as well, and goes only to the upload endpoint. Redirects are
+not followed, so a credential cannot be handed to another host. Python standard library only.
 """
 import argparse
 import base64
+import http.client
 import json
 import os
 import re
@@ -91,7 +95,7 @@ def call(method, url, headers):
             error.close()
             if error.code < 500 and error.code != 429:
                 return last
-        except (urllib.error.URLError, OSError, ValueError):
+        except (urllib.error.URLError, http.client.HTTPException, OSError, ValueError):
             last = (None, {}, b'')
         if attempt < ATTEMPTS:
             time.sleep(RETRY_DELAY)
@@ -102,8 +106,8 @@ def probe(base, repository_path, actor, token, learn_secret):
     """Ask the registry whether this token may start an upload for the repository.
 
     Returns a dict: outcome ('writable', 'denied' or 'inconclusive'), step (which request decided it), status (HTTP
-    status or None), body (the answer, for a refusal) and cancel (what became of the upload, when writable).
-    learn_secret receives the registry token as soon as there is one, so the caller can mask it.
+    status or None) and body (the answer, for a refusal). learn_secret receives the registry token as soon as there
+    is one, so the caller can mask it.
     """
     basic = base64.b64encode(f'{actor}:{token}'.encode()).decode()
     scope = urllib.parse.quote(f'repository:{repository_path}:push,pull', safe='')
@@ -122,25 +126,13 @@ def probe(base, repository_path, actor, token, learn_secret):
     learn_secret(registry_token)
 
     bearer = {'Authorization': f'Bearer {registry_token}', 'User-Agent': AGENT}
-    status, headers, body = call('POST', f'{base}/v2/{repository_path}/blobs/uploads/', bearer)
+    status, _, body = call('POST', f'{base}/v2/{repository_path}/blobs/uploads/', bearer)
     result = {'step': 'upload request', 'status': status, 'body': body}
     if status in (401, 403):
         return {**result, 'outcome': 'denied'}
     if status is None or not 200 <= status < 300:
         return {**result, 'outcome': 'inconclusive'}
-
-    # Cancel the upload again, but only at a Location on the same registry host: the token goes nowhere else.
-    registry = urllib.parse.urlsplit(base)
-    location = urllib.parse.urljoin(base + '/', headers.get('Location') or '')
-    target = urllib.parse.urlsplit(location)
-    if not headers.get('Location') or (target.scheme, target.netloc) != (registry.scheme, registry.netloc):
-        cancel = 'not cancelled (no usable Location; the unused upload expires by itself)'
-    else:
-        status_cancel, _, _ = call('DELETE', location, bearer)
-        cancel = (f'cancelled (HTTP {status_cancel})' if status_cancel is not None and 200 <= status_cancel < 300 else
-                  f'not cancelled (HTTP {status_cancel if status_cancel is not None else "no answer"}; '
-                  'the unused upload expires by itself)')
-    return {**result, 'outcome': 'writable', 'cancel': cancel}
+    return {**result, 'outcome': 'writable'}
 
 
 def settings_urls(owner, package, owner_type):
@@ -248,10 +240,10 @@ def main(argv=None, env=None, out=None):
 
     if result['outcome'] == 'writable':
         say(f"GHCR write check passed: {args.image} accepts an upload from this workflow's token ({step}: {answered}); "
-            f"upload {result['cancel']}; nothing was published. / GHCR 寫入權限檢查通過：{args.image} 接受這個工作流程的 "
-            'token 開始上傳；上傳已取消或自行失效，沒有發布任何東西。')
+            'the unused upload is left to expire; nothing was published. / GHCR 寫入權限檢查通過：'
+            f'{args.image} 接受這個工作流程的 token 開始上傳；沒有送出任何資料，這個上傳會自己過期，沒有發布任何東西。')
         summarize('GHCR write check: passed', [f'image: `{args.image}`', f'{step}: {answered}',
-                                               f"upload: {result['cancel']}", 'nothing was published'])
+                                               'the unused upload is left to expire', 'nothing was published'])
         return 0
 
     if result['outcome'] == 'inconclusive':

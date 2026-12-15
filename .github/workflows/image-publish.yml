@@ -7,7 +7,7 @@ name: image publish (manual)
 # Before the build, scripts/check-ghcr-write.py asks GHCR whether this workflow's token may write the target package. A
 # package that is not linked to this repository (the amd64 one was first pushed by hand) is refused in seconds instead of
 # after ten minutes of building ("denied: permission_denied: write_package", 2026-12-08). The check only starts a blob
-# upload and cancels it, so it publishes nothing; in a dry run a refusal is a warning and the build still runs.
+# upload and leaves it unused, so it publishes nothing; in a dry run a refusal is a warning and the build still runs.
 on:
   workflow_dispatch:
     inputs:

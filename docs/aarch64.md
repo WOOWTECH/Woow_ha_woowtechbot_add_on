@@ -81,7 +81,7 @@
 - 目標映像由 `config.yaml` 的 `image:` 推出：`ghcr.io/woowtech/aarch64-woowtechbot`；流程會檢查它在 GitHub 擁有者的命名空間內。
 - 標籤規則：**正式標籤**必須等於清單版本（例如 `0.1.7-rc.31`），而且只有完整版可以用；**測試標籤**必須是 `<版本>-test.<n>`（完整版）或 `<版本>-lite-test.<n>`（精簡版），所以測試映像不會被誤認成正式版。其他標籤一律拒絕。
 - 推送前會用跟 `aarch64-image.yml` 相同的流程建置並驗證；推送時加上 `org.opencontainers.image.source` 標籤，讓套件連到這個倉庫。
-- 建置之前（幾秒內）先做**寫入權限預檢**（`scripts/check-ghcr-write.py`）：用工作流程的 `GITHUB_TOKEN` 向 GHCR 換取有 push 範圍的 token，再開始一次 blob 上傳（`POST /v2/<name>/blobs/uploads/`，是 `docker push` 的第一個請求）並立刻取消。它不會完成上傳、不寫 manifest，所以不會發布，也不會留下任何版本。`confirm=PUBLISH` 時被拒絕就在建置前停止，並用繁體中文與英文說明套件設定要怎麼改（見上方的 Manage Actions access）；乾跑時只顯示警告，建置照跑。逾時、5xx 或沒見過的狀態碼視為「無法確定」，不擋發布，由推送步驟決定。單元測試用本機假的 GHCR 驗證各種回應，已接進 `scripts/check.sh`。
+- 建置之前（幾秒內）先做**寫入權限預檢**（`scripts/check-ghcr-write.py`）：用工作流程的 `GITHUB_TOKEN` 向 GHCR 換取有 push 範圍的 token，再開始一次 blob 上傳（`POST /v2/<name>/blobs/uploads/`，是 `docker push` 的第一個請求）就放著不管：GHCR 不支援取消上傳（2026-12-15 實測回 HTTP 405），沒收到資料的上傳會自己過期。它不送資料、不完成上傳、不寫 manifest，所以不會發布；那次實測前後，兩個套件的版本清單完全相同（沒有新增或變動任何版本）。`confirm=PUBLISH` 時被拒絕就在建置前停止，並用繁體中文與英文說明套件設定要怎麼改（見上方的 Manage Actions access）；乾跑時只顯示警告，建置照跑。逾時、5xx 或沒見過的狀態碼視為「無法確定」，不擋發布，由推送步驟決定。單元測試用本機假的 GHCR 驗證各種回應，已接進 `scripts/check.sh`。
 - **已發布的測試映像**（2026-12-07；套件 `aarch64-woowtechbot` 起初是私有，擁有者當天在 GitHub 網頁改成**公開**。GitHub 沒有改套件可見度的 API，只能在網頁設定頁按。公開後用不帶任何憑證的請求核對過：兩個標籤的摘要與下列相同，並實際下載設定檔與最小的一層，雜湊都核對無誤；套件連到本倉庫，其餘 174 個容器套件的可見度沒有變）：
   - `ghcr.io/woowtech/aarch64-woowtechbot:0.1.7-rc.31-test.1`：完整版，`sha256:11f59d79ed0e3dfb1c9d40cb4c2c3f2d21459919e5f65d668a7c82253b892ea6`，壓縮 2.65 GB。
   - `ghcr.io/woowtech/aarch64-woowtechbot:0.1.7-rc.31-lite-test.1`：精簡版，`sha256:47c4e62f72c9309169416a3cb5e94e74f9c83449eb698c8cd68879b7d72b70a7`，壓縮 0.88 GB。
