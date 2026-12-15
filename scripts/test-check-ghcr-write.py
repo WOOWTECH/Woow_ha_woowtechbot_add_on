@@ -17,7 +17,7 @@ spec = importlib.util.spec_from_file_location('check_ghcr_write', ROOT / 'script
 check = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(check)
 
-GITHUB_TOKEN = 'ghs_TESTONLYworkflowTOKEN0123456789'
+GITHUB_TOKEN = 'workflow-token-TESTONLY-0123456789abcdef'
 REGISTRY_TOKEN = 'registry-bearer-TESTONLY-9876543210'
 LOCATION = '/v2/owner/name/blobs/uploads/0f1e2d3c?_state=abc'
 DENIED_WRITE = {'errors': [{'code': 'DENIED', 'message': 'permission_denied: write_package'}]}
