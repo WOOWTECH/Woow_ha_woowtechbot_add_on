@@ -1,0 +1,37 @@
+name: ghcr preflight live check (throwaway branch, never merge)
+# Runs scripts/check-ghcr-write.py with this workflow's own GITHUB_TOKEN against the two real GHCR packages, to see how
+# GHCR answers. It only starts a blob upload and cancels it; it never publishes. This file exists only on the throwaway
+# branch ci/ghcr-preflight-live-20261215. It runs on an x86 runner; no aarch64 workflow is involved (aarch64 is only
+# the name of one of the two packages).
+on:
+  push:
+    branches:
+      - 'ci/ghcr-preflight-live-20261215'
+permissions:
+  contents: read
+  packages: write
+jobs:
+  probe:
+    name: preflight for ${{ matrix.arch }}-woowtechbot
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [amd64, aarch64]
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Run the preflight the way image-publish.yml does (publish mode)
+        env:
+          ARCH: ${{ matrix.arch }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          OWNER_TYPE: ${{ github.event.repository.owner.type }}
+        run: |
+          set +e
+          echo "owner type seen by the workflow: '${OWNER_TYPE}'"
+          python3 -B scripts/check-ghcr-write.py --image "ghcr.io/woowtech/${ARCH}-woowtechbot" --mode publish --owner-type "$OWNER_TYPE"
+          code=$?
+          echo "preflight exit code for ${ARCH}: ${code}"
+          exit 0
