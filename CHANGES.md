@@ -2,6 +2,12 @@
 
 Derived from OpenMausBot v0.1.169, commit b832de78c43c8d76e92d6f50fb1a8d33be364480.
 
+- Next version (not published): a backup job outside the server can hold the server's maintenance gate.
+  POST /api/workspace-backup/hold refuses new work for 5 to 600 seconds and is granted only while no bot is
+  working; DELETE gives the server back, and so does the end of that time or a restart. Only whoever may export a
+  backup may use it. Nothing in the add-on calls it: it is there for the Podman edition, whose image is built from
+  this one, so that its nightly backup does not cut a bot off in the middle of an answer (patch 0036).
+
 - 0.1.7-rc.33 adds three optional settings that PaaS and the Podman edition already have; they take effect
   after the add-on restarts. server_name is the name the phone apps and the sign-in page show (empty keeps
   woowtechbot). turns_max_running (1-64) caps the conversation turns that run at the same time (empty keeps

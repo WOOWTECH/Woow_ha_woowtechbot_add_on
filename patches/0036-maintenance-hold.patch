@@ -1,0 +1,896 @@
+diff --git a/docs/backup-hold.md b/docs/backup-hold.md
+new file mode 100644
+index 0000000..ccc24e0
+--- /dev/null
++++ b/docs/backup-hold.md
+@@ -0,0 +1,75 @@
++# Holding the workspace still for a backup made outside the server
++
++A backup job that lives outside the server (a script on the host that stops the container, a job that snapshots the
++volume) needs the workspace idle until it has done its one step. Export already has the gate for that, but only for the
++length of its own request. A **hold** keeps the same gate shut after its request is answered, until the caller
++releases it or its time runs out.
++
++The gate is the one Export and restore use: it is taken only when no bot, routine, sign-in or computer action is
++working and no other request is in flight, and it never interrupts a turn to get the workspace. While it is shut every
++counted `/api/*` request answers `503`, a new turn, webhook or chat-app poll is refused, and the schedules stop. Nothing
++is written to disk by the hold itself: it lives in the server's memory, so a crash, a restart or a stop signal ends it.
++
++## Requests
++
++All of them are for an administrator, exactly as Export is. The lease id is in the bodies, never in a URL.
++
++| Request | Answer |
++|---|---|
++| `POST /api/workspace-backup/hold` with `{"ttlSeconds": 120}` (optional) | `200` `{"held":true,"leaseId":"…","expiresAt":"2026-12-15T08:02:00.000Z","ttlSeconds":120}` as soon as the gate is shut |
++| | `409` the workspace is busy, another hold is active (with its end), or an export or restore is running |
++| | `503` a restored workspace waits for its restart |
++| | `400` a length outside the limits, or a field it does not know |
++| | `403` not an administrator; `404` a server without holds |
++| `DELETE /api/workspace-backup/hold` with `{"leaseId": "…"}` | `200` `{"released":true}` once everything is open again; `404` for an id that is not the active hold's |
++| `GET /api/workspace-backup/status` | gains `"hold": {"expiresAt": "…"}` while a hold is active, and never the id |
++
++`ttlSeconds` is a whole number from 5 to 600 and defaults to 120. The default leaves a caller room to send its stop or
++request its snapshot through a slow API, and bounds the harm of a caller that dies without releasing to two minutes of
++`503`. The ceiling is ten minutes: a snapshot of a large volume fits, anything longer is a maintenance window and should
++be an export. The floor stops a typo from granting a hold that ends before the caller's next request. The time runs
++from the moment the gate is shut, which can follow the request by the seconds the flush takes: allow a minute for the call.
++
++There is one holder. The id is chosen by the server and is the only thing that releases the hold, so a stale release
++from an earlier hold never ends a later one. A caller that hangs up before the hold is granted does not get one.
++
++## What keeps answering, and what keeps running
++
++Answers during a hold, measured on a server started from source: `/api/health` `200`, `/api/events` `200`,
++`GET /api/workspace-backup/status` `200`, `GET /api/auth/sessions` `200`, the webhook listener's `/health` `200`;
++`/api/bots`, `/api/auth/session`, `POST /api/bots/<id>/messages`, `/api/move/freeze` and `/hooks/<id>` answer `503`,
++and a refused message is not kept in the conversation. A container health check on `/api/health` therefore keeps passing.
++
++A hold is for stopping the service or taking a snapshot, not for copying files from a live server. The gate pauses the
++routines, calendar calls, waits, watchdog and memory upkeep and flushes the logs and databases, but a few timers go on
++(the engine version check, the proactive timer, the thread-log sweep, the decision-log pruning) and live calls and
++meetings are not part of "idle". In a 40 s watch of an idle fixture no file under the data folder changed during a
++hold; another run saw `providers/engine-updates.json` rewritten. A volume snapshot taken during a hold is
++crash-consistent, as at a power cut. A copy made after the process has ended is complete, as long as the `-wal` files
++go with their databases.
++
++## Using it
++
++A cold copy, with the container stopped:
++
++1. `POST …/hold`. Anything but `200` means do not stop: `409` is "try later", `503` means a restore is staged (the next
++   start would install it unattended), `404` means this server has no holds and must not be stopped for a copy.
++2. Check that `expiresAt` is still ahead by more than the stop takes, then stop the service. The stop signal ends the
++   server inside its normal shutdown time and the hold ends with it. No turn was running, so none is cut: without
++   the hold, a turn running at the signal is resumed after the next start ("Resuming after a restart").
++3. Copy the volume, start the service.
++4. If anything fails before the stop, `DELETE …/hold` with the id.
++
++A snapshot, with the service running: `POST …/hold`, take the snapshot, wait until it exists, `DELETE …/hold`. Choose
++`ttlSeconds` to cover the wait. When the time runs out the gate opens by itself and the schedules start again, so a caller
++that is still copying has lost its quiet; it must check `expiresAt` before it relies on it.
++
++The server logs `workspace backup: maintenance hold taken for N s`, `… released` and `… expired`, never the id.
++
++## Who can call
++
++On a self-hosted server a caller on the same machine is the owner, so a bot's own shell can call these routes as it can
++already call export, restore and `/api/move/freeze`; a hold takes only an idle workspace and ends within ten minutes.
++A hosted workspace (any `OMB_ADMIN_*` variable), a Cloud home and `OMB_LOOPBACK_TRUST=service` treat a caller on the same
++machine as a service with client scope: it gets `403` and needs an administrator's session. Keeping a bot's shell out
++altogether takes a channel outside the server's HTTP port; this change does not add one.
+diff --git a/server/workspace-backup-hold-http.test.ts b/server/workspace-backup-hold-http.test.ts
+new file mode 100644
+index 0000000..ce8ee11
+--- /dev/null
++++ b/server/workspace-backup-hold-http.test.ts
+@@ -0,0 +1,264 @@
++// The hold routes beside the export routes: same fixture shape as workspace-backup-http.test.ts, with archive work mocked.
++import { randomUUID } from "node:crypto";
++import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
++import { connect } from "node:net";
++import { createServer, type IncomingMessage, type Server } from "node:http";
++import { tmpdir } from "node:os";
++import { join } from "node:path";
++import { afterEach, beforeEach, expect, it, vi } from "vitest";
++import type { WorkspaceBackupSummary } from "../shared/workspace-backup.ts";
++import { resolveRequestAuth } from "./request-auth.ts";
++import { SessionRegistry } from "./sessions.ts";
++import { WorkspaceBackupMaintenance } from "./workspace-backup-maintenance.ts";
++
++const archive = vi.hoisted(() => ({ create: vi.fn(), stage: vi.fn(), commit: vi.fn(), remove: vi.fn() }));
++vi.mock("./workspace-backup.ts", async (original) => ({
++  ...await original<typeof import("./workspace-backup.ts")>(),
++  createWorkspaceBackup: archive.create, stageWorkspaceBackup: archive.stage,
++  commitPendingWorkspaceRestore: archive.commit, removeWorkspaceBackupJob: archive.remove,
++}));
++import { createWorkspaceBackupRoutes, isWorkspaceBackupSessionControl } from "./workspace-backup-http.ts";
++
++const PASSWORD = "fixture password 123";
++const HOLD = "/api/workspace-backup/hold";
++let dataDir: string;
++let server: Server;
++let url: string;
++let sessions: SessionRegistry;
++let maintenance: WorkspaceBackupMaintenance;
++let admin: ReturnType<SessionRegistry["issue"]>;
++const logged: string[] = [];
++
++function fakeArchive() {
++  const id = randomUUID();
++  const directory = join(dataDir, ".backups", id);
++  mkdirSync(directory, { recursive: true, mode: 0o700 });
++  const path = join(directory, "workspace.ombbackup");
++  writeFileSync(path, "fixture encrypted bytes", { mode: 0o600 });
++  const summary: WorkspaceBackupSummary = { format: "openmaus.workspace-backup", version: 1, id, createdAt: "2026-09-11T00:00:00Z", appVersion: "0.1.71", files: 1, directories: 0, bytes: 23, bots: 0, groups: 0, threads: 0, messages: 0, exclusions: [], warnings: [] };
++  return { id, path, summary };
++}
++
++beforeEach(async () => {
++  vi.resetAllMocks();
++  logged.length = 0;
++  vi.spyOn(console, "log").mockImplementation((line: string) => { logged.push(line); });
++  dataDir = mkdtempSync(join(tmpdir(), "omb-backup-hold-http-"));
++  maintenance = new WorkspaceBackupMaintenance();
++  sessions = new SessionRegistry({ file: join(dataDir, "sessions.json") });
++  admin = sessions.issue({ label: "Fixture admin", scopes: ["admin", "client"] });
++  archive.create.mockImplementation(async () => fakeArchive());
++  archive.stage.mockImplementation(async () => fakeArchive());
++  archive.commit.mockImplementation((_dataDir: string, id: string) => ({ id, restartRequired: true }));
++  archive.remove.mockImplementation((_dataDir: string, id: string) => rmSync(join(dataDir, ".backups", id), { recursive: true, force: true }));
++  await listen();
++});
++
++/** The gate as the server wires it, with a flush a test may hold open; `exclusive` replaces the whole wiring. */
++function gate(flush: () => Promise<void> = async () => {}): NonNullable<Parameters<typeof createWorkspaceBackupRoutes>[0]["exclusive"]> {
++  return (work, keepLocked) => maintenance.run(work, { idle: () => true, pause: () => {}, resume: () => {}, flush }, keepLocked);
++}
++
++async function listen(extra: Partial<Parameters<typeof createWorkspaceBackupRoutes>[0]> = {}) {
++  const authenticate = (req: IncomingMessage) => resolveRequestAuth(req, { sessions, cookieName: "fixture", streamPath: "/api/events", url: new URL(req.url!, url) });
++  const routes = createWorkspaceBackupRoutes({
++    dataDir, appVersion: "0.1.71", restored: {},
++    readBody: async (req, limit = 1_000_000) => {
++      const chunks: Buffer[] = [];
++      let bytes = 0;
++      for await (const chunk of req.iterator({ destroyOnReturn: false })) {
++        bytes += chunk.length;
++        if (bytes > limit) throw Object.assign(new Error("body too large"), { status: 413 });
++        chunks.push(chunk);
++      }
++      return JSON.parse(Buffer.concat(chunks).toString() || "{}");
++    },
++    authorized: (req, original) => {
++      const current = authenticate(req).auth;
++      return Boolean(current?.scopes.includes("admin") && current.kind === original.kind &&
++        (current.kind !== "session" || (original.kind === "session" && current.session.id === original.session.id)));
++    },
++    status: () => ({ busy: maintenance.active, pendingRestore: maintenance.pendingRestore }),
++    exclusive: gate(),
++    ...extra,
++  });
++  server = createServer(async (req, res) => {
++    const path = new URL(req.url!, url).pathname;
++    const method = req.method!;
++    const json = (status: number, body: unknown) => { res.writeHead(status, { "content-type": "application/json" }); res.end(JSON.stringify(body)); };
++    let release: (() => void) | undefined;
++    try {
++      const auth = authenticate(req);
++      if (!auth.auth) return json(auth.status, { error: auth.error });
++      if (await routes(req, res, path, auth.auth)) return;
++      if (!isWorkspaceBackupSessionControl(method, path)) release = maintenance.request();
++      if (method === "GET" && path === "/api/auth/sessions") return json(200, { sessions: sessions.list() });
++      json(404, { error: "Fixture route not found" });
++    } catch (error) { json((error as { status?: number }).status ?? 500, { error: error instanceof Error ? error.message : String(error) }); }
++    finally { release?.(); }
++  });
++  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
++  const address = server.address();
++  if (!address || typeof address === "string") throw new Error("Fixture did not listen");
++  url = `http://127.0.0.1:${address.port}`;
++}
++
++async function relisten(extra: Partial<Parameters<typeof createWorkspaceBackupRoutes>[0]>) {
++  server.closeAllConnections();
++  await new Promise<void>((resolve) => server.close(() => resolve()));
++  await listen(extra);
++}
++
++afterEach(async () => {
++  vi.restoreAllMocks();
++  server?.closeAllConnections();
++  if (server) await new Promise<void>((resolve) => server.close(() => resolve()));
++  rmSync(dataDir, { recursive: true, force: true });
++});
++
++const headers = (token: string) => ({ "content-type": "application/json", authorization: `Bearer ${token}` });
++const post = (path: string, body: unknown, token = admin.token) => fetch(`${url}${path}`, { method: "POST", headers: headers(token), body: JSON.stringify(body) });
++const release = (body: unknown, token = admin.token) => fetch(`${url}${HOLD}`, { method: "DELETE", headers: headers(token), body: JSON.stringify(body) });
++const status = () => fetch(`${url}/api/workspace-backup/status`, { headers: { authorization: `Bearer ${admin.token}` } }).then((response) => response.json()) as Promise<Record<string, unknown>>;
++const take = async (body: unknown = {}) => (await post(HOLD, body)).json() as Promise<{ leaseId: string; expiresAt: string; ttlSeconds: number; held: boolean }>;
++
++it("takes a hold at once, shows it in status without its id, and gives the service back on release", async () => {
++  const response = await post(HOLD, { ttlSeconds: 30 });
++  expect(response.status).toBe(200);
++  expect(response.headers.get("cache-control")).toBe("no-store");
++  const taken = await response.json() as { held: boolean; leaseId: string; expiresAt: string; ttlSeconds: number };
++  expect(taken).toEqual({ held: true, leaseId: expect.any(String), expiresAt: expect.stringMatching(/^\d{4}-\d\d-\d\dT[\d:.]+Z$/), ttlSeconds: 30 });
++  expect(Date.parse(taken.expiresAt) - Date.now()).toBeGreaterThan(25_000);
++  expect(Date.parse(taken.expiresAt) - Date.now()).toBeLessThanOrEqual(30_000);
++
++  const during = await status();
++  expect(during).toMatchObject({ busy: true, pendingRestore: false, hold: { expiresAt: taken.expiresAt } });
++  expect(JSON.stringify(during)).not.toContain(taken.leaseId);
++  expect((await fetch(`${url}/api/bots`)).status).toBe(503);
++  expect((await fetch(`${url}/api/auth/sessions`)).status).toBe(200);
++
++  const released = await release({ leaseId: taken.leaseId });
++  expect(released.status).toBe(200);
++  expect(await released.json()).toEqual({ released: true });
++  expect(maintenance.active).toBe(false);
++  expect((await fetch(`${url}/api/bots`)).status).toBe(404);
++  expect(await status()).toMatchObject({ busy: false });
++  expect(await status()).not.toHaveProperty("hold");
++  expect(logged).toEqual(["workspace backup: maintenance hold taken for 30 s", "workspace backup: maintenance hold released"]);
++  expect(logged.join("\n")).not.toContain(taken.leaseId);
++});
++
++it("is for the administrator that may also export", async () => {
++  const member = sessions.issue({ label: "Fixture member", scopes: ["client"] });
++  expect((await post(HOLD, {}, member.token)).status).toBe(403);
++  expect(maintenance.active).toBe(false);
++  const taken = await take();
++  expect((await release({ leaseId: taken.leaseId }, member.token)).status).toBe(403);
++  expect(maintenance.active).toBe(true);
++  expect((await release({ leaseId: taken.leaseId })).status).toBe(200);
++});
++
++it("refuses the grant when the administrator's session ends while the gate is still being taken", async () => {
++  let flushing!: () => void;
++  const started = new Promise<void>((resolve) => { flushing = resolve; });
++  let finish!: () => void;
++  const flushed = new Promise<void>((resolve) => { finish = resolve; });
++  await relisten({ exclusive: gate(async () => { flushing(); await flushed; }) });
++  const asking = post(HOLD, {});
++  await started;
++  expect(maintenance.active).toBe(true);
++  sessions.revoke(admin.session.id);
++  finish();
++  expect((await asking).status).toBe(403);
++  expect(maintenance.active).toBe(false);
++});
++
++it("does not keep a hold for a caller that hung up while the gate was being taken", async () => {
++  let flushing!: () => void;
++  const started = new Promise<void>((resolve) => { flushing = resolve; });
++  let finish!: () => void;
++  const flushed = new Promise<void>((resolve) => { finish = resolve; });
++  await relisten({ exclusive: gate(async () => { flushing(); await flushed; }) });
++  const gone = new Promise<void>((resolve) => server.once("connection", (socket) => socket.once("close", () => resolve())));
++  const body = JSON.stringify({ ttlSeconds: 30 });
++  const socket = connect(Number(new URL(url).port), "127.0.0.1");
++  socket.on("error", () => {});
++  socket.write(`POST ${HOLD} HTTP/1.1\r\nHost: fixture\r\nAuthorization: Bearer ${admin.token}\r\nContent-Type: application/json\r\nContent-Length: ${body.length}\r\n\r\n${body}`);
++  await started;
++  socket.destroy();
++  await gone;
++  finish();
++  await vi.waitFor(() => expect(maintenance.active).toBe(false));
++  expect(await status()).not.toHaveProperty("hold");
++  expect((await post(HOLD, {})).status).toBe(200);
++});
++
++it.each([
++  [{ ttlSeconds: 4 }], [{ ttlSeconds: 601 }], [{ ttlSeconds: 1.5 }], [{ ttlSeconds: "60" }], [{ ttl: 60 }],
++])("refuses the length %j with 400 and a message, taking nothing", async (body) => {
++  const response = await post(HOLD, body);
++  expect(response.status).toBe(400);
++  expect(typeof (await response.json() as { error: string }).error).toBe("string");
++  expect(maintenance.active).toBe(false);
++});
++
++it("reads no more of a request than a hold needs", async () => {
++  expect((await post(HOLD, { ttlSeconds: 30, padding: "x".repeat(5000) })).status).toBe(413);
++  expect((await release({ leaseId: "x".repeat(5000) })).status).toBe(413);
++  expect((await release({ leaseId: "x".repeat(129) })).status).toBe(400);
++  expect(await status()).toMatchObject({ busy: false });
++  expect(await status()).not.toHaveProperty("hold");
++});
++
++it("says why it is busy: a counted request in flight, then a hold, an export and a wrong id", async () => {
++  const counted = maintenance.request();
++  const busy = await post(HOLD, {});
++  expect(busy.status).toBe(409);
++  expect((await busy.json() as { error: string }).error).toContain("Wait for bot turns");
++  counted();
++
++  const taken = await take({ ttlSeconds: 60 });
++  const second = await post(HOLD, {});
++  expect(second.status).toBe(409);
++  expect((await second.json() as { error: string }).error).toContain("already active until");
++  const exporting = await post("/api/workspace-backup/export", { password: PASSWORD });
++  expect(exporting.status).toBe(409);
++  expect(archive.create).not.toHaveBeenCalled();
++  expect((await release({ leaseId: randomUUID() })).status).toBe(404);
++  expect((await release({ leaseId: taken.leaseId.slice(0, -1) })).status).toBe(404);
++  expect(maintenance.active).toBe(true);
++  expect((await release({ leaseId: taken.leaseId })).status).toBe(200);
++  expect((await release({ leaseId: taken.leaseId })).status).toBe(404);
++  expect((await post("/api/workspace-backup/export", { password: PASSWORD })).status).toBe(200);
++});
++
++it("refuses a hold while an export runs", async () => {
++  let started!: () => void;
++  const running = new Promise<void>((resolve) => { started = resolve; });
++  let finish!: () => void;
++  const finished = new Promise<void>((resolve) => { finish = resolve; });
++  archive.create.mockImplementationOnce(async () => { started(); await finished; return fakeArchive(); });
++  const exporting = post("/api/workspace-backup/export", { password: PASSWORD });
++  await running;
++  const refused = await post(HOLD, {});
++  expect(refused.status).toBe(409);
++  expect((await refused.json() as { error: string }).error).toContain("Another backup operation");
++  finish();
++  expect((await exporting).status).toBe(200);
++  expect((await post(HOLD, {})).status).toBe(200);
++});
++
++it("refuses a hold while a restored workspace waits for its restart", async () => {
++  const uploaded = await fetch(`${url}${"/api/workspace-backup/upload"}`, { method: "POST", headers: { authorization: `Bearer ${admin.token}` }, body: "fixture bytes" }).then((response) => response.json()) as { id: string };
++  const preview = await post("/api/workspace-backup/preview", { id: uploaded.id, password: PASSWORD }).then((response) => response.json()) as { id: string };
++  expect((await post("/api/workspace-backup/restore", { id: preview.id, confirmation: "REPLACE" })).status).toBe(200);
++  const refused = await post(HOLD, {});
++  expect(refused.status).toBe(503);
++  expect((await refused.json() as { error: string }).error).toContain("restore is ready");
++});
++
++it("leaves every other backup route as it was", async () => {
++  expect((await fetch(`${url}${HOLD}`, { headers: { authorization: `Bearer ${admin.token}` } })).status).toBe(404);
++  expect((await post("/api/workspace-backup/unknown", {})).status).toBe(404);
++  expect(await status()).toEqual({ busy: false, pendingRestore: false, lastRestoreId: null, safetyCopyPath: null });
++});
+diff --git a/server/workspace-backup-hold.e2e.test.ts b/server/workspace-backup-hold.e2e.test.ts
+new file mode 100644
+index 0000000..a945c05
+--- /dev/null
++++ b/server/workspace-backup-hold.e2e.test.ts
+@@ -0,0 +1,173 @@
++// POSIX only: a Windows SIGTERM ends the process without its shutdown hooks.
++import { spawn, type ChildProcess } from "node:child_process";
++import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
++import { DatabaseSync } from "node:sqlite";
++import { tmpdir } from "node:os";
++import { dirname, join } from "node:path";
++import { fileURLToPath } from "node:url";
++import { afterAll, beforeAll, describe, expect, it } from "vitest";
++import { launchVerificationServer, verificationServerEnvironment, type VerificationServer } from "../scripts/control-omb.ts";
++import { SHUTDOWN_DEADLINE_MS } from "./graceful-shutdown.ts";
++import { waitForExit } from "./testing/cleanup.ts";
++
++const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
++const HOLD = "/api/workspace-backup/hold";
++const BACKUP_PASSWORD = "fixture backup password";
++
++/** Every file a clean stop leaves is whole: no temporary file of an atomic write, JSON that parses, databases that check out. */
++function assertNothingHalfWritten(dataDir: string) {
++  const skipped = new Set(["tmp", "providers", "AppData"]);
++  const walk = (dir: string): string[] => readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
++    if (entry.isDirectory()) return entry.name.startsWith(".") || skipped.has(entry.name) ? [] : walk(join(dir, entry.name));
++    return [join(dir, entry.name)];
++  });
++  const files = walk(dataDir);
++  expect(files.filter((file) => file.endsWith(".tmp"))).toEqual([]);
++  expect(files.filter((file) => file.endsWith(".open"))).toEqual([]);
++  for (const file of files.filter((name) => name.endsWith(".json"))) expect(() => JSON.parse(readFileSync(file, "utf8")), file).not.toThrow();
++  for (const file of files.filter((name) => name.endsWith(".db"))) {
++    const database = new DatabaseSync(file);
++    try { expect(database.prepare("PRAGMA integrity_check").get(), file).toEqual({ integrity_check: "ok" }); } finally { database.close(); }
++  }
++}
++
++describe.skipIf(process.platform === "win32")("a maintenance hold on a real server", () => {
++  let scratch: string;
++  let turnMayEnd: string;
++  let fixture: VerificationServer;
++  let restarted: ChildProcess | undefined;
++  let url: string;
++  let botId: string;
++  let threadId: string;
++  const parentEnv = () => ({ ...process.env, FAKE_CLAUDE_MODE: "hang", FAKE_CLAUDE_RELEASE: turnMayEnd });
++  const leaseIds: string[] = [];
++
++  async function call(method: string, path: string, body?: unknown, base = url) {
++    const response = await fetch(`${base}${path}`, {
++      method, headers: { "content-type": "application/json", origin: base },
++      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
++      signal: AbortSignal.timeout(20_000),
++    });
++    const text = await response.text();
++    let parsed: any = text;
++    try { parsed = JSON.parse(text); } catch { /* not JSON */ }
++    return { status: response.status, body: parsed };
++  }
++  const bot = async (base = url) => (await call("GET", "/api/bots?messages=0", undefined, base)).body.bots.find((candidate: { id: string }) => candidate.id === botId);
++  const thread = async (base = url) => (await call("GET", `/api/threads/${threadId}/messages?limit=200`, undefined, base)).body.messages as Array<{ text?: string; tool?: unknown }>;
++  const backupStatus = async (base = url) => (await call("GET", "/api/workspace-backup/status", undefined, base)).body;
++  const take = async (ttlSeconds: number) => {
++    const response = await call("POST", HOLD, { ttlSeconds });
++    expect(response.status, JSON.stringify(response.body)).toBe(200);
++    leaseIds.push(response.body.leaseId);
++    return response.body as { held: boolean; leaseId: string; expiresAt: string; ttlSeconds: number };
++  };
++  const settled = (base = url) => expect.poll(async () => (await bot(base))?.busy, { timeout: 30_000, interval: 200 }).toBe(false);
++
++  beforeAll(async () => {
++    scratch = mkdtempSync(join(tmpdir(), "omb-hold-e2e-"));
++    turnMayEnd = join(scratch, "turn-may-end");
++    fixture = await launchVerificationServer(parentEnv());
++    url = fixture.info.url;
++    const starter = (await call("GET", "/api/bots?messages=0")).body.bots[0];
++    botId = starter.id;
++    threadId = starter.threadId;
++  }, 90_000);
++
++  afterAll(async () => {
++    await waitForExit(restarted, { signal: "SIGTERM" });
++    await fixture?.close();
++    rmSync(scratch, { recursive: true, force: true });
++  });
++
++  it("is refused while a turn runs, and that turn is not cut", async () => {
++    expect((await call("POST", `/api/bots/${botId}/messages`, { text: "a long turn" })).status).toBe(202);
++    await expect.poll(async () => (await bot())?.busy, { timeout: 30_000, interval: 200 }).toBe(true);
++    const refused = await call("POST", HOLD, { ttlSeconds: 30 });
++    expect(refused.status).toBe(409);
++    expect(refused.body.error).toContain("Wait for bot turns");
++    expect((await backupStatus()).busy).toBe(false);
++    expect((await bot()).busy).toBe(true);
++    writeFileSync(turnMayEnd, "go");
++    await settled();
++    const rows = await thread();
++    expect(rows.some((row) => row.text === "released")).toBe(true);
++    expect(JSON.stringify(rows)).not.toMatch(/interrupted/i);
++  }, 90_000);
++
++  it("keeps an idle server from starting work while it answers its health check, and releases on request", async () => {
++    const taken = await take(60);
++    expect(await backupStatus()).toMatchObject({ busy: true, pendingRestore: false, hold: { expiresAt: taken.expiresAt } });
++    expect(JSON.stringify(await backupStatus())).not.toContain(taken.leaseId);
++
++    expect(await call("GET", "/api/health")).toMatchObject({ status: 200, body: { app: "openmausbot" } });
++    const refusedMessage = await call("POST", `/api/bots/${botId}/messages`, { text: "sent during the hold" });
++    expect(refusedMessage.status).toBe(503);
++    expect(refusedMessage.body.error).toContain("backup is in progress");
++    expect((await call("GET", "/api/bots?messages=0")).status).toBe(503);
++    expect((await call("POST", HOLD, {})).status).toBe(409);
++    expect((await call("POST", "/api/workspace-backup/export", { password: BACKUP_PASSWORD })).status).toBe(409);
++    expect((await call("DELETE", HOLD, { leaseId: "4d1b3c0e-0000-4000-8000-000000000000" })).status).toBe(404);
++    expect((await backupStatus()).busy).toBe(true);
++
++    expect(await call("DELETE", HOLD, { leaseId: taken.leaseId })).toEqual({ status: 200, body: { released: true } });
++    expect(await backupStatus()).toMatchObject({ busy: false });
++    expect(await backupStatus()).not.toHaveProperty("hold");
++    expect((await call("GET", "/api/bots?messages=0")).status).toBe(200);
++    expect((await call("POST", `/api/bots/${botId}/messages`, { text: "sent after the release" })).status).toBe(202);
++    await settled();
++    const texts = (await thread()).map((row) => row.text);
++    expect(texts).toContain("sent after the release");
++    expect(texts).not.toContain("sent during the hold");
++  }, 90_000);
++
++  it("ends by itself at its end time", async () => {
++    const started = Date.now();
++    const taken = await take(5);
++    expect(Date.parse(taken.expiresAt) - started).toBeGreaterThan(3_000);
++    expect((await call("POST", `/api/bots/${botId}/messages`, { text: "sent during the short hold" })).status).toBe(503);
++    await expect.poll(async () => (await backupStatus()).busy, { timeout: 20_000, interval: 250 }).toBe(false);
++    expect(Date.now() - started).toBeGreaterThanOrEqual(4_500);
++    expect(await backupStatus()).not.toHaveProperty("hold");
++    expect((await call("DELETE", HOLD, { leaseId: taken.leaseId })).status).toBe(404);
++    expect((await call("POST", `/api/bots/${botId}/messages`, { text: "sent after the expiry" })).status).toBe(202);
++    await settled();
++  }, 90_000);
++
++  it("lets a stop signal end the server inside its shutdown time during a hold, and a restart finds no hold and no cut turn", async () => {
++    const taken = await take(300);
++    const port = Number(new URL(url).port);
++    const sent = Date.now();
++    const exited = new Promise<{ code: number | null; signal: NodeJS.Signals | null; ms: number }>((resolve) => {
++      fixture.child.once("exit", (code, signal) => resolve({ code, signal, ms: Date.now() - sent }));
++    });
++    fixture.child.kill("SIGTERM");
++    const result = await exited;
++    expect(result).toMatchObject({ code: 0, signal: null });
++    expect(result.ms).toBeLessThan(SHUTDOWN_DEADLINE_MS + 2_000);
++    assertNothingHalfWritten(fixture.info.dataDir);
++
++    restarted = spawn(process.execPath, ["--experimental-strip-types", join(ROOT, "server", "index.ts")], {
++      cwd: ROOT, env: verificationServerEnvironment(parentEnv(), fixture.info.dataDir, port), stdio: "ignore",
++    });
++    await expect.poll(async () => (await fetch(`${url}/api/health`).then((response) => response.ok, () => false)), { timeout: 60_000, interval: 250 }).toBe(true);
++    expect(await backupStatus()).toMatchObject({ busy: false, pendingRestore: false });
++    expect(await backupStatus()).not.toHaveProperty("hold");
++    expect((await call("DELETE", HOLD, { leaseId: taken.leaseId })).status).toBe(404);
++    // A turn cut by the signal is resumed some seconds after the start ("Resuming after a restart", the bot busy again). Nothing ran, so nothing is.
++    await new Promise((resolve) => setTimeout(resolve, 4_000));
++    expect(JSON.stringify(await thread())).not.toMatch(/interrupted|Resuming after a restart/i);
++    expect((await bot())?.tasks.some((task: { busy: boolean }) => task.busy)).toBe(false);
++    expect((await call("POST", `/api/bots/${botId}/messages`, { text: "sent after the restart" })).status).toBe(202);
++    await settled();
++  }, 180_000);
++
++  it("never writes a lease id to the server's log", async () => {
++    expect(leaseIds.length).toBeGreaterThanOrEqual(3);
++    const log = readFileSync(fixture.info.logPath, "utf8");
++    expect(log).toContain("workspace backup: maintenance hold taken for 60 s");
++    expect(log).toContain("workspace backup: maintenance hold released");
++    expect(log).toContain("workspace backup: maintenance hold expired");
++    for (const id of leaseIds) expect(log).not.toContain(id);
++  });
++});
+diff --git a/server/workspace-backup-hold.test.ts b/server/workspace-backup-hold.test.ts
+new file mode 100644
+index 0000000..9fad099
+--- /dev/null
++++ b/server/workspace-backup-hold.test.ts
+@@ -0,0 +1,226 @@
++import { afterEach, beforeEach, expect, it, vi } from "vitest";
++import { HOLD_PATH, HOLD_SECONDS, createWorkspaceBackupHold } from "./workspace-backup-hold.ts";
++import { WorkspaceBackupMaintenance } from "./workspace-backup-maintenance.ts";
++
++const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
++type Taken = { held: true; leaseId: string; expiresAt: string; ttlSeconds: number };
++
++beforeEach(() => { vi.useFakeTimers(); vi.setSystemTime(new Date("2026-12-15T08:00:00.000Z")); });
++afterEach(() => { vi.useRealTimers(); });
++
++/** The real gate with hooks a test steers, and the one-operation-at-a-time rule the backup routes share. */
++function fixture(hooksOverride: { resume?: () => void } = {}) {
++  const gate = new WorkspaceBackupMaintenance();
++  const state = { idle: true, pauses: 0, resumes: 0, flushes: 0, flush: async () => {} };
++  const hooks = {
++    idle: () => state.idle,
++    pause: () => { state.pauses++; },
++    resume: hooksOverride.resume ?? (() => { state.resumes++; }),
++    flush: () => { state.flushes++; return state.flush(); },
++  };
++  let operating = false;
++  const operate = async <T>(work: () => Promise<T>): Promise<T> => {
++    if (operating) throw Object.assign(new Error("Another backup operation is in progress. Wait for it to finish."), { status: 409 });
++    operating = true;
++    try { return await work(); } finally {
++      // The routes' own bookkeeping ends a few turns after the gate does; a release answers only after both.
++      for (let turn = 0; turn < 30; turn++) await Promise.resolve();
++      operating = false;
++    }
++  };
++  const lines: string[] = [];
++  const hold = createWorkspaceBackupHold({ exclusive: (work) => gate.run(work, hooks), operate, log: (line) => lines.push(line) });
++  const call = (method: string, body: unknown, confirm: () => void = () => {}) => hold.route(method, HOLD_PATH, async () => body, confirm);
++  const take = (body: unknown = {}) => call("POST", body) as Promise<Taken>;
++  return { gate, state, hold, lines, call, take, hooks, operate };
++}
++
++it("answers at once with an id and the end time, and keeps the gate shut until the id releases it", async () => {
++  const t = fixture();
++  const taken = await t.take({ ttlSeconds: 30 });
++  expect(taken).toEqual({ held: true, leaseId: expect.stringMatching(UUID), expiresAt: "2026-12-15T08:00:30.000Z", ttlSeconds: 30 });
++  expect(t.state).toMatchObject({ pauses: 1, flushes: 1, resumes: 0 });
++  expect(t.gate.active).toBe(true);
++  expect(() => t.gate.request()).toThrow(/backup is in progress/);
++  expect(t.hold.status()).toEqual({ hold: { expiresAt: "2026-12-15T08:00:30.000Z" } });
++  await expect(t.call("DELETE", { leaseId: taken.leaseId })).resolves.toEqual({ released: true });
++  expect(t.gate.active).toBe(false);
++  expect(t.state.resumes).toBe(1);
++  expect(t.hold.status()).toEqual({});
++  expect(() => t.gate.request()()).not.toThrow();
++  await expect(t.take()).resolves.toMatchObject({ held: true });
++});
++
++it("answers a release only once everything is open again, whatever else was asked meanwhile", async () => {
++  const t = fixture();
++  let flushed!: () => void;
++  t.state.flush = () => new Promise<void>((resolve) => { flushed = resolve; });
++  const first = t.take();
++  await expect(t.take()).rejects.toMatchObject({ status: 409, message: expect.stringContaining("Another backup operation") });
++  flushed();
++  const taken = await first;
++  t.state.flush = async () => {};
++  await t.call("DELETE", { leaseId: taken.leaseId });
++  expect(t.gate.active).toBe(false);
++  await expect(t.operate(async () => "export")).resolves.toBe("export");
++});
++
++it("holds for the default length when none is asked", async () => {
++  const t = fixture();
++  const taken = await t.take({});
++  expect(HOLD_SECONDS).toEqual({ min: 5, fallback: 120, max: 600 });
++  expect(taken).toMatchObject({ ttlSeconds: 120, expiresAt: "2026-12-15T08:02:00.000Z" });
++});
++
++it("refuses with 409 and the reason while a request is counted or a bot is working, and leaves the gate open", async () => {
++  const t = fixture();
++  const counted = t.gate.request();
++  await expect(t.take()).rejects.toMatchObject({ status: 409, message: expect.stringContaining("Wait for bot turns") });
++  counted();
++  t.state.idle = false;
++  await expect(t.take()).rejects.toMatchObject({ status: 409, message: expect.stringContaining("Wait for bot turns") });
++  expect({ active: t.gate.active, pauses: t.state.pauses, flushes: t.state.flushes }).toEqual({ active: false, pauses: 0, flushes: 0 });
++  t.state.idle = true;
++  await expect(t.take()).resolves.toMatchObject({ held: true });
++});
++
++it("refuses when work starts during the flush, and reopens the gate", async () => {
++  const t = fixture();
++  t.state.flush = async () => { t.state.idle = false; };
++  await expect(t.take()).rejects.toMatchObject({ status: 409, message: expect.stringContaining("still finishing background work") });
++  expect({ active: t.gate.active, pauses: t.state.pauses, resumes: t.state.resumes }).toEqual({ active: false, pauses: 1, resumes: 1 });
++  expect(t.hold.status()).toEqual({});
++});
++
++it("has one holder: a second hold and any other backup operation are refused while it lasts, with the end time", async () => {
++  const t = fixture();
++  const taken = await t.take();
++  await expect(t.take()).rejects.toMatchObject({ status: 409, message: "A maintenance hold is already active until 2026-12-15T08:02:00.000Z." });
++  await expect(t.operate(async () => "export")).rejects.toMatchObject({ status: 409, message: expect.stringContaining("Another backup operation") });
++  await t.call("DELETE", { leaseId: taken.leaseId });
++  await expect(t.operate(async () => "export")).resolves.toBe("export");
++});
++
++it("refuses a hold while an export or restore is running", async () => {
++  const t = fixture();
++  let finish!: () => void;
++  const exporting = t.operate(() => new Promise<void>((resolve) => { finish = resolve; }));
++  await expect(t.take()).rejects.toMatchObject({ status: 409, message: expect.stringContaining("Another backup operation") });
++  expect(t.state.pauses).toBe(0);
++  finish();
++  await exporting;
++  await expect(t.take()).resolves.toMatchObject({ held: true });
++});
++
++it("refuses a hold while a restored workspace waits for its restart", async () => {
++  const t = fixture();
++  await t.gate.run(async () => {}, t.hooks, true);
++  await expect(t.take()).rejects.toMatchObject({ status: 503, message: expect.stringContaining("restore is ready") });
++});
++
++it("never releases for a wrong or an old id", async () => {
++  const t = fixture();
++  const first = await t.take();
++  await expect(t.call("DELETE", { leaseId: "not-the-id" })).rejects.toMatchObject({ status: 404 });
++  await expect(t.call("DELETE", { leaseId: first.leaseId.toUpperCase() })).rejects.toMatchObject({ status: 404 });
++  expect(t.gate.active).toBe(true);
++  await t.call("DELETE", { leaseId: first.leaseId });
++  await expect(t.call("DELETE", { leaseId: first.leaseId })).rejects.toMatchObject({ status: 404 });
++  const second = await t.take();
++  expect(second.leaseId).not.toBe(first.leaseId);
++  await expect(t.call("DELETE", { leaseId: first.leaseId })).rejects.toMatchObject({ status: 404 });
++  expect(t.gate.active).toBe(true);
++  await expect(t.call("DELETE", { leaseId: second.leaseId })).resolves.toEqual({ released: true });
++});
++
++it("ends by itself at the end time, and the old id is then worthless", async () => {
++  const t = fixture();
++  const taken = await t.take({ ttlSeconds: 10 });
++  await vi.advanceTimersByTimeAsync(9_999);
++  expect(t.gate.active).toBe(true);
++  await vi.advanceTimersByTimeAsync(1);
++  expect(t.gate.active).toBe(false);
++  expect(t.state.resumes).toBe(1);
++  expect(t.hold.status()).toEqual({});
++  expect(t.lines.at(-1)).toBe("workspace backup: maintenance hold expired");
++  await expect(t.call("DELETE", { leaseId: taken.leaseId })).rejects.toMatchObject({ status: 404 });
++  await expect(t.take()).resolves.toMatchObject({ held: true });
++});
++
++it("lets a released hold's timer do nothing later", async () => {
++  const t = fixture();
++  const first = await t.take({ ttlSeconds: 10 });
++  await t.call("DELETE", { leaseId: first.leaseId });
++  expect(vi.getTimerCount()).toBe(0);
++  const second = await t.take({ ttlSeconds: 60 });
++  await vi.advanceTimersByTimeAsync(30_000);
++  expect(t.gate.active).toBe(true);
++  expect(t.hold.status()).toEqual({ hold: { expiresAt: second.expiresAt } });
++  expect(t.state.resumes).toBe(1);
++});
++
++it.each([
++  [{ ttlSeconds: HOLD_SECONDS.min - 1 }], [{ ttlSeconds: HOLD_SECONDS.max + 1 }], [{ ttlSeconds: 0 }], [{ ttlSeconds: -30 }], [{ ttlSeconds: 90.5 }],
++  [{ ttlSeconds: "60" }], [{ ttlSeconds: null }], [{ ttl: 30 }], [{ ttlSeconds: 30, leaseId: "x" }], [null], [[]],
++])("refuses the request body %j without touching the gate", async (body) => {
++  const t = fixture();
++  await expect(t.take(body)).rejects.toThrow();
++  expect({ active: t.gate.active, pauses: t.state.pauses }).toEqual({ active: false, pauses: 0 });
++});
++
++it("accepts the shortest and the longest hold", async () => {
++  const t = fixture();
++  const shortest = await t.take({ ttlSeconds: HOLD_SECONDS.min });
++  await t.call("DELETE", { leaseId: shortest.leaseId });
++  await expect(t.take({ ttlSeconds: HOLD_SECONDS.max })).resolves.toMatchObject({ expiresAt: "2026-12-15T08:10:00.000Z" });
++});
++
++it.each([[{}], [{ leaseId: "" }], [{ leaseId: 5 }], [{ leaseId: "x".repeat(129) }], [{ leaseId: "a", extra: 1 }]])("refuses the release body %j", async (body) => {
++  const t = fixture();
++  const taken = await t.take();
++  await expect(t.call("DELETE", body)).rejects.toThrow();
++  expect(t.gate.active).toBe(true);
++  await t.call("DELETE", { leaseId: taken.leaseId });
++});
++
++it("does not take the hold for a caller that went away, and a retry works", async () => {
++  const t = fixture();
++  await expect(t.call("POST", {}, () => { throw Object.assign(new Error("The caller hung up before the hold was granted."), { status: 400 }); })).rejects.toThrow("hung up");
++  expect({ active: t.gate.active, resumes: t.state.resumes }).toEqual({ active: false, resumes: 1 });
++  expect(t.hold.status()).toEqual({});
++  await expect(t.take()).resolves.toMatchObject({ held: true });
++});
++
++it("answers only its own path and methods, and reads no body for the others", async () => {
++  const t = fixture();
++  const read = vi.fn(async () => ({}));
++  for (const [method, path] of [["GET", HOLD_PATH], ["PUT", HOLD_PATH], [undefined, HOLD_PATH], ["POST", "/api/workspace-backup/export"], ["POST", `${HOLD_PATH}/extra`], ["DELETE", `${HOLD_PATH}/${"a".repeat(36)}`]] as const) {
++    await expect(t.hold.route(method, path, read, () => {})).resolves.toBeUndefined();
++  }
++  expect(read).not.toHaveBeenCalled();
++  expect(t.gate.active).toBe(false);
++});
++
++it("logs when a hold starts and ends, and never the id", async () => {
++  const t = fixture();
++  const first = await t.take({ ttlSeconds: 45 });
++  await t.call("DELETE", { leaseId: first.leaseId });
++  const second = await t.take({ ttlSeconds: 5 });
++  await vi.advanceTimersByTimeAsync(5_000);
++  expect(t.lines).toEqual([
++    "workspace backup: maintenance hold taken for 45 s", "workspace backup: maintenance hold released",
++    "workspace backup: maintenance hold taken for 5 s", "workspace backup: maintenance hold expired",
++  ]);
++  expect(t.lines.join("\n")).not.toContain(first.leaseId);
++  expect(t.lines.join("\n")).not.toContain(second.leaseId);
++  expect(JSON.stringify(t.hold.status())).not.toContain(second.leaseId);
++});
++
++it("reports, without failing the release, a gate that cannot reopen cleanly", async () => {
++  const t = fixture({ resume: () => { throw new Error("a schedule would not restart"); } });
++  const taken = await t.take();
++  await expect(t.call("DELETE", { leaseId: taken.leaseId })).resolves.toEqual({ released: true });
++  expect(t.gate.active).toBe(false);
++  expect(t.lines.at(-1)).toBe("workspace backup: reopening after a maintenance hold failed (a schedule would not restart)");
++  await expect(t.take()).resolves.toMatchObject({ held: true });
++});
+diff --git a/server/workspace-backup-hold.ts b/server/workspace-backup-hold.ts
+new file mode 100644
+index 0000000..56f0ddd
+--- /dev/null
++++ b/server/workspace-backup-hold.ts
+@@ -0,0 +1,88 @@
++import { randomUUID, timingSafeEqual } from "node:crypto";
++import { z } from "zod";
++
++export const HOLD_PATH = "/api/workspace-backup/hold";
++export const HOLD_SECONDS = { min: 5, fallback: 120, max: 600 } as const;
++
++const TTL_MESSAGE = `ttlSeconds must be a whole number of seconds from ${HOLD_SECONDS.min} to ${HOLD_SECONDS.max}.`;
++const takeBody = z.strictObject({
++  ttlSeconds: z.number(TTL_MESSAGE).int(TTL_MESSAGE).min(HOLD_SECONDS.min, TTL_MESSAGE).max(HOLD_SECONDS.max, TTL_MESSAGE).default(HOLD_SECONDS.fallback),
++});
++const releaseBody = z.strictObject({ leaseId: z.string("leaseId is required.").min(1, "leaseId is required.").max(128, "leaseId is not one this server issued.") });
++
++const failure = (message: string, status: number) => Object.assign(new Error(message), { status });
++const sameId = (a: string, b: string) => {
++  const left = Buffer.from(a), right = Buffer.from(b);
++  return left.length === right.length && timingSafeEqual(left, right);
++};
++
++/**
++ * Keeps the maintenance gate shut after the request that took it has been answered, for a job outside this process.
++ * Nothing is stored: a crash or restart ends the hold, and so does its timer when the holder never comes back.
++ *
++ * The lease id is a capability for releasing: handed to the caller that took the hold, never in status, logs or URLs.
++ * Whoever may export a backup may take a hold; the id protects a later hold from a stale release, not a hold from
++ * another administrator.
++ */
++export function createWorkspaceBackupHold(options: {
++  exclusive: <T>(work: () => Promise<T>) => Promise<T>;
++  /** One backup operation at a time, shared with export, upload, preview and restore. */
++  operate: <T>(work: () => Promise<T>) => Promise<T>;
++  log?: (line: string) => void;
++}) {
++  const log = options.log ?? ((line: string) => console.log(line));
++  let lease: { id: string; expiresAt: number; end: (how: string) => void; closed: () => Promise<void> } | null = null;
++  const iso = (at: number) => new Date(at).toISOString();
++
++  async function take(ttlSeconds: number, confirm: () => void) {
++    if (lease) throw failure(`A maintenance hold is already active until ${iso(lease.expiresAt)}.`, 409);
++    return await new Promise<{ held: true; leaseId: string; expiresAt: string; ttlSeconds: number }>((answer, refuse) => {
++      let granted = false;
++      let closed: Promise<void> = Promise.resolve();
++      closed = options.operate(() => options.exclusive(async () => {
++        confirm();
++        await new Promise<void>((over) => {
++          const id = randomUUID();
++          const expiresAt = Date.now() + ttlSeconds * 1000;
++          const timer = setTimeout(() => end("expired"), ttlSeconds * 1000);
++          timer.unref?.();
++          function end(how: string) {
++            if (lease?.id !== id) return;
++            clearTimeout(timer);
++            lease = null;
++            log(`workspace backup: maintenance hold ${how}`);
++            over();
++          }
++          lease = { id, expiresAt, end, closed: () => closed };
++          granted = true;
++          log(`workspace backup: maintenance hold taken for ${ttlSeconds} s`);
++          answer({ held: true, leaseId: id, expiresAt: iso(expiresAt), ttlSeconds });
++        });
++      })).then(() => undefined, (error: unknown) => {
++        if (granted) log(`workspace backup: reopening after a maintenance hold failed (${error instanceof Error ? error.message : "unknown error"})`);
++        else refuse(error);
++      });
++    });
++  }
++
++  async function release(leaseId: string) {
++    const current = lease;
++    if (!current || !sameId(current.id, leaseId)) throw failure("No such maintenance hold. It may already have ended.", 404);
++    current.end("released");
++    await current.closed();
++  }
++
++  return {
++    status: (): { hold?: { expiresAt: string } } => lease ? { hold: { expiresAt: iso(lease.expiresAt) } } : {},
++    /** Answers a hold request, or undefined when the request is not one; refusals are thrown with their status. */
++    async route(method: string | undefined, path: string, readBody: () => Promise<unknown>, confirm: () => void): Promise<unknown> {
++      if (path !== HOLD_PATH) return undefined;
++      if (method === "POST") return take(takeBody.parse(await readBody()).ttlSeconds, confirm);
++      if (method === "DELETE") {
++        await release(releaseBody.parse(await readBody()).leaseId);
++        return { released: true };
++      }
++      return undefined;
++    },
++  };
++}
+diff --git a/server/workspace-backup-http.ts b/server/workspace-backup-http.ts
+index 08e902e..b2d71dd 100644
+--- a/server/workspace-backup-http.ts
++++ b/server/workspace-backup-http.ts
+@@ -14,6 +14,7 @@ import {
+ } from "./workspace-backup.ts";
+ import type { RequestAuth } from "./request-auth.ts";
+ import { userErrorFields } from "./user-errors.ts";
++import { createWorkspaceBackupHold } from "./workspace-backup-hold.ts";
+ 
+ const PREFIX = "/api/workspace-backup";
+ const MAX_UPLOAD_BYTES = MAX_WORKSPACE_BACKUP_UPLOAD_BYTES;
+@@ -99,6 +100,7 @@ export function createWorkspaceBackupRoutes(options: {
+     operating = true;
+     try { return await work(); } finally { operating = false; }
+   }
++  const hold = createWorkspaceBackupHold({ exclusive: options.exclusive, operate });
+   return async (req: IncomingMessage, res: ServerResponse, path: string, auth: RequestAuth): Promise<boolean> => {
+     if (!path.startsWith(`${PREFIX}/`)) return false;
+     res.setHeader("cache-control", "no-store");
+@@ -108,6 +110,7 @@ export function createWorkspaceBackupRoutes(options: {
+       if (method === "GET" && path === `${PREFIX}/status`) {
+         json(res, 200, {
+           ...options.status(),
++          ...hold.status(),
+           ...(options.restart ? { restarts: true } : {}),
+           lastRestoreId: options.restored.restored ? options.restored.id : null,
+           safetyCopyPath: options.restored.safetyCopyPath ?? null,
+@@ -203,6 +206,11 @@ export function createWorkspaceBackupRoutes(options: {
+         if (restart) { if (res.closed) restart(); else res.once("close", restart); }
+         return true;
+       }
++      const held = await hold.route(method, path, () => options.readBody(req, 4096), () => {
++        check(req, auth);
++        if (res.closed) throw failure("The caller hung up before the hold was granted.");
++      });
++      if (held !== undefined) { json(res, 200, held); return true; }
+       json(res, 404, { error: "Unknown backup operation." });
+     } catch (error) {
+       if (res.headersSent) { res.destroy(); return true; }
