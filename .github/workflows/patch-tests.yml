@@ -52,6 +52,9 @@ jobs:
         run: |
           corepack enable
           pnpm install --frozen-lockfile
+          # The PDF previews read with it; the add-on image brings its own.
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends poppler-utils
       - name: Test the chat state, with the order live rows reach it
         working-directory: .build/upstream
         env:
