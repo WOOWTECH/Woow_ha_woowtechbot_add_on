@@ -18,6 +18,8 @@
 | 推播測試主機 | `push-test.example.com` |
 | 建置主機 | 文字中寫「建置主機」，欄位值為 `build-host` |
 
+`scripts/check-internal-names.py`（由 `scripts/check.sh` 執行）會擋下之後再度寫入內部主機名稱、家目錄路徑或機器暱稱。
+
 ## 雜湊
 
 紀錄內的 SHA-256 記的是驗收當下的檔案：
