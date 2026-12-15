@@ -354,7 +354,7 @@
         "token",
         "name"
       ],
-      "address": "https://woowtechbot-ha.woowtech.io",
+      "address": "https://bot.example.com",
       "name": "local-woowtechbot"
     },
     "opened_by": "Mika ACTION_VIEW to the running app (tool allowed one send; cold start not tested)",
@@ -426,7 +426,7 @@
     },
     "tablet": {
       "duplicate_connection_removed": true,
-      "active_connection": "woowtechbot (openmausbot.woowtech.io), connected",
+      "active_connection": "woowtechbot (paas-bot.example.com), connected",
       "saved_connections": [
         "local-woowtechbot (saved)",
         "woowtechbot (connected)"

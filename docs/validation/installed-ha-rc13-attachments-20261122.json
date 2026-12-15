@@ -236,7 +236,7 @@
       "at_utc": "2026-11-22T15:09:08Z",
       "status": "PASS",
       "package": "com.openmausbot.companion",
-      "ha_hostname": "woowtechbot-ha.woowtech.io",
+      "ha_hostname": "bot.example.com",
       "picker_package": "com.google.android.documentsui",
       "filename": "r3-report.pdf",
       "bytes": 1752,
@@ -295,7 +295,7 @@
         "status": "failed",
         "partial_report_from_failed_task": true,
         "answer_sanitized": {
-          "ha_hostname": "woowtechbot-ha.woowtech.io",
+          "ha_hostname": "bot.example.com",
           "connected": true,
           "files": [
             {
@@ -353,7 +353,7 @@
         "status": "failed",
         "partial_report_from_failed_task": true,
         "answer_sanitized": {
-          "ha_hostname": "woowtechbot-ha.woowtech.io",
+          "ha_hostname": "bot.example.com",
           "connected": true,
           "files": [
             {
@@ -438,7 +438,7 @@
         "tag": "att-r3-archive-open",
         "status": "done",
         "answer_sanitized": {
-          "ha_hostname": "woowtechbot-ha.woowtech.io",
+          "ha_hostname": "bot.example.com",
           "connected": true,
           "files": [
             {
@@ -692,7 +692,7 @@
       "tag": "att-r3-media-save",
       "status": "done",
       "answer_sanitized": {
-        "ha_hostname": "woowtechbot-ha.woowtech.io",
+        "ha_hostname": "bot.example.com",
         "files": [
           {
             "filename": "r3-image-v2.png",
@@ -785,7 +785,7 @@
       "partial_report_from_failed_task": true,
       "answer_sanitized": {
         "package": "com.openmausbot.companion",
-        "ha_hostname": "woowtechbot-ha.woowtech.io",
+        "ha_hostname": "bot.example.com",
         "bot_label": "HA Attach R3 fdf8ae89 upload",
         "file_picker_package": null,
         "picked_filenames": [],
@@ -802,7 +802,7 @@
       "status": "failed",
       "partial_report_from_failed_task": true,
       "answer_sanitized": {
-        "ha_hostname": "woowtechbot-ha.woowtech.io",
+        "ha_hostname": "bot.example.com",
         "bot_label": "HA Attach R3 fdf8ae89 upload",
         "camera_option_found": true,
         "camera_package": null,
@@ -937,7 +937,7 @@
       "status": "failed",
       "partial_report_from_failed_task": true,
       "answer_sanitized": {
-        "ha_hostname": "woowtechbot-ha.woowtech.io",
+        "ha_hostname": "bot.example.com",
         "permission_scope_granted": null,
         "tool_enforced_handoff": false,
         "camera_option_found": false,
@@ -959,7 +959,7 @@
       "partial_report_from_failed_task": true,
       "answer_sanitized": {
         "package": "com.openmausbot.companion",
-        "ha_hostname": "woowtechbot-ha.woowtech.io",
+        "ha_hostname": "bot.example.com",
         "bot_label": "HA Attach R3 fdf8ae89 upload",
         "file_picker_package": null,
         "picked_filenames": [],
@@ -981,7 +981,7 @@
         "force_stop_result": "已按強制停止並確認；返回應用程式資訊後，強制停止按鈕顯示停用。已重新開啟 MausBot。",
         "tool_enforced_handoff": false,
         "app_data_cleared": false,
-        "ha_hostname": "woowtechbot-ha.woowtech.io",
+        "ha_hostname": "bot.example.com",
         "connected": true,
         "display": {
           "width": 2560,
@@ -1011,7 +1011,7 @@
       "tag": "att-r3-attach-input-method",
       "status": "done",
       "answer_sanitized": {
-        "ha_hostname": "woowtechbot-ha.woowtech.io",
+        "ha_hostname": "bot.example.com",
         "connected": true,
         "display": {
           "width": 2560,
@@ -1361,7 +1361,7 @@
     },
     "camera_dark_ui_report": {
       "package": "com.openmausbot.companion",
-      "ha_hostname": "woowtechbot-ha.woowtech.io",
+      "ha_hostname": "bot.example.com",
       "camera_package": "com.google.android.GoogleCamera",
       "permission_scope": "本次未出現權限對話框，未新增授權。",
       "preview_dark": true,
@@ -1387,7 +1387,7 @@
       },
       "cleanup": {
         "own_photo": "未取得這張照片可安全定點刪除的本機參照，因此未刪除；未清除整個快取或資料，也未動其他照片。",
-        "original_hostname_restored": "openmausbot.woowtech.io",
+        "original_hostname_restored": "paas-bot.example.com",
         "original_connected": true,
         "new_pairing_created": false,
         "open_dialogs_remaining": false
@@ -1414,7 +1414,7 @@
         "own_directory_removed": true,
         "remaining_known_test_files": [],
         "own_camera_photo_cleanup": "前次相機任務未拍照，因此沒有照片需要清理。",
-        "original_hostname_restored": "openmausbot.woowtech.io",
+        "original_hostname_restored": "paas-bot.example.com",
         "original_connected": true,
         "new_pairing_created": false,
         "message_sent_count": 0,
@@ -1425,14 +1425,14 @@
         "result_file_removed": true,
         "result_directory_removed": true,
         "own_camera_photo_cleanup": "未拍照，無照片需清理",
-        "original_hostname_restored": "openmausbot.woowtech.io",
+        "original_hostname_restored": "paas-bot.example.com",
         "original_connected": true,
         "new_pairing_created": false,
         "open_dialogs_remaining": false
       },
       "final_after_camera": {
         "own_photo": "未取得這張照片可安全定點刪除的本機參照，因此未刪除；未清除整個快取或資料，也未動其他照片。",
-        "original_hostname_restored": "openmausbot.woowtech.io",
+        "original_hostname_restored": "paas-bot.example.com",
         "original_connected": true,
         "new_pairing_created": false,
         "open_dialogs_remaining": false

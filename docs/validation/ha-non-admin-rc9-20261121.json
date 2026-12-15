@@ -1,7 +1,7 @@
 {
   "time_utc": "2026-11-21T13:20:47.027885+00:00",
   "scope": "real HA temporary non-admin authorization and cleanup",
-  "origin": "https://woowtech-ha.woowtech.io",
+  "origin": "https://ha.example.com",
   "slug": "local_woowtechbot",
   "checks": {
     "stale_temporary_users_removed": 0,

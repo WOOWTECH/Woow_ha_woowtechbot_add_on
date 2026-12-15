@@ -5,7 +5,7 @@ import { mkdtemp, readFile, lstat, rm, access } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { spawn } from 'node:child_process';
-import { runPhoneReconnect, PUBLIC_ORIGIN } from './test-phone-reconnect-live.mjs';
+import { runPhoneReconnect } from './test-phone-reconnect-live.mjs';
 
 // This server is an independent synthetic contract fixture, never a phone or HA.
 const credential = `omb_pair_${'A'.repeat(43)}`;
@@ -15,6 +15,16 @@ const deviceId = 'synthetic-device-do-not-log';
 const privateText = 'synthetic-private-event-do-not-log';
 const revoked = 'unauthorized: this session has expired or was revoked; pair this device again';
 const streamId = '1234abcd';
+const botOrigin = 'https://bot.example.test';
+
+// Live mode has no built-in host: its only allowed origin is BOT_ORIGIN, set per test here.
+async function withBotOrigin(value, body) {
+  const saved = process.env.BOT_ORIGIN;
+  if (value === undefined) delete process.env.BOT_ORIGIN; else process.env.BOT_ORIGIN = value;
+  try { return await body(); } finally {
+    if (saved === undefined) delete process.env.BOT_ORIGIN; else process.env.BOT_ORIGIN = saved;
+  }
+}
 
 async function fixture(t, options = {}) {
   const directory = await mkdtemp(join(tmpdir(), 'phone-reconnect-fixture-'));
@@ -212,7 +222,7 @@ test('SIGTERM-style abort still revokes only its newly issued session', async t 
   redacted(report);
 });
 
-test('live requires public TLS origin, independent HA identity, new credential and sufficient idle duration', async () => {
+test('live requires public TLS origin, independent HA identity, new credential and sufficient idle duration', () => withBotOrigin(botOrigin, async () => {
   const base = { expectedEnvironmentId: environment, pairingCredential: credential, recoveryFile: '/tmp/not-created-phone-test.json' };
   for (const input of [
     { ...base, target: 'http://127.0.0.1:1234' },
@@ -221,13 +231,31 @@ test('live requires public TLS origin, independent HA identity, new credential a
     { ...base, pairingCredential: undefined, sessionToken: token },
     { ...base, idleMs: 1 },
     { ...base, disconnectedMs: 1 },
-    { ...base, mode: 'synthetic', target: PUBLIC_ORIGIN },
+    { ...base, mode: 'synthetic', target: botOrigin },
   ]) {
     const report = await runPhoneReconnect(input);
     assert.equal(report.result, 'FAIL');
     assert.equal(report.failure.stage, 'input');
     redacted(report);
   }
+}));
+
+test('live mode takes its only allowed origin from BOT_ORIGIN and has no built-in host', async () => {
+  const base = { expectedEnvironmentId: environment, pairingCredential: credential, recoveryFile: '/tmp/not-created-phone-test.json' };
+  for (const value of [undefined, '', 'not a url', 'http://bot.example.test', 'https://user:pw@bot.example.test', 'https://bot.example.test/path']) {
+    await withBotOrigin(value, async () => {
+      const report = await runPhoneReconnect(base);
+      assert.equal(report.result, 'FAIL');
+      assert.deepEqual(report.failure, { stage: 'input', code: 'INPUT_BOT_ORIGIN_REQUIRED' });
+    });
+  }
+  await withBotOrigin(botOrigin, async () => {
+    for (const target of ['https://other.example.test', 'https://bot.example.test:8443', 'http://127.0.0.1:1234']) {
+      const report = await runPhoneReconnect({ ...base, target });
+      assert.equal(report.result, 'FAIL');
+      assert.deepEqual(report.failure, { stage: 'input', code: 'INPUT_TARGET_REFUSED' });
+    }
+  });
 });
 
 test('CLI never echoes secret argv or malformed input', async () => {

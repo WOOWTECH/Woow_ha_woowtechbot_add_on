@@ -4,6 +4,7 @@
 Does not create/publish/delete apps or replace responses. The caller must supply
 the actual tool-returned URL and an independently measured source SHA256.
 HA credentials stay in RAM; the test revokes only its own HA browser login.
+HA_ORIGIN and BOT_ORIGIN (required, no default hosts) name the instances under test.
 """
 import argparse
 import getpass
@@ -24,8 +25,9 @@ _pairing = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(_pairing)
 installed_version = _pairing.installed_version
 
-HA = 'https://woowtech-ha.woowtech.io'
-PUBLIC = 'https://woowtechbot-ha.woowtech.io'
+# The instances under test are named by the caller; no host is built in.
+HA = os.environ.get('HA_ORIGIN', '').rstrip('/')
+PUBLIC = os.environ.get('BOT_ORIGIN', '').rstrip('/')
 
 
 class NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -183,6 +185,10 @@ def main():
     parser.add_argument('--expected-version', required=True)
     parser.add_argument('--output', required=True, type=Path)
     args = parser.parse_args()
+    if not HA:
+        parser.error('HA_ORIGIN is not set. Export HA_ORIGIN=<origin of the Home Assistant instance under test>, for example https://ha.example.com')
+    if not PUBLIC:
+        parser.error('BOT_ORIGIN is not set. Export BOT_ORIGIN=<public origin of the bot under test>, for example https://bot.example.com')
     if not __debug__:
         parser.error('run without Python -O; acceptance assertions must remain enabled')
     if not re.fullmatch(r'[0-9A-Za-z][0-9A-Za-z._+\-]{0,79}', args.expected_version):

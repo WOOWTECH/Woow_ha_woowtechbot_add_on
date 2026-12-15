@@ -47,8 +47,8 @@ Claude 應用測試首次失敗是舊測試工具要求 `toolScope.allow=[]`；�
 
 288 項程式回歸、8 項準備後驗證碼 relay 測試與 12 項真實 Chromium 隔離檢查通過。Chromium 使用真正 relay／edge、合成 HA／app 上游，涵蓋 module、相對 JSON、計算、編輯草稿、reload／新頁／瀏覽器程序重開保存、側邊欄與第三方 iframe、管理站隔離；原始碼驗證範圍見[獨立來源文件](published-origin.md)。
 
-使用者核准後，Security Access 67 已升為三組月繳 TWD 600、用量 2／3，`published_url` 已設為 `https://woowtechbot-apps.woowtech.io`。真實 CF、HA 側邊欄、module／JSON、管理站隔離、瀏覽器程序重啟與外掛重啟保存均已通過，完整結果與清理見[獨立發布網址實機驗收](rc13-published-origin-live-acceptance.md)。此處需要的能力是獨立瀏覽器來源，不要求 PaaS；其他部署可使用自己的反向代理。
+使用者核准後，Security Access 67 已升為三組月繳 TWD 600、用量 2／3，`published_url` 已設為 `https://apps.example.com`。真實 CF、HA 側邊欄、module／JSON、管理站隔離、瀏覽器程序重啟與外掛重啟保存均已通過，完整結果與清理見[獨立發布網址實機驗收](rc13-published-origin-live-acceptance.md)。此處需要的能力是獨立瀏覽器來源，不要求 PaaS；其他部署可使用自己的反向代理。
 
-稍早 Android task 因停留舊 `openmausbot.woowtech.io`、`waiting_on_phone` 而取消的紀錄保留。使用者重新提供 MCP 後，已實際從既存連線選到 `woowtechbot-ha.woowtech.io`、Connected，讀回 HA 專用未知回覆，完成原生 UI 真實收發與 Settings 背景返回；Android Chrome 的獨立發布頁 module、相對 JSON、計算及草稿 reload／新分頁保存亦已通過。見[rc.13 Android 實機續測](rc13-android-mika-live-acceptance.md)，不能把早先失敗當作目前仍未連到 HA。
+稍早 Android task 因停留舊 `paas-bot.example.com`、`waiting_on_phone` 而取消的紀錄保留。使用者重新提供 MCP 後，已實際從既存連線選到 `bot.example.com`、Connected，讀回 HA 專用未知回覆，完成原生 UI 真實收發與 Settings 背景返回；Android Chrome 的獨立發布頁 module、相對 JSON、計算及草稿 reload／新分頁保存亦已通過。見[rc.13 Android 實機續測](rc13-android-mika-live-acceptance.md)，不能把早先失敗當作目前仍未連到 HA。
 
 原生 QR／通知點擊／行動網路、rc.13 整機重啟與完整災難還原仍未測；GitHub／GHCR 保持私有，公開分發須另有產品決定。

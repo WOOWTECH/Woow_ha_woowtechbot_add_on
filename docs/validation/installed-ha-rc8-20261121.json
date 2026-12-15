@@ -68,67 +68,67 @@
       "settings_pages": [
         {
           "id": "overview",
-          "heading": "woowtech-ha.woowtech.io\n\nRunning · woowtechbot 0.1.169",
+          "heading": "ha.example.com\n\nRunning · woowtechbot 0.1.169",
           "body_chars": 453,
           "passed": true
         },
         {
           "id": "phone",
-          "heading": "Phone & devices\n\nW\nFor woowtech-ha.woowtech.io",
+          "heading": "Phone & devices\n\nW\nFor ha.example.com",
           "body_chars": 147,
           "passed": true
         },
         {
           "id": "ai",
-          "heading": "AI\n\nW\nFor woowtech-ha.woowtech.io",
+          "heading": "AI\n\nW\nFor ha.example.com",
           "body_chars": 2136,
           "passed": true
         },
         {
           "id": "bots",
-          "heading": "You and your bots\n\nW\nFor woowtech-ha.woowtech.io\n\nWhat bots on woowtech-ha.woowtech.io know about you, and settings for all of them.",
+          "heading": "You and your bots\n\nW\nFor ha.example.com\n\nWhat bots on ha.example.com know about you, and settings for all of them.",
           "body_chars": 1297,
           "passed": true
         },
         {
           "id": "desktops",
-          "heading": "Desktops & browser\n\nW\nFor woowtech-ha.woowtech.io\n\nWhere your bots open websites and use apps.",
+          "heading": "Desktops & browser\n\nW\nFor ha.example.com\n\nWhere your bots open websites and use apps.",
           "body_chars": 840,
           "passed": true
         },
         {
           "id": "vault",
-          "heading": "Vault\n\nW\nFor woowtech-ha.woowtech.io\n\nPasswords and logins your bots can use.",
+          "heading": "Vault\n\nW\nFor ha.example.com\n\nPasswords and logins your bots can use.",
           "body_chars": 321,
           "passed": true
         },
         {
           "id": "usage",
-          "heading": "Spending\n\nW\nFor woowtech-ha.woowtech.io",
+          "heading": "Spending\n\nW\nFor ha.example.com",
           "body_chars": 187,
           "passed": true
         },
         {
           "id": "transfer",
-          "heading": "Import & export\n\nW\nFor woowtech-ha.woowtech.io",
+          "heading": "Import & export\n\nW\nFor ha.example.com",
           "body_chars": 536,
           "passed": true
         },
         {
           "id": "data",
-          "heading": "Data\n\nW\nFor woowtech-ha.woowtech.io",
+          "heading": "Data\n\nW\nFor ha.example.com",
           "body_chars": 641,
           "passed": true
         },
         {
           "id": "people",
-          "heading": "People\n\nW\nFor woowtech-ha.woowtech.io",
+          "heading": "People\n\nW\nFor ha.example.com",
           "body_chars": 554,
           "passed": true
         },
         {
           "id": "account",
-          "heading": "Your account\n\n?\nYour sign-in on woowtech-ha.woowtech.io",
+          "heading": "Your account\n\n?\nYour sign-in on ha.example.com",
           "body_chars": 73,
           "passed": true
         },

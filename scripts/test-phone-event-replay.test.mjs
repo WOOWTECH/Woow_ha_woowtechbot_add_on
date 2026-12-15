@@ -11,6 +11,16 @@ const privateText = 'SYNTHETIC-OTHER-BOT-TEXT-DO-NOT-LOG';
 const privateDevice = 'synthetic-session-id-do-not-log';
 const protocol = 'woowtechbot.phone-event-replay.control.v1';
 const streamId = 'abcddcba';
+const botOrigin = 'https://bot.example.test';
+
+// Live mode has no built-in host: its only allowed origin is BOT_ORIGIN, set per test here.
+async function withBotOrigin(value, body) {
+  const saved = process.env.BOT_ORIGIN;
+  if (value === undefined) delete process.env.BOT_ORIGIN; else process.env.BOT_ORIGIN = value;
+  try { return await body(); } finally {
+    if (saved === undefined) delete process.env.BOT_ORIGIN; else process.env.BOT_ORIGIN = saved;
+  }
+}
 
 async function fixture(t, variant = '') {
   const marker = `ha-phone-replay-${randomUUID()}`;
@@ -173,13 +183,27 @@ test('controller timeout and cancellation cannot become replay pass', async t =>
   assert.equal(cancelled.failure.code, 'INTERRUPTED'); assert.equal(cancelled.status, 'FAIL'); sanitized(cancelled);
 });
 
-test('rejects arbitrary origins, weak markers and missing dedicated session inputs before networking', async () => {
+test('rejects arbitrary origins, weak markers and missing dedicated session inputs before networking', () => withBotOrigin(botOrigin, async () => {
   const base = { marker: `ha-phone-replay-${randomUUID()}`, sessionToken: token, expectedEnvironmentId: environment };
   for (const input of [{ ...base, target: 'http://127.0.0.1:1' }, { ...base, target: 'https://invalid.example' }, { ...base, marker: 'my-bot' }, { ...base, sessionToken: '' }, { ...base, expectedEnvironmentId: undefined }]) {
     const report = await runPhoneEventReplay(input, { control: () => { throw new Error('must not run'); } });
     assert.equal(report.status, 'FAIL'); assert.equal(report.failure.stage, 'input');
     assert(!JSON.stringify(report).includes(token));
   }
+}));
+
+test('live mode takes its only allowed origin from BOT_ORIGIN and has no built-in host', async () => {
+  const base = { marker: `ha-phone-replay-${randomUUID()}`, sessionToken: token, expectedEnvironmentId: environment };
+  const refuse = async (input, code) => {
+    const report = await runPhoneEventReplay(input, { control: () => { throw new Error('must not run'); } });
+    assert.equal(report.status, 'FAIL'); assert.deepEqual(report.failure, { stage: 'input', code });
+  };
+  for (const value of [undefined, '', 'not a url', 'http://bot.example.test', 'https://user:pw@bot.example.test', 'https://bot.example.test/path']) {
+    await withBotOrigin(value, () => refuse(base, 'INPUT_BOT_ORIGIN_REQUIRED'));
+  }
+  await withBotOrigin(botOrigin, async () => {
+    for (const target of ['https://other.example.test', 'https://bot.example.test:8443', 'http://127.0.0.1:1234']) await refuse({ ...base, target }, 'INPUT_TARGET_REFUSED');
+  });
 });
 
 test('CLI consumes stdin NDJSON config/ack and emits only own control plus sanitized result', async t => {

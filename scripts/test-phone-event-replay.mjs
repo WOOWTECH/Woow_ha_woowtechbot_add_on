@@ -4,7 +4,15 @@ import { createInterface } from 'node:readline';
 import { pathToFileURL } from 'node:url';
 import { performance } from 'node:perf_hooks';
 
-const PUBLIC_ORIGIN = 'https://woowtechbot-ha.woowtech.io';
+// Live mode talks to exactly one public origin: the bot under test, named by the caller in BOT_ORIGIN
+// (an https origin with no path, query or credentials). No host is built in.
+function publicOrigin() {
+  try {
+    const url = new URL(process.env.BOT_ORIGIN ?? '');
+    const plain = url.protocol === 'https:' && !url.username && !url.password && url.pathname === '/' && !url.search && !url.hash;
+    return plain ? url.origin : undefined;
+  } catch { return undefined; }
+}
 const PROTOCOL = 'woowtechbot.phone-event-replay.control.v1';
 const MAX_FRAME = 1_048_576;
 const MARKER = /^ha-phone-replay-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -24,13 +32,15 @@ function configOf(input) {
   insist(object(input), 'INPUT_OBJECT_REQUIRED');
   const mode = input.mode ?? 'live';
   insist(mode === 'live' || mode === 'synthetic', 'INPUT_MODE_INVALID');
-  let target;
-  try { target = new URL(input.target ?? PUBLIC_ORIGIN); } catch { throw new ReplayError('INPUT_TARGET_INVALID'); }
-  insist(!target.username && !target.password && target.pathname === '/' && !target.search && !target.hash, 'INPUT_TARGET_INVALID');
   const synthetic = mode === 'synthetic';
+  const publicTarget = synthetic ? undefined : publicOrigin();
+  insist(synthetic || publicTarget !== undefined, 'INPUT_BOT_ORIGIN_REQUIRED');
+  let target;
+  try { target = new URL(input.target ?? publicTarget); } catch { throw new ReplayError('INPUT_TARGET_INVALID'); }
+  insist(!target.username && !target.password && target.pathname === '/' && !target.search && !target.hash, 'INPUT_TARGET_INVALID');
   insist(synthetic
     ? target.protocol === 'http:' && target.hostname === '127.0.0.1' && target.port
-    : target.origin === PUBLIC_ORIGIN, 'INPUT_TARGET_REFUSED');
+    : target.origin === publicTarget, 'INPUT_TARGET_REFUSED');
   insist(/^omb_sess_[A-Za-z0-9_-]{43}$/.test(input.sessionToken ?? ''), 'INPUT_DEDICATED_TOKEN_REQUIRED');
   insist(MARKER.test(input.marker ?? ''), 'INPUT_RANDOM_MARKER_REQUIRED');
   insist(typeof input.expectedEnvironmentId === 'string' && /^[A-Za-z0-9_.:-]{1,200}$/.test(input.expectedEnvironmentId), 'INPUT_HA_IDENTITY_REQUIRED');
@@ -246,7 +256,7 @@ export async function runPhoneEventReplay(input, { control, signal } = {}) {
     insist(typeof control === 'function', 'CONTROL_CHANNEL_REQUIRED');
     report.mode = config.mode; report.marker = config.marker;
     report.evidenceClass = config.synthetic ? 'synthetic/protocol-fixture' : 'protocol/server-side';
-    report.target = config.synthetic ? 'loopback_synthetic_fixture' : PUBLIC_ORIGIN;
+    report.target = config.synthetic ? 'loopback_synthetic_fixture' : config.target;
     stage = 'dedicated_session'; await validateSession(config, signal);
     report.session = { dedicatedLabelMatched: true, adminScopeConfirmed: true, expectedHaIdentityMatched: true, tlsVerified: !config.synthetic };
     stage = 'baseline'; connection = await stream(config, signal);
@@ -316,7 +326,7 @@ export async function runPhoneEventReplay(input, { control, signal } = {}) {
 
 async function main() {
   if (process.argv.length === 3 && process.argv[2] === '--help') {
-    process.stdout.write('Config JSON first on stdin (or PHONE_EVENT_REPLAY_INPUT_JSON); then mutations_complete NDJSON after disconnected control. Dedicated session label and bot id must equal marker ha-phone-replay-<UUID>. Receiver only GETs; parent creates, renames, deletes bot and revokes session. See docs/native-mobile-acceptance.md.\n'); return;
+    process.stdout.write('Config JSON first on stdin (or PHONE_EVENT_REPLAY_INPUT_JSON); live mode needs BOT_ORIGIN (the public https origin of the bot under test); then mutations_complete NDJSON after disconnected control. Dedicated session label and bot id must equal marker ha-phone-replay-<UUID>. Receiver only GETs; parent creates, renames, deletes bot and revokes session. See docs/native-mobile-acceptance.md.\n'); return;
   }
   let result; const controller = new AbortController();
   const stop = () => controller.abort();
@@ -342,6 +352,9 @@ async function main() {
     } });
   } catch (error) { result = blankReport(); result.failure = { stage: 'input', code: safeError(error) }; }
   finally { lines.close(); process.stdin.destroy(); process.removeListener('SIGINT', stop); process.removeListener('SIGTERM', stop); }
+  if (result.failure?.code === 'INPUT_BOT_ORIGIN_REQUIRED') {
+    process.stderr.write('BOT_ORIGIN is not set (or is not a plain https origin). Export BOT_ORIGIN=<public origin of the bot under test>, for example https://bot.example.com\n');
+  }
   process.stdout.write(`${JSON.stringify(result)}\n`);
   if (result.status !== 'PASS') process.exitCode = 1;
 }

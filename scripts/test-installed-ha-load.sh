@@ -4,8 +4,9 @@
 set -Eeuo pipefail
 
 container="${CONTAINER:-app_local_woowtechbot}"
-ha_origin="${HA_ORIGIN:-https://woowtech-ha.woowtech.io}"
-public_url="${PUBLIC_URL:-https://woowtechbot-ha.woowtech.io}"
+# The instances under test are named by the caller; no host is built in.
+ha_origin="${HA_ORIGIN:?HA_ORIGIN is not set. Export HA_ORIGIN=<origin of the Home Assistant instance under test>, for example https://ha.example.com}"
+public_url="${PUBLIC_URL:?PUBLIC_URL is not set. Export PUBLIC_URL=<public origin of the bot under test>, for example https://bot.example.com}"
 host_driver="${DRIVER_HOST_PATH:-/tmp/woowtechbot-live-load.mjs}"
 container_driver=/tmp/woowtechbot-live-load.mjs
 work=/tmp/woowtechbot-live-load-work

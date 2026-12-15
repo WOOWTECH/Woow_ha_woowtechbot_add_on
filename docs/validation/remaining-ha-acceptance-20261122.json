@@ -355,7 +355,7 @@
       "client_snapshot_hydration"
     ],
     "mode": "live",
-    "target": "https://woowtechbot-ha.woowtech.io",
+    "target": "https://bot.example.com",
     "requested": {
       "connectedIdleMs": 65000,
       "disconnectedIdleMs": 45000,

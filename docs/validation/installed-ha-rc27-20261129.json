@@ -377,6 +377,6 @@
   "manifestDigest": "sha256:6d31d890f2a253687f3b32537174c2c6e87e408d11cdefad9da6368d94bffb1f",
   "configDigest": "sha256:9748a39624820e09522168ebaef66ec356210b265d16dd9374e94cdbaab4427d",
   "layers": 57,
-  "method": "from the HA host: gh token over stdin to docker login, push of the local-registry image whose id was checked first, logout by trap; no registry login left on the HA host; manifest and config read back from cluster1"
+  "method": "from the HA host: gh token over stdin to docker login, push of the local-registry image whose id was checked first, logout by trap; no registry login left on the HA host; manifest and config read back from the build host"
  }
 }

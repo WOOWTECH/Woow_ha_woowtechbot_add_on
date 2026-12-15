@@ -63,7 +63,7 @@
       ],
       "mode": "live",
       "marker": "ha-phone-replay-4993711e-0e32-46eb-8ac5-72bd142e7689",
-      "target": "https://woowtechbot-ha.woowtech.io",
+      "target": "https://bot.example.com",
       "session": {
         "dedicatedLabelMatched": true,
         "adminScopeConfirmed": true,

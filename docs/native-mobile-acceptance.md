@@ -6,7 +6,7 @@
 
 11/22～23 原生附件專項另有[格式與上傳驗收](rc13-android-attachment-acceptance.md)：八格式本機下載大小／盲 SHA-512 全相符；PDF、DOCX、XLSX、PNG、WAV、MP4、ZIP 經 DocumentsUI → HA → 真模型驗證。ZIP 內 CSV 的模型加工結果亦完成原生附件卡保存／開啟；Google Camera 真快門暗圖上傳與 Pillow 尺寸／亮度核對通過。CSV 原生選檔拒絕及明亮物件／文字實拍的限制另列，後端 HTTP 測試不計為手機選檔通過。
 
-同日使用者重新提供 MCP 後，裝置已解鎖、ready。在 **rc.13** 真實安裝版，Mika 已從既存連線選到 `woowtechbot-ha.woowtech.io`，讀回 HA 專用未知回覆，原生 UI 傳訊得到一則精確模型回覆；Settings 背景路徑返回後無須手動選回對話、重配對或手動重連。Android Chrome 的獨立發布頁也完成 module、相對 JSON、計算及草稿 reload／新分頁保存。見[rc.13 Android 續測與證據](rc13-android-mika-live-acceptance.md)。
+同日使用者重新提供 MCP 後，裝置已解鎖、ready。在 **rc.13** 真實安裝版，Mika 已從既存連線選到 `bot.example.com`，讀回 HA 專用未知回覆，原生 UI 傳訊得到一則精確模型回覆；Settings 背景路徑返回後無須手動選回對話、重配對或手動重連。Android Chrome 的獨立發布頁也完成 module、相對 JSON、計算及草稿 reload／新分頁保存。見[rc.13 Android 續測與證據](rc13-android-mika-live-acceptance.md)。
 
 稍早 rc.12 的 `mika_unlock_device` 曾回 `credential_configured=true`、`attempt_blocked=true`、仍鎖定；另有 Mika 自身模型額度不足。這些歷史失敗沒有改判，與 HA 內已完成的 [Codex 登入恢復](rc12-codex-live-acceptance.md)亦不同。本輪未呼叫 unlock，也未重做下列 rc.11 的附件、自然鎖定或 Wi-Fi 中斷測試。
 
@@ -47,7 +47,7 @@ HA 配對頁手動欄位 [PR #7](https://github.com/WOOWTECH/Woow_ha_woowtechbot
 
 ## 固定上游契約
 
-來源是唯讀的 `/home/woowtechcluster1/work/woowtechbot-publish-research-20261121/OpenMausBot`，commit `b832de78c43c8d76e92d6f50fb1a8d33be364480`。
+來源是唯讀的 OpenMausBot 上游複本（固定上游，不含本機修改），commit `b832de78c43c8d76e92d6f50fb1a8d33be364480`。
 
 | 來源 | 可驗證的契約 |
 | --- | --- |
@@ -75,7 +75,7 @@ HA 配對頁手動欄位 [PR #7](https://github.com/WOOWTECH/Woow_ha_woowtechbot
 
 本次結果的 **`nativeMobileAcceptance` 仍為 `NOT_TESTED`**。65 秒與 4 個 ping 證明公開 CF 路徑上的串流持續可用；45 秒斷線、resume 與撤銷證明 server 契約成立。執行者是 Node.js 協定程式，沒有原生 App／實體手機的鎖屏、背景暫停、OS 回收連線、secure storage、喚醒或 Wi-Fi／行動網路切換證據，不能延伸為手機生命週期通過。所有受測串流的 `sequencedEvents` 都是 0，也不能宣稱已驗證離線訊息補送或 exactly-once。
 
-live 模式固定連到 `https://woowtechbot-ha.woowtech.io`，驗證 TLS 憑證、不跟隨 redirect，也不接受其他 origin、路徑、URL 帳密或任意 header。驗收執行者必須從已授權的 HA 本機／可信管道獨立取得 `environmentId`，避免只憑公開健康頁宣稱連到指定 HA。該值僅在記憶體比對，不輸出。此程式不驗證外掛版本；rc.11 的安裝證據由驗收執行者維護。
+live 模式固定連到 `https://bot.example.com`，驗證 TLS 憑證、不跟隨 redirect，也不接受其他 origin、路徑、URL 帳密或任意 header。驗收執行者必須從已授權的 HA 本機／可信管道獨立取得 `environmentId`，避免只憑公開健康頁宣稱連到指定 HA。該值僅在記憶體比對，不輸出。此程式不驗證外掛版本；rc.11 的安裝證據由驗收執行者維護。
 
 驗收執行者準備一個**專供本次測試、尚未使用的手機 credential**，以及尚不存在的 recovery 檔案路徑。程式自行產生 `ha-phone-reconnect-<UUID>` label 與交換 attempt id，只建立及撤銷自己的 session。不能傳入既有帳號 session；不需要 HA 登入密碼、MCP 私密網址或模型憑證。
 
@@ -90,10 +90,10 @@ JSON 輸入格式如下；尖括號為需替換的佔位符。輸入檔應放在
 }
 ```
 
-用 stdin 執行，secret 不進 argv；也接受已設定好的 `PHONE_RECONNECT_INPUT_JSON` 環境變數。不讀取其他登入快取、dotenv、遠端憑證或裝置內容。
+用 stdin 執行，secret 不進 argv；也接受已設定好的 `PHONE_RECONNECT_INPUT_JSON` 環境變數。不讀取其他登入快取、dotenv、遠端憑證或裝置內容。live 模式不內建任何主機名稱：必須先設定 `BOT_ORIGIN`（受測 bot 的公開 https 來源，不含路徑、查詢或帳密），live 只會連這一個來源；未設定時程式以 `INPUT_BOT_ORIGIN_REQUIRED` 停止並在 stderr 說明。
 
 ```sh
-node scripts/test-phone-reconnect-live.mjs < /absolute/private/phone-input.json > /absolute/evidence/phone-protocol.json
+BOT_ORIGIN=https://bot.example.com node scripts/test-phone-reconnect-live.mjs < /absolute/private/phone-input.json > /absolute/evidence/phone-protocol.json
 ```
 
 預設觀察已連線閒置 65 秒（至少兩個 ping），主動 destroy 客戶端 socket 後，保持 45 秒完全不送請求，再用同一 bearer 檢查 session 與重連。live 模式 `idleMs` 最低 45000、`disconnectedMs` 最低 40000，liveness 固定 40000 ms；兩個閒置值上限一小時。`requestTimeoutMs` 預設 15000、範圍 1000–60000。每 30 秒 stderr 只輸出固定 stage 的 JSON 進度；stdout 只有一個脫敏 JSON 結果。
@@ -124,7 +124,7 @@ node scripts/test-phone-reconnect-live.mjs < /absolute/private/phone-input.json 
 若結果為 `cleanup.status: UNCONFIRMED_PARENT_ACTION_REQUIRED` 或 `RECOVERY_REMOVE_FAILED`，保留 recovery，修復可達性後用同一程式只做撤銷：
 
 ```sh
-node scripts/test-phone-reconnect-live.mjs < /absolute/private/phone-recovery.json > /absolute/evidence/phone-cleanup.json
+BOT_ORIGIN=https://bot.example.com node scripts/test-phone-reconnect-live.mjs < /absolute/private/phone-recovery.json > /absolute/evidence/phone-cleanup.json
 ```
 
 cleanup 會檢查 recovery 檔非 symlink、0600、目前 uid 擁有、單一 hard link，並核對本次 label／attempt／credential。只有目前 bearer session 的 label 精確等於本次隨機 label 且為 bearer，才會登出；不呼叫列出所有 session 或任意 session DELETE。如果配對回應遺失，會以相同 attempt 重取後立即撤銷，不將該失敗改判為重連通過。

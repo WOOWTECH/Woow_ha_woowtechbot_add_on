@@ -8,7 +8,7 @@
     "version": "0.1.7-rc.11",
     "release_source_commit": "c604c787a8d1e4f105c58c206844eaee769757d6",
     "image_id": "sha256:0fd5f99c1365b47a2047a9908b8eda6ca4bfa2fe27bd690595b7b09a1b33916f",
-    "public_origin": "https://woowtechbot-ha.woowtech.io",
+    "public_origin": "https://bot.example.com",
     "upstream_commit": "b832de78c43c8d76e92d6f50fb1a8d33be364480",
     "container_unchanged": true,
     "started_at": "2026-11-21T23:16:31.400649252Z",

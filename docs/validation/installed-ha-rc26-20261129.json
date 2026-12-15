@@ -17,7 +17,7 @@
     "store": {
       "icon.png": "e922d381234280347c67699f384959b3c86596cefc3be24f7f4582a559fa7a55 (128 px)",
       "logo.png": "0f381534e71b5592debbe04377a57babefefb26bc68bf199b47eb8e70f79730c (256 px)",
-      "rendered": "branding/render-store-icons.sh with the image Chrome on the HA host (cluster1 chrome-headless-shell hung)"
+      "rendered": "branding/render-store-icons.sh with the image Chrome on the HA host (build host chrome-headless-shell hung)"
     },
     "kept": {
       "panel_icon": "mdi:robot-happy (Home Assistant sidebar takes only Material Design Icons names)",

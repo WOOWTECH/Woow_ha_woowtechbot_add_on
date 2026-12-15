@@ -125,7 +125,7 @@
     "workspace_id": 3,
     "binding_state": "claimed",
     "route": {
-      "hostname": "woowtechbot-ha.woowtech.io",
+      "hostname": "bot.example.com",
       "service_url": "http://local-woowtechbot:8080",
       "public": true,
       "protected": false,

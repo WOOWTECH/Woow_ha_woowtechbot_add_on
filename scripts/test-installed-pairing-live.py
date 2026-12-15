@@ -4,6 +4,7 @@
 Run interactively with --output /private/new-result.json --expected-version VERSION.
 Both HA admin prompts use getpass. Credentials, pairing codes, QR data, cookies
 and tokens stay in RAM; no browser storage state is exported. Output is sanitized.
+HA_ORIGIN (required, no default host) names the Home Assistant instance under test.
 --expected-version is declared metadata; Supervisor and loaded asset bytes supply
 independent installed-version/frontend evidence. Real TTL and native app excluded.
 """
@@ -22,7 +23,8 @@ from uuid import uuid4
 
 from playwright.sync_api import expect, sync_playwright
 
-ORIGIN = 'https://woowtech-ha.woowtech.io'
+# The Home Assistant instance under test is named by the caller; no host is built in.
+ORIGIN = os.environ.get('HA_ORIGIN', '').rstrip('/')
 CHROMIUM = os.environ.get('HA_UI_TEST_CHROMIUM') or None
 CDP_ENDPOINT = os.environ.get('HA_UI_TEST_CDP') or None
 SOURCE_DIR = Path(__file__).resolve().parents[1] / 'addon' / 'pairing-ui'
@@ -520,6 +522,8 @@ def main():
     parser.add_argument('--expected-version', required=True,
                         help='Expected version metadata; never used as the observed version')
     args = parser.parse_args()
+    if not ORIGIN:
+        parser.error('HA_ORIGIN is not set. Export HA_ORIGIN=<origin of the Home Assistant instance under test>, for example https://ha.example.com')
     if args.expected_version is not None and not re.fullmatch(
             r'[0-9A-Za-z][0-9A-Za-z._+\-]{0,79}', args.expected_version):
         parser.error('expected-version must be a version label')

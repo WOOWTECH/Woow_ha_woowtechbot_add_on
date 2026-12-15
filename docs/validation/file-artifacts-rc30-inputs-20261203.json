@@ -10,7 +10,7 @@
   "baseSource": "c589621317b2e8e9347bc5d4c9d313bbdd572fb2",
   "baseAppSource": "2c5fa8122ef77bcec54f205738c6482320a705a0",
   "frontendAndSkills": "unchanged from complete HA candidate; patches 0001..0029 identical; 0030 server-only layout/rollback correction",
-  "compilationHost": "cluster1",
+  "compilationHost": "build-host",
   "assembly": "offline COPY of compiled server onto HA candidate; no dependencies rebuilt on production",
   "candidateGenerationTenFormats": true,
   "liveModelAcceptance": "pending",

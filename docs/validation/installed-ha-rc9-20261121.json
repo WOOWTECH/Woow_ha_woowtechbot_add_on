@@ -25,7 +25,7 @@
     "container_health": "healthy",
     "oom_killed": false,
     "restart_count": 0,
-    "public_url": "https://woowtechbot-ha.woowtech.io",
+    "public_url": "https://bot.example.com",
     "public_health_status": 200,
     "public_health_body": {
       "app": "openmausbot"
@@ -55,12 +55,12 @@
     "temporary_non_admin_session_revoked": true,
     "temporary_non_admin_user_deleted": true,
     "evidence": {
-      "ha-admin-rc9-20261121.json": "8a4962cfad0bd3e9a0a25a73a44c9eaceb7217be4f1a6e2d5b7540a9ab8b69a6",
-      "ha-admin-rc9-post-host-reboot-20261121.json": "9f20469502007ec78c51d56477141b64affd512d3664d2bbf6a3853bcde1813e",
-      "ha-pairing-rc9-20261121.json": "9610d5b32593cba7d77515999b03cab60694e82f0e394d48aa76491e74914ece",
-      "ha-non-admin-rc9-20261121.json": "1b51c32bfa1bffa7cf393664d9c88cbb684251113fc9533fbab9c63496c0f24d",
-      "ha-published-apps-rc9-pre-restart-20261121.json": "8247ab893c2038aabeb128da4f19b12966e784ff696e8523f4d3d02b21759eac",
-      "ha-published-apps-rc9-post-restart-20261121.json": "57220bb99b5f6cc54512194381b3db62bdfc5f997af7f5799eab130e53d2ea65"
+      "ha-admin-rc9-20261121.json": "bab3e659b9850b4499d508c2286a92b4b432228fd9b55de9cea0cca64106d93a",
+      "ha-admin-rc9-post-host-reboot-20261121.json": "489bed3b9baef12bc1a36686173400bf7e7737abaab4cd898c2c26d4f4393e4f",
+      "ha-pairing-rc9-20261121.json": "fef777c890bae24e87254f5b1c2882d1f33ed82c4d931fa7717242fb50a2721b",
+      "ha-non-admin-rc9-20261121.json": "459be669bf4e17ac56f2ef69d564542c0f82f5640cd22f4c067c44b96874e7d9",
+      "ha-published-apps-rc9-pre-restart-20261121.json": "0eede771502a4d118f714bab70ba77ae0c2389a5a6f51a6cf6211b7bf888ba63",
+      "ha-published-apps-rc9-post-restart-20261121.json": "5ed520fa4e148241f48ae643221cc67dfabc0ea3ef95fdd4cc3858be92b87c95"
     }
   },
   "company_mail": {

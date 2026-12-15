@@ -35,7 +35,7 @@
    - HA 收到 `Photo.jpg`，835,705 bytes，3072×1728 JPEG，SHA-256 `6d865bb0477c391efe02c888b106732468ca5d7f2f3ccf5af2fa43cdd4acf877`。Pillow 實測平均亮度 145.89、標準差 57.17、低於 32 的暗部只占 4.1%。
    - 模型回覆列出 4 個主要物件（玩具、工程車、童書、彈跳床）與白牆背景，讀出包裝與書封上的文字，看不清楚的小物件明確說不列入；與 Mika 送出前的描述（白牆、玩具、橘色車、藍色物件、彈跳床）一致。
 
-第 3 次的 Mika 任務整體標成 failed，原因只有最後一步：把 App 切回 openmausbot.woowtech.io 時，這台伺服器剛好在重新部署（見「觀察」），連不上。拍照、上傳與模型辨識都有 HA 端的獨立證據，所以只把這一項判定為通過，沒有把整個任務改判成功。
+第 3 次的 Mika 任務整體標成 failed，原因只有最後一步：把 App 切回 paas-bot.example.com 時，這台伺服器剛好在重新部署（見「觀察」），連不上。拍照、上傳與模型辨識都有 HA 端的獨立證據，所以只把這一項判定為通過，沒有把整個任務改判成功。
 
 ## 清理
 
@@ -44,9 +44,9 @@
 
 ## 觀察
 
-- 平板的已保存連線中原本有兩個都顯示「woowtechbot」，其中一個是已被伺服器取消配對的 PaaS 服務（paas-cs-7e64b3cc-30c280d7.woowtech.io），測試時曾被誤點。經使用者同意後已刪除，只影響平板本機的紀錄；現在清單剩 HA 的 local-woowtechbot 與 openmausbot.woowtech.io。
+- 平板的已保存連線中原本有兩個都顯示「woowtechbot」，其中一個是已被伺服器取消配對的 PaaS 服務（old-paas-bot.example.com），測試時曾被誤點。經使用者同意後已刪除，只影響平板本機的紀錄；現在清單剩 HA 的 local-woowtechbot 與 paas-bot.example.com。
 - Mika 遠端解鎖原本為 `attempt_blocked`。依渥屋助理原始碼，只有在手機上重新輸入 PIN／密碼才會解除，手動解開螢幕或切換開關都不會。使用者在提供 MCP 的渥屋助理（io.woowtech.agent 0.1.37-woow.11）重設後，12:37 讀到 `attempt_blocked=false`。
-- 12:57 前後 openmausbot.woowtech.io 回 502：這個網址目前由 PaaS 上的 woowtechbot 服務提供，該服務正在換新版映像（另一條工作線的發版），舊 pod 已停、新 pod 還在下載映像。與本輪測試無關，本輪沒有變更它。
+- 12:57 前後 paas-bot.example.com 回 502：這個網址目前由 PaaS 上的 woowtechbot 服務提供，該服務正在換新版映像（另一條工作線的發版），舊 pod 已停、新 pod 還在下載映像。與本輪測試無關，本輪沒有變更它。
 
 四項中三項已通過；本輪仍未標成完整商用驗收，原因是已安裝 2.0.0 的 CSV 拒收要等上游 App 更新。
 

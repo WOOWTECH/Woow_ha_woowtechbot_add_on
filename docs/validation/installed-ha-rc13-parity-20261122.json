@@ -299,7 +299,7 @@
     "unlock_called_this_round": false,
     "native_package_from_accessibility": "com.openmausbot.companion",
     "native_connected_label_seen": true,
-    "selected_server_hostname": "openmausbot.woowtech.io",
+    "selected_server_hostname": "paas-bot.example.com",
     "ha_connection_verified": false,
     "owned_fixture_reply_readback_verified": false,
     "home_return_verified": false,

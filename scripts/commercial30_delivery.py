@@ -3,9 +3,11 @@
 
 Requires its own .test-commercial30 state, prior artifact validations and receiver.
 No API mocks. No claim of native Android or complete chat UI acceptance.
+BOT_ORIGIN (required, no default host) names the public origin of the bot under test.
 """
 import hashlib
 import json
+import os
 import sys
 import urllib.request
 from urllib.parse import urlsplit
@@ -13,7 +15,9 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 
 ROOT=Path(__file__).resolve().parents[1]/'.test-commercial30'
-BASE='https://woowtechbot-ha.woowtech.io'
+BASE=os.environ.get('BOT_ORIGIN','').rstrip('/')
+if not BASE:
+    raise SystemExit('BOT_ORIGIN is not set. Export BOT_ORIGIN=<public origin of the bot under test>, for example https://bot.example.com')
 s=json.loads((ROOT/'state.json').read_text())
 token=json.loads((ROOT/'receiver.json').read_text())['token']
 headers={'authorization':'Bearer '+token,'User-Agent':'woowtechbot-ha-acceptance/1.0'}

@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""Run isolated real conversations on an already authorized HA; no credentials in Git."""
+"""Run isolated real conversations on an already authorized HA; no credentials in Git.
+
+The public-setup and public-cleanup phases need BOT_ORIGIN (no default host): the public origin of the bot under test.
+"""
 import argparse
 import importlib.util
 import json
@@ -258,7 +261,13 @@ def cleanup():
     print(json.dumps(result), flush=True)
 
 
-PUBLIC = 'https://woowtechbot-ha.woowtech.io'
+# Only the public-* phases need the public origin of the bot under test; it is named by the caller.
+PUBLIC = os.environ.get('BOT_ORIGIN', '').rstrip('/')
+
+
+def require_public_origin():
+    if not PUBLIC:
+        raise SystemExit('BOT_ORIGIN is not set. Export BOT_ORIGIN=<public origin of the bot under test>, for example https://bot.example.com')
 
 
 class NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -267,6 +276,7 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
 
 
 def public_request(path, body=None, token=None):
+    require_public_origin()
     headers = {'Content-Type': 'application/json', 'User-Agent': 'woowtechbot-ha-acceptance/1.0'}
     if token: headers['Authorization'] = 'Bearer ' + token
     req = urllib.request.Request(PUBLIC + path, headers=headers,
@@ -332,6 +342,7 @@ def main():
     args = p.parse_args()
     if args.prompt_file and (not args.retry or not re.fullmatch(r'\d{1,2}', args.rounds)):
         p.error('--prompt-file requires --retry and a single --rounds number')
+    if args.phase in ('public-setup', 'public-cleanup'): require_public_origin()
     spec = importlib.util.spec_from_file_location('authorized_ha_transport', args.transport)
     TRANSPORT = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(TRANSPORT)

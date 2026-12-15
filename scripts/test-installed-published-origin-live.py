@@ -3,6 +3,7 @@
 
 The caller publishes the fixture and supplies its actual URL. This script does
 not create, publish, delete, or mock apps, and does not change HA configuration.
+HA_ORIGIN, APPS_ORIGIN and BOT_ORIGIN (required, no default hosts) name the instances under test.
 """
 import argparse
 import getpass
@@ -18,9 +19,10 @@ from urllib.parse import parse_qsl, urlsplit
 from playwright.sync_api import sync_playwright
 
 
-HA = 'https://woowtech-ha.woowtech.io'
-APPS = 'https://woowtechbot-apps.woowtech.io'
-BOT = 'https://woowtechbot-ha.woowtech.io'
+# The instances under test are named by the caller; no host is built in.
+HA = os.environ.get('HA_ORIGIN', '').rstrip('/')
+APPS = os.environ.get('APPS_ORIGIN', '').rstrip('/')
+BOT = os.environ.get('BOT_ORIGIN', '').rstrip('/')
 _spec = importlib.util.spec_from_file_location(
     'installed_pairing', Path(__file__).with_name('test-installed-pairing-live.py'))
 _pairing = importlib.util.module_from_spec(_spec)
@@ -77,7 +79,7 @@ def run(args):
                   'assets': 'index.html loads ./classic.js and type=module ./module.js, which imports ./module-part.js; fetch ./data.json expects {value:42}',
                   'draft': 'input #draft and #save-draft store/recover key wtb_fixture_draft; initial value is 報價草稿42',
                   'parity': 'window.parity classic=ok, module=ok, json=42, managementFetch=TypeError, storageLeak=false, cookieLeak=false; leak checks are evaluated after synthetic bot/HA canaries are seeded in a separate fresh context',
-                  'management_probe': 'fixture probes https://woowtechbot-ha.woowtech.io/api/config with credentials:include and expects TypeError for cross-origin access; HA ingress isolation uses /api/health with a 200 no-Origin baseline then 403 for published/null Origin'
+                  'management_probe': f'fixture probes {BOT}/api/config with credentials:include and expects TypeError for cross-origin access; HA ingress isolation uses /api/health with a 200 no-Origin baseline then 403 for published/null Origin'
               }}
     refresh = None
     stage = 'validate_url'
@@ -265,10 +267,16 @@ def run(args):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--url', required=True, help='actual published URL on woowtechbot-apps.woowtech.io')
+    parser.add_argument('--url', required=True, help='actual published URL on the published-apps origin (APPS_ORIGIN)')
     parser.add_argument('--expected-version', default='0.1.7-rc.13')
     parser.add_argument('--output', required=True, type=Path, help='absolute path for JSON evidence')
     args = parser.parse_args()
+    if not HA:
+        parser.error('HA_ORIGIN is not set. Export HA_ORIGIN=<origin of the Home Assistant instance under test>, for example https://ha.example.com')
+    if not APPS:
+        parser.error('APPS_ORIGIN is not set. Export APPS_ORIGIN=<origin that serves the published apps>, for example https://apps.example.com')
+    if not BOT:
+        parser.error('BOT_ORIGIN is not set. Export BOT_ORIGIN=<public origin of the bot under test>, for example https://bot.example.com')
     if not args.output.is_absolute():
         parser.error('--output must be an absolute path')
     if not __debug__:

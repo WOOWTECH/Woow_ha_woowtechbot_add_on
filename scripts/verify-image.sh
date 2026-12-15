@@ -29,7 +29,12 @@ runtime=$(mktemp -d "${TMPDIR:-/tmp}/woowtechbot-runtime.XXXXXX")
 name="woowtechbot-verify-${runtime##*.}"
 cleanup() { docker rm -f "$name" >/dev/null 2>&1 || :; rm -rf "$runtime"; }
 trap cleanup EXIT
-printf '%s\n' '{"public_url":"","ingress_origin":"https://ha.example.invalid","llm_gw_enabled":false,"apporo_odoo_mcp_url":"https://apun-mcp-odoo.woowtech.io/private_fixture_a/mcp","woow_prod_odoo_mcp_url":"https://woowtech-mcp-odoo.woowtech.io/private_fixture_b/mcp"}' > "$runtime/options.json"
+# The two allow-listed Odoo MCP hosts are read from the module inside the image under test, so no host name is repeated here.
+docker run --rm --network none --entrypoint node "$image" -e '
+const { DEFINITIONS: [first, second] } = require("/opt/omb-addon/odoo-mcp-settings.cjs");
+console.log(JSON.stringify({ public_url: "", ingress_origin: "https://ha.example.invalid", llm_gw_enabled: false,
+  [first.option]: `https://${first.host}/private_fixture_a/mcp`, [second.option]: `https://${second.host}/private_fixture_b/mcp` }));
+' > "$runtime/options.json"
 # The data directory is ephemeral and contains no user's state or logins.
 docker run -d --name "$name" --network none --cpus 2 --memory "$memory" \
   --tmpfs /data:uid=1001,gid=1001,mode=700,size=256m \

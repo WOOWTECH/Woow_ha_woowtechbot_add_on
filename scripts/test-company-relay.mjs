@@ -14,6 +14,12 @@ async function api(path, body, cookie, owner = false) {
   let value; try { value = await response.json(); } catch {}
   return { status: response.status, value, cookie: response.headers.get('set-cookie')?.split(';')[0] };
 }
+// The fixed sender is configured on the Odoo under test; the caller names it, no address is built in.
+const expectedSender = process.env.COMPANY_RELAY_SENDER;
+if (phase === 'verify' && !expectedSender) {
+  console.error('COMPANY_RELAY_SENDER is not set. Export COMPANY_RELAY_SENDER=<fixed sender address of the Odoo under test>, for example info@mail.example.com');
+  process.exit(2);
+}
 const checks = {};
 try {
   if (phase === 'start') {
@@ -26,7 +32,7 @@ try {
     const chunks = []; for await (const chunk of process.stdin) chunks.push(chunk);
     const delivered = JSON.parse(Buffer.concat(chunks).toString('utf8'));
     assert.match(delivered.code, /^\d{8}$/);
-    assert.equal(delivered.sender, 'info@aiot.mail.woowtech.io');
+    assert.equal(delivered.sender, expectedSender);
     assert.equal(delivered.registered_host, true);
     assert.equal(delivered.subject, 'woowtechbot 登入代碼 / woowtechbot sign-in code');
     const result = await api('/api/auth/email/verify', { email: first, code: delivered.code, label: 'Company relay isolated fixture' });

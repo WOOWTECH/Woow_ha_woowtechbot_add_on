@@ -8,7 +8,7 @@
 
 MCP initialize／tools/list 成功，伺服器回報 `mika / woowtech agent / 0.1.37-woow.11`，協定 `2025-11-25`，共 10 支工具。裝置即時狀態為 interactive、user_unlocked、ready，沒有鎖定；本輪不需要呼叫 unlock。先前的解鎖失敗與模型額度不足紀錄保留為歷史結果，不再當作本輪阻礙。
 
-手機起初選擇舊 `openmausbot.woowtech.io`；Mika 從已保存連線切到 `local-woowtechbot`，實際讀取 Connection 的 Address 為 `woowtechbot-ha.woowtech.io`、Connected。沒有新增配對或更改連線設定。本日先前已確認裝置為 Pixel Tablet／Android 16、官方 MausBot 2.0.0；這輪只重新確認 package，未重新查硬體、OS 或 App 版號。
+手機起初選擇舊 `paas-bot.example.com`；Mika 從已保存連線切到 `local-woowtechbot`，實際讀取 Connection 的 Address 為 `bot.example.com`、Connected。沒有新增配對或更改連線設定。本日先前已確認裝置為 Pixel Tablet／Android 16、官方 MausBot 2.0.0；這輪只重新確認 package，未重新查硬體、OS 或 App 版號。
 
 手機操作與畫面讀值來自實體裝置的 Mika task answer。主線另外建立兩個專用 bot、呼叫真實 Claude Haiku、查驗 HA 訊息歷史與通知狀態，並比較手機讀回的未知測試字串。字串未放入相關手機讀取指令，因此不把 task goal 的回音計為畫面證據。私密端點、bearer、裝置連線資訊及原始訊息不隨本文件發布。
 
@@ -26,7 +26,7 @@ MCP initialize／tools/list 成功，伺服器回報 `mika / woowtech agent / 0.
 
 ## Android Chrome 發布頁結果
 
-另一個專用 bot 用真實 `publish_app` 發布合成頁，model exit 0、工具錯誤 0，一次發布；一次 ToolSearch 僅用於 Claude 的工具定義查詢。所有頁面經 `https://woowtechbot-apps.woowtech.io`，package 為 `com.android.chrome`。
+另一個專用 bot 用真實 `publish_app` 發布合成頁，model exit 0、工具錯誤 0，一次發布；一次 ToolSearch 僅用於 Claude 的工具定義查詢。所有頁面經 `https://apps.example.com`，package 為 `com.android.chrome`。
 
 | 項目 | 實際結果 |
 | --- | --- |
@@ -39,7 +39,7 @@ MCP initialize／tools/list 成功，伺服器回報 `mika / woowtech agent / 0.
 
 ## 清理與回復
 
-手機已清空並儲存本輪專用草稿、關閉兩個專用分頁，其他分頁保留。還原原連線時，先選中的同名舊紀錄顯示「此裝置已取消配對」；沒有重配對，而是選另一個既存連線。之後另做唯讀核對，實際 Address 為原 `openmausbot.woowtech.io`、Connected，面板已關閉。這是遇到舊配對警告後恢復，不能記為首次選取零錯誤；最終未重新取得保存連線總數，因此不宣稱逐筆比對了三筆紀錄。
+手機已清空並儲存本輪專用草稿、關閉兩個專用分頁，其他分頁保留。還原原連線時，先選中的同名舊紀錄顯示「此裝置已取消配對」；沒有重配對，而是選另一個既存連線。之後另做唯讀核對，實際 Address 為原 `paas-bot.example.com`、Connected，面板已關閉。這是遇到舊配對警告後恢復，不能記為首次選取零錯誤；最終未重新取得保存連線總數，因此不宣稱逐筆比對了三筆紀錄。
 
 兩個專用 bot、專用發布網站與資料夾已刪除。測前／後精確 ID 集合確認原 bot 1、session 2、published app 0 保留；應用設定與資料格式雜湊、映像 digest、外掛選項及三個 CF 1.1.3 的選項／版本／運作狀態完全相同。最終 healthy、boot auto、無 OOM，RestartCount 0。續測登記表的 11 個 task 中 10 個 done、Home 路徑 1 個 cancelled；較早的連線 pilot 亦已 done，沒有取消其他人的 task。
 

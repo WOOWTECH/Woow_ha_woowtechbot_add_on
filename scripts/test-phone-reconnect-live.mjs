@@ -7,7 +7,15 @@ import { pathToFileURL } from 'node:url';
 import { performance } from 'node:perf_hooks';
 import { setTimeout as delay } from 'node:timers/promises';
 
-export const PUBLIC_ORIGIN = 'https://woowtechbot-ha.woowtech.io';
+// Live mode talks to exactly one public origin: the bot under test, named by the caller in BOT_ORIGIN
+// (an https origin with no path, query or credentials). No host is built in.
+function publicOrigin() {
+  try {
+    const url = new URL(process.env.BOT_ORIGIN ?? '');
+    const plain = url.protocol === 'https:' && !url.username && !url.password && url.pathname === '/' && !url.search && !url.hash;
+    return plain ? url.origin : undefined;
+  } catch { return undefined; }
+}
 const UPSTREAM = 'b832de78c43c8d76e92d6f50fb1a8d33be364480';
 const REVOKED_ERROR = 'unauthorized: this session has expired or was revoked; pair this device again';
 const LABEL = /^ha-phone-reconnect-[0-9a-f-]{36}$/;
@@ -42,12 +50,14 @@ function configuration(input) {
   const mode = input.mode ?? 'live';
   requireThat(mode === 'live' || mode === 'synthetic', 'INPUT_MODE_INVALID');
   const synthetic = mode === 'synthetic';
+  const publicTarget = synthetic ? undefined : publicOrigin();
+  requireThat(synthetic || publicTarget !== undefined, 'INPUT_BOT_ORIGIN_REQUIRED');
   let target;
-  try { target = new URL(input.target ?? PUBLIC_ORIGIN); } catch { throw new ProbeError('INPUT_TARGET_INVALID'); }
+  try { target = new URL(input.target ?? publicTarget); } catch { throw new ProbeError('INPUT_TARGET_INVALID'); }
   requireThat(!target.username && !target.password && target.pathname === '/' && !target.search && !target.hash, 'INPUT_TARGET_INVALID');
   requireThat(synthetic
     ? target.protocol === 'http:' && target.hostname === '127.0.0.1' && Boolean(target.port)
-    : target.origin === PUBLIC_ORIGIN, 'INPUT_TARGET_REFUSED');
+    : target.origin === publicTarget, 'INPUT_TARGET_REFUSED');
   requireThat(typeof input.expectedEnvironmentId === 'string' && /^[A-Za-z0-9_.:-]{1,200}$/.test(input.expectedEnvironmentId), 'INPUT_HA_IDENTITY_REQUIRED');
   requireThat(typeof input.recoveryFile === 'string' && isAbsolute(input.recoveryFile), 'INPUT_RECOVERY_FILE_REQUIRED');
   const action = input.action ?? 'run';
@@ -371,7 +381,7 @@ export async function runPhoneReconnect(input, { signal, onStage = () => {} } = 
     report.mode = config.mode;
     report.evidenceClass = config.synthetic ? 'synthetic/protocol-fixture' : 'protocol/server-side';
     report.testLabel = config.testLabel;
-    report.target = config.synthetic ? 'loopback_synthetic_fixture' : PUBLIC_ORIGIN;
+    report.target = config.synthetic ? 'loopback_synthetic_fixture' : config.target;
     report.requested = { connectedIdleMs: config.idleMs, disconnectedIdleMs: config.disconnectedMs, livenessMs: config.livenessMs };
     if (config.action === 'cleanup') {
       stage = 'recovery_validation';
@@ -456,7 +466,7 @@ export async function runPhoneReconnect(input, { signal, onStage = () => {} } = 
 
 async function main() {
   if (process.argv.length === 3 && process.argv[2] === '--help') {
-    process.stdout.write('Read JSON from stdin or PHONE_RECONNECT_INPUT_JSON. See docs/native-mobile-acceptance.md. No credentials in argv.\n');
+    process.stdout.write('Read JSON from stdin or PHONE_RECONNECT_INPUT_JSON. Live mode needs BOT_ORIGIN (the public https origin of the bot under test). See docs/native-mobile-acceptance.md. No credentials in argv.\n');
     return;
   }
   let report;
@@ -489,6 +499,9 @@ async function main() {
   } finally {
     clearInterval(progress);
     process.removeListener('SIGINT', stop); process.removeListener('SIGTERM', stop);
+  }
+  if (report.failure?.code === 'INPUT_BOT_ORIGIN_REQUIRED') {
+    process.stderr.write('BOT_ORIGIN is not set (or is not a plain https origin). Export BOT_ORIGIN=<public origin of the bot under test>, for example https://bot.example.com\n');
   }
   process.stdout.write(`${JSON.stringify(report)}\n`);
   if (report.result === 'FAIL') process.exitCode = 1;
