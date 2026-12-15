@@ -61,7 +61,7 @@ jobs:
           # The add-on's path rewriting reads the page's address, which the tests that run without a page do not have.
           NODE_OPTIONS: "--import=data:text/javascript,globalThis.location??=new(URL)('http://localhost/')"
         run: pnpm exec vitest run src/state --maxWorkers=1 --no-file-parallelism
-      - name: Test attachment handling, previews, access and the tool catalog
+      - name: Test attachment handling, previews, access, the tool catalog and the maintenance hold
         working-directory: .build/upstream
         run: >-
           pnpm exec vitest run
@@ -71,7 +71,8 @@ jobs:
           server/drivers/agents-call.test.ts server/drivers/agents-proxy.test.ts server/drivers/agents-catalog-wire.test.ts
           server/drivers/agents-bridge-wire.test.ts server/host/handoff-files.test.ts server/host/handoff-inbox.test.ts
           server/host/member-uploads.test.ts server/routes/bots-create.test.ts server/routes/me.test.ts
-          server/routes/woowtech-native-push.test.ts src/components/AttachmentPreview.test.ts
+          server/routes/woowtech-native-push.test.ts server/workspace-backup-hold.test.ts
+          server/workspace-backup-hold-http.test.ts src/components/AttachmentPreview.test.ts
           src/components/DocumentFilePreview.test.ts src/lib/xlsx-preview.test.ts
           --maxWorkers=1 --no-file-parallelism
       - name: Test ZIP packaging of delivered attachments
@@ -81,10 +82,11 @@ jobs:
       - name: Test file downloads over HTTP
         working-directory: .build/upstream
         run: pnpm exec vitest run server/index.test.ts --maxWorkers=1 --no-file-parallelism -t 'lets a bot attach a file it made|lets a bot send an archive'
-      - name: Test a running server (handoff, ZIP, previews and copies, avatars, phone notifications)
+      - name: Test a running server (handoff, ZIP, previews and copies, avatars, phone notifications, maintenance hold)
         working-directory: .build/upstream
         run: >-
           pnpm exec vitest run
           server/handoff-files.e2e.test.ts server/attachment-zip.e2e.test.ts server/file-preview-copy.e2e.test.ts
           server/avatar-input.e2e.test.ts server/woowtech-android-push.e2e.test.ts
+          server/workspace-backup-hold.e2e.test.ts
           --maxWorkers=1 --no-file-parallelism

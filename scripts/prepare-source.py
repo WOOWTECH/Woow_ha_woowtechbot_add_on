@@ -32,6 +32,7 @@ SHARED_PATCH_SHA256 = {
     "0031-package-delivered-attachments.patch": "2126b5d4c0f26e4fdeee8a90c693635ed0fa86dad2759df66721e8a203b438f8",
     "0032-rich-file-generation-and-previews.patch": "11fe973d9f73f9c44cb2791f8f78e38c3c5614be1711077315a1b912ac11ad90",
     "0035-attachment-live-ordering.patch": "ed51e6a33f7b5cb56dab92901193497432ae740f55b4afd7639e05eca16fc03b",
+    "0036-maintenance-hold.patch": "dd5055e55729b10c5f1fa736e48412286f46fe62ebc8171cda768b800db2e955",
 }
 
 
@@ -107,6 +108,8 @@ def main():
             "0032-rich-file-generation-and-previews.patch",
             # Shared: files a bot attaches stay in the chat whatever order the page sees the live rows in (0033 and 0034 were never adopted).
             "0035-attachment-live-ordering.patch",
+            # A backup job outside the server has new work refused until it has stopped the service (the Podman edition's nightly backup).
+            "0036-maintenance-hold.patch",
         ):
             patch = ROOT / "patches" / patch_name
             if patch_name == "0017-neutral-avatar-controls.patch" and hashlib.sha256(patch.read_bytes()).hexdigest() != PAAS_AVATAR_PATCH_SHA256:
@@ -151,6 +154,7 @@ def main():
             "server/woowtech-android-push.ts": "nativeContractVersion: 1 as const",
             "server/attachments.ts": 'return "audio/flac";',
             "src/state/store.tsx": 'from "./leaf-follow";',
+            "server/workspace-backup-http.ts": 'from "./workspace-backup-hold.ts";',
         }
         for relpath, marker in required_markers.items():
             if marker not in (context / relpath).read_text():
