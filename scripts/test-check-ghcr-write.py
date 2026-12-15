@@ -30,10 +30,9 @@ class Registry:
     """A local stand-in for ghcr.io. Each route has a list of scripted answers (status, headers, body); they are used
     in order and the last one repeats. Every request is recorded."""
 
-    def __init__(self, token=None, upload=None, cancel=None):
+    def __init__(self, token=None, upload=None):
         self.routes = {'token': token or [(200, {}, {'token': REGISTRY_TOKEN})],
-                       'upload': upload or [(202, {'Location': LOCATION}, b'')],
-                       'cancel': cancel or [(204, {}, b'')]}
+                       'upload': upload or [(202, {'Location': LOCATION}, b'')]}
         self.requests = []
         outer = self
 
@@ -45,8 +44,6 @@ class Registry:
                     route = 'token'
                 elif self.command == 'POST' and self.path.endswith('/blobs/uploads/'):
                     route = 'upload'
-                elif self.command == 'DELETE' and '/blobs/uploads/' in self.path:
-                    route = 'cancel'
                 else:
                     route = None
                 answers = outer.routes.get(route)
@@ -80,8 +77,6 @@ class Registry:
             return 'token'
         if request['method'] == 'POST' and request['path'].endswith('/blobs/uploads/'):
             return 'upload'
-        if request['method'] == 'DELETE':
-            return 'cancel'
         return None
 
     def count(self, route):
@@ -117,37 +112,34 @@ class GhcrWriteCheck(unittest.TestCase):
 
     # --- a package the token may write ---
 
-    def test_writable_package_passes_and_cancels_the_upload(self):
+    def test_writable_package_passes_after_two_requests_and_sends_nothing_else(self):
         registry = self.registry()
         code, text = self.run_check(registry)
         self.assertEqual(code, 0)
         self.assertIn('GHCR write check passed', text)
         self.assertIn('upload request: HTTP 202', text)
-        self.assertIn('upload cancelled (HTTP 204)', text)
         self.assertIn('nothing was published', text)
         self.assertEqual([(r['method'], registry.route_of(r)) for r in registry.requests],
-                         [('GET', 'token'), ('POST', 'upload'), ('DELETE', 'cancel')])
+                         [('GET', 'token'), ('POST', 'upload')])   # the Location of the new upload is not followed
         self.assertNoSecrets(text)
 
     def test_requests_are_what_docker_push_sends_first(self):
         registry = self.registry()
         self.run_check(registry)
-        token, upload, cancel = registry.requests
+        token, upload = registry.requests
         self.assertIn('service=ghcr.io', token['path'])
         self.assertIn('scope=repository%3Aowner%2Fname%3Apush%2Cpull', token['path'])
         self.assertEqual(base64.b64decode(token['authorization'].removeprefix('Basic ')).decode(),
                          f'someone:{GITHUB_TOKEN}')
         self.assertEqual(upload['path'], '/v2/owner/name/blobs/uploads/')
         self.assertEqual(upload['authorization'], f'Bearer {REGISTRY_TOKEN}')
-        self.assertEqual(cancel['path'], LOCATION)
-        self.assertEqual(cancel['authorization'], f'Bearer {REGISTRY_TOKEN}')
 
     def test_nothing_is_ever_completed_or_written(self):
         registry = self.registry()
         self.run_check(registry)
-        self.assertEqual({r['method'] for r in registry.requests}, {'GET', 'POST', 'DELETE'})
+        self.assertEqual({r['method'] for r in registry.requests}, {'GET', 'POST'})
         source = (ROOT / 'scripts/check-ghcr-write.py').read_text()
-        for forbidden in ("'PUT'", "'PATCH'", '/manifests/', 'subprocess', 'os.system', 'docker login'):
+        for forbidden in ("'PUT'", "'PATCH'", "'DELETE'", '/manifests/', 'subprocess', 'os.system', 'docker login'):
             self.assertFalse(forbidden in source, forbidden)
 
     def test_the_workflow_token_goes_only_to_the_token_endpoint(self):
@@ -157,26 +149,14 @@ class GhcrWriteCheck(unittest.TestCase):
             self.assertNotIn('Basic', request['authorization'])
             self.assertNotIn(GITHUB_TOKEN, request['authorization'])
 
-    def test_failed_cancel_is_only_a_note(self):
-        registry = self.registry(cancel=[(404, {}, b'')])
-        code, text = self.run_check(registry)
-        self.assertEqual(code, 0)
-        self.assertIn('not cancelled (HTTP 404', text)
-
-    def test_location_on_another_host_is_never_followed(self):
+    def test_the_location_of_the_new_upload_is_never_followed(self):
         other = self.registry()
         registry = self.registry(upload=[(202, {'Location': other.url + LOCATION}, b'')])
         code, text = self.run_check(registry)
         self.assertEqual(code, 0)
         self.assertEqual(other.requests, [])
-        self.assertIn('not cancelled (no usable Location', text)
-
-    def test_missing_location_is_only_a_note(self):
-        registry = self.registry(upload=[(202, {}, b'')])
-        code, text = self.run_check(registry)
-        self.assertEqual(code, 0)
-        self.assertEqual(registry.count('cancel'), 0)
-        self.assertIn('not cancelled (no usable Location', text)
+        self.assertEqual(registry.count('upload'), 1)
+        self.assertIn('the unused upload is left to expire', text)
 
     # --- refusals: the 2026-12-08 failure and its neighbours ---
 
@@ -186,7 +166,6 @@ class GhcrWriteCheck(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn('permission_denied: write_package', text)
         self.assertIn('upload request: HTTP 403 DENIED', text)
-        self.assertEqual(registry.count('cancel'), 0)
         self.assertNoSecrets(text)
 
     def test_explanation_is_in_both_languages_and_names_the_fix(self):
