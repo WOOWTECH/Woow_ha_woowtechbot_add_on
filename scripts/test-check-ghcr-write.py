@@ -258,11 +258,13 @@ class GhcrWriteCheck(unittest.TestCase):
         self.assertIn('inconclusive (token request: no answer)', text)
 
     def test_unreadable_token_answer_is_inconclusive(self):
-        for body in (b'not json', b'{}', b'[]', json.dumps({'token': ''}).encode(), json.dumps({'token': 7}).encode()):
+        for body in (b'not json', b'{}', b'[]', json.dumps({'token': ''}).encode(), json.dumps({'token': 7}).encode(),
+                     json.dumps({'token': 'a\n::error title=forged::x'}).encode()):
             registry = self.registry(token=[(200, {}, body)])
             code, text = self.run_check(registry)
             self.assertEqual(code, 0, body)
             self.assertIn('inconclusive (token request: HTTP 200)', text)
+            self.assertNotIn('forged', text)
             self.assertEqual(registry.count('upload'), 0)
 
     def test_access_token_is_accepted_as_the_token_field(self):

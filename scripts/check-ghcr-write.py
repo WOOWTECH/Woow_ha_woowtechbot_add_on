@@ -43,6 +43,7 @@ TIMEOUT = 20          # seconds per request
 MAX_BODY = 65536
 IMAGE = re.compile(r'ghcr\.io/([a-z0-9][a-z0-9._-]*)/([a-z0-9][a-z0-9._-]*(?:/[a-z0-9][a-z0-9._-]*)*)')
 UNSAFE = re.compile(r'[^\x20-\x7e]')
+TOKEN = re.compile(r'[\x21-\x7e]+')   # one word: it is printed once, as an ::add-mask:: line
 AGENT = 'woowtechbot-ghcr-write-check'
 
 
@@ -121,7 +122,7 @@ def probe(base, repository_path, actor, token, learn_secret):
         registry_token = answer.get('token') or answer.get('access_token')
     except (ValueError, AttributeError):
         registry_token = None
-    if not isinstance(registry_token, str) or not registry_token:
+    if not isinstance(registry_token, str) or not TOKEN.fullmatch(registry_token):
         return {**result, 'outcome': 'inconclusive'}
     learn_secret(registry_token)
 
