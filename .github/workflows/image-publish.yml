@@ -4,6 +4,10 @@ name: image publish (manual)
 # verification (a dry run). It can be started by hand and only from the default branch.
 # A release tag is exactly the manifest version and only the full image may carry it; test tags end in
 # -test.<n> (full) or -lite-test.<n> (lite, aarch64 only), so a test image can never be mistaken for a release.
+# Before the build, scripts/check-ghcr-write.py asks GHCR whether this workflow's token may write the target package. A
+# package that is not linked to this repository (the amd64 one was first pushed by hand) is refused in seconds instead of
+# after ten minutes of building ("denied: permission_denied: write_package", 2026-12-08). The check only starts a blob
+# upload and cancels it, so it publishes nothing; in a dry run a refusal is a warning and the build still runs.
 on:
   workflow_dispatch:
     inputs:
@@ -77,6 +81,17 @@ jobs:
           case "$repo" in "$owner"*) ;; *) echo "image $repo is outside $owner" >&2; exit 1 ;; esac
           { echo "VERSION=$version"; echo "KIND=$kind"; echo "IMAGE_REPO=$repo"; } >> "$GITHUB_ENV"
           echo "version $version, $kind tag '$TAG' of the $VARIANT image -> $repo:$TAG"
+      - name: Check that the target GHCR package can be written, before the build
+        env:
+          CONFIRM: ${{ inputs.confirm }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          OWNER_TYPE: ${{ github.event.repository.owner.type }}
+        run: |
+          set -euo pipefail
+          # PUBLISH: a refusal stops the run here. Anything else is a dry run: a refusal is only a warning.
+          mode=dry-run
+          if [ "$CONFIRM" = PUBLISH ]; then mode=publish; fi
+          python3 -B scripts/check-ghcr-write.py --image "$IMAGE_REPO" --mode "$mode" --owner-type "$OWNER_TYPE"
       - name: Obtain the pinned upstream source
         run: |
           set -euo pipefail
