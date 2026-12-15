@@ -312,10 +312,10 @@ index 0000000..62dee9d
 +}
 diff --git a/src/state/live-transcript-ordering.test.ts b/src/state/live-transcript-ordering.test.ts
 new file mode 100644
-index 0000000..d272711
+index 0000000..41d37a5
 --- /dev/null
 +++ b/src/state/live-transcript-ordering.test.ts
-@@ -0,0 +1,742 @@
+@@ -0,0 +1,750 @@
 +// @vitest-environment happy-dom
 +// A bot's attached files are rows chained one after the other onto the conversation, and the chat shows the branch from the
 +// leaf back to the root. A row is adopted as the leaf only when it hangs from the leaf, so a row that is dropped with a
@@ -605,7 +605,9 @@ index 0000000..d272711
 +    const { server, history } = build([{ op: "append", tag: "x" }, { op: "branch", tag: "E" }, { op: "append", tag: "y" }]);
 +    const now = history.at(-1)!;
 +    const unknown = { id: "unknown", at: 99, role: "bot", kind: "text", text: "unknown", parentId: now.leaf } as Message;
-+    expect(shownInPanel(applyToPanel(loaded(opened(), now), { kind: "message.patch", message: unknown }))).toEqual(server.path());
++    const patched = applyToPanel(loaded(opened(), now), { kind: "message.patch", message: unknown });
++    expect(shownInPanel(patched)).toEqual(server.path());
++    expect(patched.forkPanel!.messages).toHaveLength(now.rows.length);
 +    expect(shownInPanel(loaded(applyToPanel(opened(), { kind: "message", message: { ...unknown, parentId: null } }), now))).toEqual(server.path());
 +  });
 +});
@@ -672,9 +674,11 @@ index 0000000..d272711
 +    expect(shown(state)).toEqual(["u1", "a2", "side"]);
 +  });
 +
-+  it("is not moved by the first row delivered again when the conversation names no leaf", () => {
++  it("is not moved by the first row delivered again or patched when the conversation names no leaf", () => {
 +    const state = { ...start(), bots: [botShowing("A", { rows: start().bots[0]!.messages, leaf: null })] };
-+    expect(added(state, state.bots[0]!.messages[0]!).bots[0]!.activeLeafId).toBeNull();
++    const first = state.bots[0]!.messages[0]!;
++    expect(added(state, first).bots[0]!.activeLeafId).toBeNull();
++    expect(reducer(state, { type: "messagePatched", threadId: "A", message: { ...first, text: "changed" } }).bots[0]!.activeLeafId).toBeNull();
 +  });
 +
 +  it("stays on the tip when a stale thread frame names a row that already has rows below it", () => {
@@ -773,11 +777,11 @@ index 0000000..d272711
 +  });
 +
 +  it("goes back to the message that was still on its way then, or to what was above it when the server has queued it", () => {
-+    const state = edit(reducer(on("b5"), { type: "send", botId: "bot", threadId: "A", text: "hi", sendId: "s1" }), "u4");
++    const state = edit(reducer(on("b3"), { type: "send", botId: "bot", threadId: "A", text: "hi", sendId: "s1" }), "u2");
 +    expect(shown(state)).toEqual(["a1", "optimistic-e1"]);
-+    expect(shown(refused(state, "optimistic-s1"))).toEqual(["a1", "u4", "b5", "optimistic-s1"]);
-+    const answered = apply(state, "A", { kind: "message", message: row("U6", "b5", 6, { role: "user", sendId: "s1" }) });
-+    expect(shown(refused(answered, "optimistic-s1"))).toEqual(["a1", "u4", "b5", "U6"]);
++    expect(shown(refused(state, "optimistic-s1"))).toEqual(["a1", "u2", "b3", "optimistic-s1"]);
++    const answered = apply(state, "A", { kind: "message", message: row("U6", "b3", 6, { role: "user", sendId: "s1" }) });
++    expect(shown(refused(answered, "optimistic-s1"))).toEqual(["a1", "u2", "b3", "U6"]);
 +    const queued = reducer(state, { type: "optimisticMessageRemoved", threadId: "A", sendId: "s1" });
 +    expect(shown(refused(queued, "optimistic-s1"))).toEqual(["a1", "u4", "b5"]);
 +  });
@@ -792,6 +796,10 @@ index 0000000..d272711
 +  expect(pressed("F", "f3")).toEqual([["a1", "a2"], ["f1", "f3", "f4"]]);
 +  expect(pressed("A", "a3")).toEqual([["a1", "a3", "a4"], ["f1", "f2"]]);
 +  expect(pressed("no longer open", "a3")).toEqual([["a1", "a2"], ["f1", "f2"]]);
++  // A fleet snapshot that was asked for before the person pressed the arrow does not take the branch back.
++  const arrow = reducer(state, { type: "switchBranch", botId: "bot", threadId: "A", messageId: "a3" });
++  const fleet = reducer(arrow, { type: "hydrate", bots: [botShowing("A", { rows: rows("a"), leaf: "a2" })], groups: [], computerControl: {}, preserveNavigation: true, navigationSince: state.transcriptGeneration });
++  expect(shown(fleet)).toEqual(["a1", "a3", "a4"]);
 +});
 +
 +it("keeps a row that was added while the click waited when the fleet snapshot leaves the click its conversation", () => {
