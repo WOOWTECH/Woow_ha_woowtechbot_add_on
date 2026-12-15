@@ -122,7 +122,8 @@ class GhcrWriteCheck(unittest.TestCase):
         code, text = self.run_check(registry)
         self.assertEqual(code, 0)
         self.assertIn('GHCR write check passed', text)
-        self.assertIn('upload cancelled', text)
+        self.assertIn('upload request: HTTP 202', text)
+        self.assertIn('upload cancelled (HTTP 204)', text)
         self.assertIn('nothing was published', text)
         self.assertEqual([(r['method'], registry.route_of(r)) for r in registry.requests],
                          [('GET', 'token'), ('POST', 'upload'), ('DELETE', 'cancel')])

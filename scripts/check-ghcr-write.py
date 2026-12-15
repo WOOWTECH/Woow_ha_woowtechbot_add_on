@@ -137,7 +137,7 @@ def probe(base, repository_path, actor, token, learn_secret):
         cancel = 'not cancelled (no usable Location; the unused upload expires by itself)'
     else:
         status_cancel, _, _ = call('DELETE', location, bearer)
-        cancel = ('cancelled' if status_cancel is not None and 200 <= status_cancel < 300 else
+        cancel = (f'cancelled (HTTP {status_cancel})' if status_cancel is not None and 200 <= status_cancel < 300 else
                   f'not cancelled (HTTP {status_cancel if status_cancel is not None else "no answer"}; '
                   'the unused upload expires by itself)')
     return {**result, 'outcome': 'writable', 'cancel': cancel}
@@ -247,11 +247,11 @@ def main(argv=None, env=None, out=None):
     answered = 'no answer' if status is None else f'HTTP {status}'
 
     if result['outcome'] == 'writable':
-        say(f"GHCR write check passed: {args.image} accepts an upload from this workflow's token; upload "
-            f"{result['cancel']}; nothing was published. / GHCR 寫入權限檢查通過：{args.image} 接受這個工作流程的 token "
-            '開始上傳；上傳已取消或自行失效，沒有發布任何東西。')
-        summarize('GHCR write check: passed', [f'image: `{args.image}`', f"upload: {result['cancel']}",
-                                               'nothing was published'])
+        say(f"GHCR write check passed: {args.image} accepts an upload from this workflow's token ({step}: {answered}); "
+            f"upload {result['cancel']}; nothing was published. / GHCR 寫入權限檢查通過：{args.image} 接受這個工作流程的 "
+            'token 開始上傳；上傳已取消或自行失效，沒有發布任何東西。')
+        summarize('GHCR write check: passed', [f'image: `{args.image}`', f'{step}: {answered}',
+                                               f"upload: {result['cancel']}", 'nothing was published'])
         return 0
 
     if result['outcome'] == 'inconclusive':
