@@ -13,7 +13,8 @@ Derived from OpenMausBot v0.1.169, commit b832de78c43c8d76e92d6f50fb1a8d33be3644
   Home Assistant also shows DOCS.md and CHANGELOG.md. It fixes cases where a file the bot attached stayed out
   of the chat until the page was reloaded: rows that arrive while the conversation is being read again, while
   the page reconnects, while a forked conversation opens beside the chat, or before the row they hang from,
-  are now kept and shown in order (patch 0035, shared with PaaS and Podman; the server always had the files).
+  now go back on the branch that the chat shows (patch 0035, shared with PaaS and Podman; the server always
+  had the files).
   The same patch fixes a chat that could stop showing new messages after the person sent one while the bot was
   working: the server queues such a message, and what the bot wrote while it was on its way, with everything
   after it, stayed hidden. Two messages sent in a row no longer hide the conversation above them, and the
