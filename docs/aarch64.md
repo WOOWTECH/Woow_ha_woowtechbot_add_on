@@ -23,7 +23,7 @@
 
 - `toolchain/aarch64/locks/conda-explicit.txt`：318 個 conda-forge `linux-aarch64`／`noarch` 套件（含 md5）。以 amd64 鎖定檔的 322 個套件為準、**版本全部相同**，只有 7 個 Intel 專用套件（`intel-gmmlib`、`intel-media-driver`、`level-zero`、`libopenvino-intel-cpu／gpu／npu-plugin`、`libvpl`）在 aarch64 不存在而拿掉，並補上 3 個 Arm 對應（`ld_impl_linux-aarch64`、`libopenvino-arm-cpu-plugin`、`libpkgconf`）。
 - `toolchain/aarch64/locks/requirements-hashed.txt`：125 個 Python 套件。124 個是 cp312 的 aarch64／abi3／純 Python wheel（其中 93 個純 Python wheel 的雜湊與 amd64 鎖定檔相同）；`black` 與 `magika` 在 aarch64 沒有編譯版而退回純 Python 版；`jieba` 在 PyPI 只有原始碼包，改由雜湊鎖定的 sdist 安裝（`pip --no-build-isolation`）。
-- `toolchain/aarch64/locks/SHA256SUMS` 與 `sources.json`：139 個素材檔，每個都有一個釘住的公開來源：PyPI、micromamba `2.10.0-0` 與 LibreOffice `26.2.7` 的 aarch64 發行檔（與 amd64 同版本）、`tessdata_best` 與 `google/fonts` 的固定 commit。與 CPU 無關的檔案（字型、語言資料、npm 鎖定檔）與 amd64 素材包是同樣的位元組。
+- `toolchain/aarch64/locks/SHA256SUMS` 與 `sources.json`：139 個素材檔，每個都有釘住的公開來源（LibreOffice 另有官方封存處備援）：PyPI、micromamba `2.10.0-0` 與 LibreOffice `26.2.7` 的 aarch64 發行檔（與 amd64 同版本）、`tessdata_best` 與 `google/fonts` 的固定 commit。與 CPU 無關的檔案（字型、語言資料、npm 鎖定檔）與 amd64 素材包是同樣的位元組。
 - `python3 toolchain/scripts/fetch-vendor.py --arch aarch64` 把它們組成 `toolchain/vendor-aarch64/`（約 640 MB，實測 74 秒），任何雜湊不符的檔案會被刪除並中止。`scripts/test-fetch-vendor.py` 測這支腳本與鎖定檔彼此一致。
 - `toolchain/Dockerfile.aarch64` 與 `toolchain/scripts/validate-inputs-aarch64.sh` 對應 amd64 的同名檔案。
 

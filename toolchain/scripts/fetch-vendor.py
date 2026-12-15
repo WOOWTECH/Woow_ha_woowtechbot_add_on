@@ -66,7 +66,7 @@ def download(urls, target, expected, attempts=4):
             with urllib.request.urlopen(request, timeout=120) as response, partial.open('wb') as out:
                 since, received = time.monotonic(), 0
                 # read1 returns what has arrived. read would wait for the whole block, however slowly it comes.
-                for block in iter(lambda: response.read1(1 << 20), b''):
+                for block in iter(lambda: response.read1(1 << 16), b''):
                     digest.update(block)
                     out.write(block)
                     received += len(block)
@@ -75,13 +75,12 @@ def download(urls, target, expected, attempts=4):
                         if received < SLOW and len(urls) > 1 and attempt < attempts - 1:
                             raise TimeoutError(f'only {received} bytes in {WINDOW} seconds')
                         since, received = time.monotonic(), 0
-                length = response.headers.get('Content-Length')
-                if length is not None and out.tell() != int(length):
-                    raise ConnectionError(f'the connection ended after {out.tell()} of {length} bytes')
+                if response.length:  # what http.client still waits for, or None when the server did not say
+                    raise ConnectionError(f'the connection ended after {out.tell()} of {out.tell() + response.length} bytes')
             if digest.hexdigest() != expected:
                 partial.unlink(missing_ok=True)
                 # A wrong hash is a failure of the source, not of the network: do not retry it.
-                raise ValueError(f'{target.name}: sha256 {digest.hexdigest()} does not match the manifest ({expected})')
+                raise ValueError(f'{target.name}: {url}: sha256 {digest.hexdigest()} does not match the manifest ({expected})')
             partial.replace(target)
             return
         except ValueError:
