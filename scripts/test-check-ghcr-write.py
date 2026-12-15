@@ -259,7 +259,8 @@ class GhcrWriteCheck(unittest.TestCase):
 
     def test_unreadable_token_answer_is_inconclusive(self):
         for body in (b'not json', b'{}', b'[]', json.dumps({'token': ''}).encode(), json.dumps({'token': 7}).encode(),
-                     json.dumps({'token': 'a\n::error title=forged::x'}).encode()):
+                     json.dumps({'token': 'a\n::error title=forged::x'}).encode(), json.dumps({'token': 'a\n::error::forged'}).encode(),
+                     json.dumps({'token': 'a\r::error::forged'}).encode(), json.dumps({'token': 'a forged'}).encode()):
             registry = self.registry(token=[(200, {}, body)])
             code, text = self.run_check(registry)
             self.assertEqual(code, 0, body)
