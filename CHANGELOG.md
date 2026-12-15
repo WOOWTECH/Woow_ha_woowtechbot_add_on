@@ -2,7 +2,7 @@
 
 整理自 `CHANGES.md`（英文的發行說明）。woowtechbot 以 OpenMausBot v0.1.169（commit b832de78c43c8d76e92d6f50fb1a8d33be364480）為基礎。
 
-## 下一版（尚未發布）
+## 0.1.7-rc.33
 
 - 新增三個與 PaaS、Podman 版相同的設定，重新啟動外掛後生效：
   - **伺服器名稱**（`server_name`）：手機 App 與登入頁顯示的名稱，留空仍是 woowtechbot。
