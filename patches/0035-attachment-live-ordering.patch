@@ -1,10 +1,10 @@
 diff --git a/src/state/fork-panel.ts b/src/state/fork-panel.ts
-index f1caa90..cef4587 100644
+index f1caa90..7a0156c 100644
 --- a/src/state/fork-panel.ts
 +++ b/src/state/fork-panel.ts
 @@ -1,4 +1,5 @@
  import { api } from "./api";
-+import { followLeaf, leafAfterRow } from "./leaf-follow";
++import { followLeaf, leafAfterRow, leafWithoutOwnRow, settleOwnRow } from "./leaf-follow";
  import { loadFullThread } from "./message-history";
  import { optimisticMessageId, optimisticUserMessage } from "./optimistic-send";
  import type { Action, AppState, BotAnnouncement, Group, Message } from "./store";
@@ -18,14 +18,24 @@ index f1caa90..cef4587 100644
          loading: false, loadFailed: false } };
      }
      case "forkPanelLoadFailed":
-@@ -52,14 +54,13 @@ export function reduceForkPanel(state: AppState, action: ForkPanelAction): AppSt
-       const messages = existing || replacedOptimistic
-         ? panel.messages.map((message) => message.id === action.message.id || message.id === optimisticId ? action.message : message)
-         : action.patch && !panel.loading ? panel.messages : [...panel.messages, action.message];
+@@ -47,19 +49,19 @@ export function reduceForkPanel(state: AppState, action: ForkPanelAction): AppSt
+       const panel = state.forkPanel;
+       if (panel?.threadId !== action.threadId) return state;
+       const optimisticId = action.message.sendId ? optimisticMessageId(action.message.sendId) : null;
+-      const replacedOptimistic = optimisticId && panel.messages.some((message) => message.id === optimisticId);
++      const optimistic = optimisticId ? panel.messages.find((message) => message.id === optimisticId) : undefined;
+       const existing = panel.messages.some((message) => message.id === action.message.id);
+-      const messages = existing || replacedOptimistic
+-        ? panel.messages.map((message) => message.id === action.message.id || message.id === optimisticId ? action.message : message)
+-        : action.patch && !panel.loading ? panel.messages : [...panel.messages, action.message];
 -      const activeLeafId = replacedOptimistic && panel.activeLeafId === optimisticId ? action.message.id
 -        : !action.patch && !panel.loading && !existing && (action.message.parentId ?? null) === panel.activeLeafId
 -          ? action.message.id : panel.activeLeafId;
-+      const activeLeafId = replacedOptimistic && panel.activeLeafId === optimisticId ? followLeaf(messages, action.message.id)
++      // The answer to a send can be older than what the stream has brought since: a row that is held changes by a patch only.
++      const messages = optimistic ? settleOwnRow(panel.messages, optimistic, action.message)
++        : existing && action.patch ? panel.messages.map((message) => message.id === action.message.id ? action.message : message)
++          : existing || (action.patch && !panel.loading) ? panel.messages : [...panel.messages, action.message];
++      const activeLeafId = optimistic && panel.activeLeafId === optimisticId ? followLeaf(messages, action.message.id)
 +        : panel.loading || (action.patch && !existing) ? panel.activeLeafId : leafAfterRow(messages, action.message, panel.activeLeafId) ?? null;
        return { ...state, forkPanel: { ...panel, messages, activeLeafId } };
      }
@@ -36,6 +46,20 @@ index f1caa90..cef4587 100644
      case "closeForkPanel":
        return state.forkPanel ? { ...state, forkPanel: null } : state;
    }
+@@ -85,10 +87,9 @@ export function removeForkOptimistic(state: AppState, action: Extract<Action, {
+   const optimisticId = optimisticMessageId(action.sendId);
+   if (panel?.threadId !== action.threadId || !panel.messages.some((message) => message.id === optimisticId)) return state;
+   const optimistic = panel.messages.find((message) => message.id === optimisticId)!;
+-  return { ...state, forkPanel: { ...panel,
+-    messages: panel.messages.filter((message) => message.id !== optimisticId),
+-    activeLeafId: panel.activeLeafId === optimisticId
+-      ? action.restoreLeafId ?? optimistic.parentId ?? null : panel.activeLeafId } };
++  const messages = settleOwnRow(panel.messages, optimistic);
++  return { ...state, forkPanel: { ...panel, messages,
++    activeLeafId: panel.activeLeafId === optimisticId ? leafWithoutOwnRow(messages, optimistic, action.restoreLeafId) : panel.activeLeafId } };
+ }
+ 
+ type ForkEffect = Extract<Action, { type: "forkMessage" | "openForkPanel" }>;
 diff --git a/src/state/leaf-follow.test.ts b/src/state/leaf-follow.test.ts
 new file mode 100644
 index 0000000..598e10e
@@ -151,16 +175,17 @@ index 0000000..598e10e
 +});
 diff --git a/src/state/leaf-follow.ts b/src/state/leaf-follow.ts
 new file mode 100644
-index 0000000..568385e
+index 0000000..62dee9d
 --- /dev/null
 +++ b/src/state/leaf-follow.ts
-@@ -0,0 +1,100 @@
+@@ -0,0 +1,131 @@
++import { optimisticMessageId } from "./optimistic-send";
 +import type { Action, AppState, Bot, Message } from "./store";
 +
 +/**
 + * The tip reached from `leafId` through the rows already held, taking the newest child at each step (a tie goes to the
-+ * row held last, as `switchBranch` does). A leaf the page does not hold is returned as it is. Stops after at most one step
-+ * per row, so parent links that form a cycle cannot loop.
++ * row held last, as the server's `setActiveLeaf` does). A leaf the page does not hold is returned as it is. Stops after
++ * at most one step per row, so parent links that form a cycle cannot loop.
 + */
 +export function followLeaf(messages: readonly Message[], leafId: string): string {
 +  let held = false;
@@ -185,12 +210,42 @@ index 0000000..568385e
 +  return current;
 +}
 +
++/** Shows the branch of `messageId` in the conversation whose arrow was pressed: a bot's chat, or the fork panel beside it. */
++export function switchBranchIn(state: AppState, threadId: string, messageId: string): AppState {
++  const panel = state.forkPanel;
++  if (panel?.threadId === threadId) return { ...state, forkPanel: { ...panel, activeLeafId: followLeaf(panel.messages, messageId) } };
++  return { ...state, bots: state.bots.map((bot) => bot.threadId === threadId ? { ...bot, activeLeafId: followLeaf(bot.messages, messageId) } : bot) };
++}
++
 +/**
 + * The leaf after a row is added to `messages`, which hold it already. Only a row that hangs from the leaf moves it, to the
-+ * tip below that row; a row parented anywhere else is a late chain-insert and the leaf stays put.
++ * tip below that row, and so does the row the leaf names, when it comes after rows below it. A row parented anywhere else is
++ * a late chain-insert and the leaf stays put.
 + */
 +export function leafAfterRow(messages: readonly Message[], row: Message, leafId: Bot["activeLeafId"]): Bot["activeLeafId"] {
-+  return (row.parentId ?? null) === (leafId ?? null) ? followLeaf(messages, row.id) : leafId;
++  return row.id === leafId || (row.parentId ?? null) === (leafId ?? null) ? followLeaf(messages, row.id) : leafId;
++}
++
++/**
++ * A message shows at once, hanging from the leaf, and one sent right after it hangs from that row (`own`). It ends when the
++ * server's `copy` takes its place, or with no copy when the server queued or refused the message: what hangs from it is then
++ * hung from the copy, or from the row it hung from itself.
++ */
++export function settleOwnRow(messages: readonly Message[], own: Message, copy?: Message): Message[] {
++  const parentId = copy ? copy.id : own.parentId;
++  return messages.flatMap((message) => message.id === own.id ? copy ?? [] : message.parentId === own.id ? { ...message, parentId } : message);
++}
++
++/**
++ * The leaf once the server has queued or refused a message (`own`) that the page showed: where the person was before it, and
++ * on to the tip, as the bot may have gone on below that. It is the row `own` hung from, unless an edit says otherwise
++ * (`leafBefore`). That can be a message which was on its way too: the server's copy has its place by now, or it was queued as
++ * well and the row `own` hung from has to do.
++ */
++export function leafWithoutOwnRow(messages: readonly Message[], own: Message, leafBefore: string | null = own.parentId ?? null): string | null {
++  const sent = leafBefore?.startsWith(optimisticMessageId(""));
++  const leafId = sent ? messages.find((message) => message.sendId && optimisticMessageId(message.sendId) === leafBefore)?.id ?? own.parentId : leafBefore;
++  return leafId ? followLeaf(messages, leafId) : null;
 +}
 +
 +type FrameAction = Extract<Action, { type: "messageAdded" | "messagePatched" | "threadActive" | "optimisticMessageRemoved" }>;
@@ -257,10 +312,10 @@ index 0000000..568385e
 +}
 diff --git a/src/state/live-transcript-ordering.test.ts b/src/state/live-transcript-ordering.test.ts
 new file mode 100644
-index 0000000..c6c46e8
+index 0000000..d272711
 --- /dev/null
 +++ b/src/state/live-transcript-ordering.test.ts
-@@ -0,0 +1,618 @@
+@@ -0,0 +1,742 @@
 +// @vitest-environment happy-dom
 +// A bot's attached files are rows chained one after the other onto the conversation, and the chat shows the branch from the
 +// leaf back to the root. A row is adopted as the leaf only when it hangs from the leaf, so a row that is dropped with a
@@ -631,6 +686,114 @@ index 0000000..c6c46e8
 +  });
 +});
 +
++// A message shows at once, hanging from the leaf. The bot goes on meanwhile, and a busy server queues the message instead: the page
++// takes the row back and must then show what the bot wrote in between.
++describe.each([
++  { place: "the chat", threadId: "A", view: shown, frame: (state: AppState, frame: Frame) => apply(state, "A", frame) },
++  { place: "the fork panel", threadId: "F", view: shownInPanel, frame: applyToPanel },
++])("what the bot writes in $place, also while a message the person sends is on its way", ({ threadId, view, frame }) => {
++  const rows = [{ id: "u1", at: 1, role: "user", kind: "text", text: "u", parentId: null }, { id: "a2", at: 2, role: "bot", kind: "text", text: "a", parentId: "u1" }] as Message[];
++  const start = (): AppState => {
++    const opened = reducer({ ...initialState, bots: [botShowing("A", { rows, leaf: "a2" })], selectedId: "bot" }, { type: "openForkPanel", kind: "bot", ownerId: "bot", threadId: "F", loadId: "load" });
++    return reducer(opened, { type: "forkPanelLoaded", threadId: "F", loadId: "load", messages: structuredClone(rows), activeLeafId: "a2" });
++  };
++  const send = (state: AppState, sendId: string) => reducer(state, { type: "send", botId: "bot", threadId, text: sendId, sendId });
++  const queued = (state: AppState, sendId: string) => reducer(state, { type: "optimisticMessageRemoved", threadId, sendId });
++  const moved = (state: AppState, activeLeafId: string) => frame(state, { kind: "thread", activeLeafId });
++  const wrote = (state: AppState, id: string, parentId: string, at: number, kind: "message" | "message.patch" = "message") => frame(state, { kind, message: { id, at, parentId, role: "bot", kind: "text", text: id } as Message });
++  const own = (state: AppState, id: string, parentId: string, at: number, sendId: string, kind: "message" | "message.patch" = "message") => frame(state, { kind, message: { id, at, parentId, role: "user", kind: "text", text: sendId, sendId } as Message });
++
++  it("goes on to the rows below the one the leaf names when that one comes last", () => {
++    let state = moved(wrote(start(), "b4", "b3", 4), "b3");
++    state = wrote(state, "b3", "a2", 3);
++    expect(view(state)).toEqual(["u1", "a2", "b3", "b4"]);
++    expect(view(wrote(state, "b5", "b4", 5))).toEqual(["u1", "a2", "b3", "b4", "b5"]);
++  });
++
++  it("leaves a file where the stream put it, before the message, when the answer to sending that message is older", () => {
++    let state = wrote(own(send(start(), "s1"), "u3", "a2", 3, "s1"), "file", "a2", 4);
++    state = own(state, "u3", "file", 3, "s1", "message.patch");
++    expect(view(state)).toEqual(["u1", "a2", "file", "u3"]);
++    expect(view(own(state, "u3", "a2", 3, "s1"))).toEqual(["u1", "a2", "file", "u3"]);
++  });
++
++  it("leaves the rows that came in between on the branch once the server has queued it, and the rows after them", () => {
++    let state = wrote(send(start(), "s1"), "b3", "a2", 3);
++    state = wrote(queued(state, "s1"), "b4", "b3", 4);
++    expect(view(state)).toEqual(["u1", "a2", "b3", "b4"]);
++    state = wrote(moved(send(start(), "s1"), "a2"), "b3", "a2", 3);
++    expect(view(queued(state, "s1"))).toEqual(["u1", "a2", "b3"]);
++  });
++
++  it("goes back to where the person was when nothing came in between", () => {
++    expect(view(queued(send(start(), "s1"), "s1"))).toEqual(["u1", "a2"]);
++  });
++
++  it("goes on below the first of two messages when the second is queued", () => {
++    let state = own(send(send(start(), "s1"), "s2"), "U3", "a2", 3, "s1");
++    expect(view(state)).toEqual(["u1", "a2", "U3", "optimistic-s2"]);
++    state = queued(wrote(state, "b4", "U3", 4), "s2");
++    state = wrote(state, "b5", "b4", 5);
++    expect(view(state)).toEqual(["u1", "a2", "U3", "b4", "b5"]);
++  });
++
++  it("keeps the conversation above the second of two messages when the first is queued", () => {
++    let state = queued(send(send(start(), "s1"), "s2"), "s1");
++    expect(view(state)).toEqual(["u1", "a2", "optimistic-s2"]);
++    state = own(wrote(state, "b3", "a2", 3), "U4", "b3", 4, "s2");
++    expect(view(state)).toEqual(["u1", "a2", "b3", "U4"]);
++  });
++
++  it("goes on below a row slotted in late when it is queued before the rows after that one are hung from it", () => {
++    let state = wrote(wrote(wrote(send(start(), "s1"), "b3", "a2", 3), "b4", "b3", 4), "late", "a2", 5);
++    state = wrote(queued(state, "s1"), "b3", "late", 3, "message.patch");
++    expect(view(state)).toEqual(["u1", "a2", "late", "b3", "b4"]);
++    expect(view(wrote(state, "unknown", "b4", 6, "message.patch"))).toEqual(["u1", "a2", "late", "b3", "b4"]);
++  });
++
++  it("stays on the branch the person moved to meanwhile, whether it is delivered or queued", () => {
++    const state = moved(send(wrote(wrote(start(), "side", "u1", 3), "below", "side", 4), "s1"), "below");
++    expect(view(wrote(queued(state, "s1"), "b5", "a2", 5))).toEqual(["u1", "side", "below"]);
++    expect(view(own(state, "U5", "a2", 5, "s1"))).toEqual(["u1", "side", "below"]);
++    expect(view(wrote(state, "a2", "u1", 2, "message.patch"))).toEqual(["u1", "side", "below"]);
++  });
++});
++
++describe("an edit the server refuses", () => {
++  const row = (id: string, parentId: string | null, at: number, extra: Partial<Message> = {}) => ({ id, at, parentId, role: "bot", kind: "text", text: id, ...extra }) as Message;
++  const rows = [row("a1", null, 1), row("u2", "a1", 2, { role: "user" }), row("b3", "u2", 3), row("u4", "a1", 4, { role: "user" }), row("b5", "u4", 5)]; // u4 is a newer version of u2
++  const on = (leaf: string): AppState => ({ ...initialState, selectedId: "bot", bots: [botShowing("A", { rows, leaf })] });
++  const edit = (state: AppState, messageId: string) => reducer(state, { type: "editMessage", botId: "bot", messageId, threadId: "A", text: "other", sendId: "e1" });
++  const refused = (state: AppState, restoreLeafId: string) => reducer(state, { type: "optimisticMessageRemoved", threadId: "A", sendId: "e1", restoreLeafId });
++
++  it("goes back to the branch the person edited, and what the bot wrote on it meanwhile", () => {
++    const state = edit(on("b3"), "u2");
++    expect(shown(state)).toEqual(["a1", "optimistic-e1"]);
++    expect(shown(refused(apply(state, "A", { kind: "message", message: row("b6", "b3", 6) }), "b3"))).toEqual(["a1", "u2", "b3", "b6"]);
++  });
++
++  it("goes back to the message that was still on its way then, or to what was above it when the server has queued it", () => {
++    const state = edit(reducer(on("b5"), { type: "send", botId: "bot", threadId: "A", text: "hi", sendId: "s1" }), "u4");
++    expect(shown(state)).toEqual(["a1", "optimistic-e1"]);
++    expect(shown(refused(state, "optimistic-s1"))).toEqual(["a1", "u4", "b5", "optimistic-s1"]);
++    const answered = apply(state, "A", { kind: "message", message: row("U6", "b5", 6, { role: "user", sendId: "s1" }) });
++    expect(shown(refused(answered, "optimistic-s1"))).toEqual(["a1", "u4", "b5", "U6"]);
++    const queued = reducer(state, { type: "optimisticMessageRemoved", threadId: "A", sendId: "s1" });
++    expect(shown(refused(queued, "optimistic-s1"))).toEqual(["a1", "u4", "b5"]);
++  });
++});
++
++it("moves the branch only in the conversation whose arrow the person pressed, the chat or the fork panel", () => {
++  const rows = (of: string) => ([[1, null], [2, 1], [3, 1], [4, 3]] as const).map(([n, parent]) => ({ id: `${of}${n}`, at: n, parentId: parent && `${of}${parent}`, role: "user", kind: "text", text: of }) as Message); // 2, or 3 with 4 below it
++  let state: AppState = { ...initialState, selectedId: "bot", bots: [botShowing("A", { rows: rows("a"), leaf: "a2" })] };
++  state = reducer(state, { type: "openForkPanel", kind: "bot", ownerId: "bot", threadId: "F", loadId: "load" });
++  state = reducer(state, { type: "forkPanelLoaded", threadId: "F", loadId: "load", messages: rows("f"), activeLeafId: "f2" });
++  const pressed = (threadId: string, messageId: string) => { const next = reducer(state, { type: "switchBranch", botId: "bot", threadId, messageId }); return [shown(next), shownInPanel(next)]; };
++  expect(pressed("F", "f3")).toEqual([["a1", "a2"], ["f1", "f3", "f4"]]);
++  expect(pressed("A", "a3")).toEqual([["a1", "a3", "a4"], ["f1", "f2"]]);
++  expect(pressed("no longer open", "a3")).toEqual([["a1", "a2"], ["f1", "f2"]]);
++});
++
 +it("keeps a row that was added while the click waited when the fleet snapshot leaves the click its conversation", () => {
 +  const history = { rows: [
 +    { id: "u1", at: 1, role: "user", kind: "text", text: "u", parentId: null } as Message,
@@ -730,7 +893,7 @@ index 0000000..c6c46e8
 +  send(frame: object, id?: string) { this.onmessage?.({ data: JSON.stringify(frame), lastEventId: id }); }
 +}
 +
-+describe("a click on the open conversation, through the provider", () => {
++describe("a click on the open conversation, and a message sent in it, through the provider", () => {
 +  let root: Root;
 +  let host: HTMLDivElement;
 +  let dispatch: Dispatch<Action>;
@@ -753,19 +916,24 @@ index 0000000..c6c46e8
 +
 +  const file = (id: string, parentId: string | null, at: number): Message => ({ id, at, parentId, role: "bot", kind: "text", text: "", attachments: [{ kind: "file", path: `/files/${id}`, name: id, mime: "text/plain" }] } as Message);
 +  let answerReread: (answer: { bot: Bot }) => Promise<void>;
++  let answerSend: (answer: object) => Promise<void>;
 +  let requests: string[];
 +  let send: (frame: ServerFrame) => Promise<void>;
-+  // Shows `open` in the real provider. A click on its conversation waits until `answerReread`.
++  // Shows `open` in the real provider. A click on its conversation waits until `answerReread`, and a message until `answerSend`.
 +  async function start(open: Bot) {
 +    let answer!: (response: Response) => void;
 +    const reread = new Promise<Response>((resolve) => { answer = resolve; });
 +    answerReread = async (body) => { answer(new Response(JSON.stringify(body))); await settle(); };
++    let posted!: (response: Response) => void;
++    const sent = new Promise<Response>((resolve) => { posted = resolve; });
++    answerSend = async (body) => { posted(new Response(JSON.stringify(body))); await settle(); };
 +    requests = [];
 +    vi.stubGlobal("EventSource", FixtureEventSource);
 +    vi.stubGlobal("fetch", (path: string, init?: RequestInit) => {
 +      requests.push(`${init?.method ?? "GET"} ${path}`);
 +      if (path.startsWith("/api/bots?")) return ok({ bots: [open], groups: [] });
 +      if (path.startsWith("/api/bots/bot/tasks/A")) return reread;
++      if (path === "/api/bots/bot/messages") return sent;
 +      return ok({ instances: [], routines: [], runs: [], webhooks: [], attempts: [] });
 +    });
 +    host = document.createElement("div");
@@ -818,6 +986,17 @@ index 0000000..c6c46e8
 +
 +    await answerReread({ bot: { ...botShowing("A", { rows: rows.slice(-3), leaf: "r7" }), hasMore: true } });
 +    expect(shown(seen)).toEqual(["r7"]);
++  });
++
++  it("keeps showing what the bot writes after the busy server queued a message", async () => {
++    await start(botShowing("A", { rows: [file("u1", null, 1), file("a2", "u1", 2)], leaf: "a2" }));
++    flushSync(() => dispatch({ type: "send", botId: "bot", threadId: "A", text: "hi" }));
++    await vi.waitFor(() => expect(requests).toContain("POST /api/bots/bot/messages"));
++    expect(shown(seen)).toHaveLength(3);
++    await send({ kind: "message", threadId: "A", message: file("b3", "a2", 3) } as ServerFrame);
++    await answerSend({ queued: true, threadId: "A", queueId: "q1" });
++    await send({ kind: "message", threadId: "A", message: file("b4", "b3", 4) } as ServerFrame);
++    expect(shown(seen)).toEqual(["u1", "a2", "b3", "b4"]);
 +  });
 +});
 +
@@ -880,14 +1059,14 @@ index 0000000..c6c46e8
 +  });
 +});
 diff --git a/src/state/store.tsx b/src/state/store.tsx
-index 61b6c6a..b7fbc85 100644
+index 61b6c6a..cb4bf2a 100644
 --- a/src/state/store.tsx
 +++ b/src/state/store.tsx
 @@ -21,6 +21,7 @@ import { optimisticMessageId, optimisticUserMessage, sendArrived, sendReconciled
  import { patchedGroups, roomAnswers, snapshotPatch } from "./room-frames";
  import { savedStateAction, type SavedOwner, type SavedSnapshot } from "./saved-state";
  import { keepBotNavigation, keepGroupNavigation, navigatedSince, visibleMessages } from "./snapshot-navigation";
-+import { answerOverHeldRows, dropFramesOfFailedReread, dropRecordedFrames, followLeaf, framesClicksWaitFor, framesOverAnswer, leafAfterRow, recordFrameDuringReread } from "./leaf-follow";
++import { answerOverHeldRows, dropFramesOfFailedReread, dropRecordedFrames, followLeaf, framesClicksWaitFor, framesOverAnswer, leafAfterRow, leafWithoutOwnRow, recordFrameDuringReread, settleOwnRow, switchBranchIn } from "./leaf-follow";
  export { visibleMessages } from "./snapshot-navigation";
  export { awayFromMainThread, botOpensTo, markedThread, openBot, openBotRow, openBotThread, openRoomThread, openThread, visibleNotificationThread, type ThreadTarget } from "./thread-navigation";
  import type { TurnDigest } from "../../shared/digest";
@@ -943,7 +1122,7 @@ index 61b6c6a..b7fbc85 100644
 -            : current.activeLeafId,
 -        }));
 +        return updateBot(stamped, bot.id, (current) => {
-+          const messages = current.messages.map((message, index) => index === optimisticIndex ? action.message : message);
++          const messages = settleOwnRow(current.messages, current.messages[optimisticIndex]!, action.message);
 +          return { ...current, messages, activeLeafId: current.activeLeafId === optimisticId ? followLeaf(messages, action.message.id) : leafAfterRow(messages, action.message, current.activeLeafId) };
 +        });
        }
@@ -956,7 +1135,52 @@ index 61b6c6a..b7fbc85 100644
        });
        const motion =
          action.message.role === "user" && action.message.kind === "text" && Boolean(action.message.queueId)
-@@ -1555,7 +1554,7 @@ export function reducer(state: AppState, action: Action): AppState {
+@@ -1236,8 +1235,7 @@ export function reducer(state: AppState, action: Action): AppState {
+     }
+     case "optimisticMessageRemoved": {
+       const id = optimisticMessageId(action.sendId);
+-      const remove = (messages: Message[], optimistic: Message) => messages
+-        .filter((message) => message.id !== id)
++      const remove = (messages: Message[], optimistic: Message) => settleOwnRow(messages, optimistic)
+         .map((message) => message.optimisticThreadOrderAt === optimistic.at
+           ? { ...message, optimisticThreadOrderAt: optimistic.optimisticThreadOrderAt }
+           : message);
+@@ -1245,13 +1243,10 @@ export function reducer(state: AppState, action: Action): AppState {
+       if (bot) {
+         const optimistic = bot.messages.find((message) => message.id === id);
+         if (!optimistic) return state;
+-        const cleared = updateBot(state, bot.id, (current) => ({
+-          ...current,
+-          messages: remove(current.messages, optimistic),
+-          activeLeafId: current.activeLeafId === id
+-            ? (action.restoreLeafId !== undefined ? action.restoreLeafId : (optimistic.parentId ?? null))
+-            : current.activeLeafId,
+-        }));
++        const cleared = updateBot(state, bot.id, (current) => {
++          const messages = remove(current.messages, optimistic);
++          return { ...current, messages, activeLeafId: current.activeLeafId === id ? leafWithoutOwnRow(messages, optimistic, action.restoreLeafId) : current.activeLeafId };
++        });
+         const task = bot.tasks?.find((candidate) => candidate.threadId === action.threadId);
+         const kept = cleared.bots.find((candidate) => candidate.id === bot.id)?.messages ?? [];
+         return rewindThreadUpdatedAt(cleared, action.threadId, kept, task?.createdAt ?? 0, bot.hasMore ? optimistic.optimisticThreadOrderAt : undefined);
+@@ -1293,10 +1288,12 @@ export function reducer(state: AppState, action: Action): AppState {
+               : "working"
+           : null;
+       const next = motion ? withMascotMotion(stamped, bot.id, motion) : stamped;
+-      return updateBot(next, bot.id, (b) => ({
+-        ...b,
+-        messages: b.messages.map((m) => (m.id === action.message.id ? action.message : m)),
+-      }));
++      return updateBot(next, bot.id, (b) => {
++        const messages = b.messages.map((m) => (m.id === action.message.id ? action.message : m));
++        // A row slotted in late comes first, and then the rows after it, hung from it.
++        const hung = b.activeLeafId && action.message.parentId === b.activeLeafId && messages.includes(action.message);
++        return hung ? { ...b, messages, activeLeafId: followLeaf(messages, action.message.id) } : { ...b, messages };
++      });
+     }
+     case "computerStart": {
+       const { [action.botId]: _ended, ...others } = state.computerStarts;
+@@ -1555,19 +1552,12 @@ export function reducer(state: AppState, action: Action): AppState {
        if (!bot) return state;
        return updateBot(bumpTranscriptGeneration(state, action.threadId), bot.id, (b) => ({
          ...b,
@@ -965,7 +1189,21 @@ index 61b6c6a..b7fbc85 100644
        }));
      }
      case "switchBranch": {
-@@ -1684,7 +1683,7 @@ export function reducer(state: AppState, action: Action): AppState {
+-      const bot = state.bots.find((b) => b.id === action.botId);
+-      if (!bot) return state;
+-      let cur = action.messageId;
+-      for (;;) {
+-        const children = bot.messages.filter((m) => m.parentId === cur);
+-        if (!children.length) break;
+-        cur = children.reduce((a, b) => (b.at >= a.at ? b : a)).id;
+-      }
+-      return updateBot(bumpTranscriptGeneration(state, bot.threadId), action.botId, (b) => ({ ...b, activeLeafId: cur }));
++      const threadId = action.threadId ?? state.bots.find((bot) => bot.id === action.botId)?.threadId;
++      return threadId ? switchBranchIn(bumpTranscriptGeneration(state, threadId), threadId, action.messageId) : state;
+     }
+     case "patchGroup":
+       return {
+@@ -1684,7 +1674,7 @@ export function reducer(state: AppState, action: Action): AppState {
          (bot) => ({ ...bot, switchingTo: action.threadId }));
      }
      case "switchTaskFailed":
@@ -974,7 +1212,7 @@ index 61b6c6a..b7fbc85 100644
      case "renameTask":
        return updateBot(state, action.botId, (bot) => ({
          ...bot,
-@@ -1702,20 +1701,20 @@ export function reducer(state: AppState, action: Action): AppState {
+@@ -1702,20 +1692,20 @@ export function reducer(state: AppState, action: Action): AppState {
        if (!action.dm) return patchGroupTask(state, action.groupId, action.threadId, { turnTimeoutMinutes: action.minutes ?? undefined });
        return { ...state, groups: state.groups.map((group) => group.id === action.groupId ? { ...group, turnTimeoutMinutes: action.minutes ?? undefined } : group) };
      case "taskSwitched": {
@@ -1001,7 +1239,7 @@ index 61b6c6a..b7fbc85 100644
        const opened = switched.bots.find((bot) => bot.id === action.bot.id);
        if (opened && opened.id === switched.selectedId) {
          switched = { ...switched, unreadDivider: openedUnreadDivider(switched, opened.threadId, threadOpensUnread(opened), visibleMessages(opened), threadReadCursor(opened), opened.hasMore) };
-@@ -3068,7 +3067,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
+@@ -3068,7 +3058,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
            rawDispatch({ type: "botQueues", queues: frame.queues });
            break;
          case "message": {
