@@ -2,9 +2,10 @@
 """Assemble an offline vendor bundle from pinned public sources and verify every file.
 
 Both offline bundles can be rebuilt from public sources. The sources.json next to each SHA256SUMS
-maps every bundle path to a URL (or to a file in this repository, written local:<path relative to
-toolchain/>) and the SHA256SUMS pins its bytes: amd64 uses toolchain/locks/ and writes
-toolchain/vendor/, aarch64 uses toolchain/aarch64/locks/ and writes toolchain/vendor-aarch64/.
+maps every bundle path to a URL, to a list of URLs that serve the same bytes, or to a file in this
+repository (written local:<path relative to toolchain/>). The SHA256SUMS pins its bytes: amd64 uses
+toolchain/locks/ and writes toolchain/vendor/, aarch64 uses toolchain/aarch64/locks/ and writes
+toolchain/vendor-aarch64/.
 A downloaded file whose hash differs from the manifest is deleted and the run fails; nothing
 unlisted is ever added to the bundle.
 
@@ -24,6 +25,9 @@ from pathlib import Path
 
 TOOLCHAIN = Path(__file__).resolve().parent.parent
 ENTRY = re.compile(r'^([0-9a-f]{64})  ([A-Za-z0-9_./+@=-]+)$')
+# LibreOffice's address sends every request to another mirror, and a slow one can keep a build waiting without an end in sight.
+# When a file has more than one URL, an attempt that gets fewer than SLOW bytes in WINDOW seconds makes way for the next one.
+SLOW, WINDOW, PAUSE = 30_000_000, 60, 2
 
 
 def read_manifest(path):
@@ -50,18 +54,30 @@ def sha256_file(path):
     return digest.hexdigest()
 
 
-def download(url, target, expected, attempts=4):
-    """Stream url to target; keep it only if its sha256 equals expected."""
+def download(urls, target, expected, attempts=4):
+    """Stream the file from one of urls, taken in turn, to target; keep it only if its sha256 equals expected."""
     partial = target.with_name(target.name + '.part')
     last = None
     for attempt in range(attempts):
+        url = urls[attempt % len(urls)]
         try:
             request = urllib.request.Request(url, headers={'User-Agent': 'woowtechbot-fetch-vendor/1'})
             digest = hashlib.sha256()
             with urllib.request.urlopen(request, timeout=120) as response, partial.open('wb') as out:
-                for block in iter(lambda: response.read(1 << 20), b''):
+                since, received = time.monotonic(), 0
+                # read1 returns what has arrived. read would wait for the whole block, however slowly it comes.
+                for block in iter(lambda: response.read1(1 << 20), b''):
                     digest.update(block)
                     out.write(block)
+                    received += len(block)
+                    if time.monotonic() - since >= WINDOW:
+                        # The last attempt takes as long as it needs, so that a slow connection gets there as well.
+                        if received < SLOW and len(urls) > 1 and attempt < attempts - 1:
+                            raise TimeoutError(f'only {received} bytes in {WINDOW} seconds')
+                        since, received = time.monotonic(), 0
+                length = response.headers.get('Content-Length')
+                if length is not None and out.tell() != int(length):
+                    raise ConnectionError(f'the connection ended after {out.tell()} of {length} bytes')
             if digest.hexdigest() != expected:
                 partial.unlink(missing_ok=True)
                 # A wrong hash is a failure of the source, not of the network: do not retry it.
@@ -73,7 +89,8 @@ def download(url, target, expected, attempts=4):
         except Exception as error:  # noqa: BLE001 - network errors are retried, then reported
             last = error
             partial.unlink(missing_ok=True)
-            time.sleep(2 * (attempt + 1))
+            print(f'{target.name}: attempt {attempt + 1} of {attempts}, {url}: {error}', file=sys.stderr, flush=True)
+            time.sleep(PAUSE * (attempt + 1))
     raise RuntimeError(f'{url}: {last}')
 
 
@@ -92,7 +109,7 @@ def fetch(manifest_path, sources_path, dest, repo_base, jobs=6, only=None):
         if target.is_file() and sha256_file(target) == expected:
             continue
         source = sources[name]
-        if source.startswith('local:'):
+        if isinstance(source, str) and source.startswith('local:'):
             origin = (repo_base / source[len('local:'):]).resolve()
             if not origin.is_relative_to(repo_base.resolve()) or not origin.is_file():
                 raise ValueError(f'{name}: local source is missing or outside the toolchain: {source}')
@@ -100,11 +117,12 @@ def fetch(manifest_path, sources_path, dest, repo_base, jobs=6, only=None):
                 raise ValueError(f'{name}: {source} does not match the manifest')
             shutil.copyfile(origin, target)
         else:
-            if not source.startswith(('https://', 'http://127.0.0.1:')):
+            urls = [source] if isinstance(source, str) else source
+            if not urls or not all(url.startswith(('https://', 'http://127.0.0.1:')) for url in urls):
                 raise ValueError(f'{name}: refusing a non-HTTPS source')
-            todo.append((name, source, target, expected))
+            todo.append((name, urls, target, expected))
     with concurrent.futures.ThreadPoolExecutor(max_workers=jobs) as pool:
-        futures = {pool.submit(download, source, target, expected): name for name, source, target, expected in todo}
+        futures = {pool.submit(download, urls, target, expected): name for name, urls, target, expected in todo}
         failures = []
         for future in concurrent.futures.as_completed(futures):
             try:
