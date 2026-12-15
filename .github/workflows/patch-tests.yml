@@ -1,6 +1,8 @@
 name: HA shared patch tests
-# The shared patches carry their own tests for the patched upstream code. They run here on the prepared source, and only
-# when a patch or the way the source is prepared changes (about three minutes).
+# The shared patches bring and change tests of the patched upstream code. They run here on the prepared source, and only
+# when a patch or the way the source is prepared changes, so this check must not be a required one: a pull request that
+# touches none of these paths would wait for it forever. Left out: DocumentFilePreview.browser.test.ts needs Chrome, and
+# the main case of rich-generation.e2e.test.ts needs the image's renderer tools (verify-image.sh runs those there).
 on:
   pull_request:
     paths:
@@ -50,17 +52,24 @@ jobs:
         run: |
           corepack enable
           pnpm install --frozen-lockfile
-      - name: Test the order live rows reach the chat
+      - name: Test the chat state, with the order live rows reach it
         working-directory: .build/upstream
-        run: pnpm exec vitest run src/state/live-transcript-ordering.test.ts src/state/leaf-follow.test.ts --maxWorkers=1 --no-file-parallelism
-      - name: Test attachment handling, previews and the tool catalog
+        env:
+          # The add-on's path rewriting reads the page's address, which the tests that run without a page do not have.
+          NODE_OPTIONS: "--import=data:text/javascript,globalThis.location??=new(URL)('http://localhost/')"
+        run: pnpm exec vitest run src/state --maxWorkers=1 --no-file-parallelism
+      - name: Test attachment handling, previews, access and the tool catalog
         working-directory: .build/upstream
         run: >-
           pnpm exec vitest run
-          server/attachments.test.ts server/bot-attachment.test.ts server/file-generation.test.ts
+          server/attachments.test.ts server/bot-attachment.test.ts server/raw-attachment-access.test.ts
+          server/file-copy.test.ts server/file-generation.test.ts server/generation-assets.test.ts
+          server/document-prompt.test.ts server/workspace.test.ts server/bot-access.test.ts
           server/drivers/agents-call.test.ts server/drivers/agents-proxy.test.ts server/drivers/agents-catalog-wire.test.ts
-          server/drivers/agents-bridge-wire.test.ts server/workspace.test.ts server/host/handoff-files.test.ts
-          server/host/handoff-inbox.test.ts src/components/AttachmentPreview.test.ts
+          server/drivers/agents-bridge-wire.test.ts server/host/handoff-files.test.ts server/host/handoff-inbox.test.ts
+          server/host/member-uploads.test.ts server/routes/bots-create.test.ts server/routes/me.test.ts
+          server/routes/woowtech-native-push.test.ts src/components/AttachmentPreview.test.ts
+          src/components/DocumentFilePreview.test.ts src/lib/xlsx-preview.test.ts
           --maxWorkers=1 --no-file-parallelism
       - name: Test ZIP packaging of delivered attachments
         working-directory: .build/upstream
@@ -69,6 +78,10 @@ jobs:
       - name: Test file downloads over HTTP
         working-directory: .build/upstream
         run: pnpm exec vitest run server/index.test.ts --maxWorkers=1 --no-file-parallelism -t 'lets a bot attach a file it made|lets a bot send an archive'
-      - name: Test teammate handoff and loopback model file delivery
+      - name: Test a running server (handoff, ZIP, previews and copies, avatars, phone notifications)
         working-directory: .build/upstream
-        run: pnpm exec vitest run server/handoff-files.e2e.test.ts --maxWorkers=1 --no-file-parallelism
+        run: >-
+          pnpm exec vitest run
+          server/handoff-files.e2e.test.ts server/attachment-zip.e2e.test.ts server/file-preview-copy.e2e.test.ts
+          server/avatar-input.e2e.test.ts server/woowtech-android-push.e2e.test.ts
+          --maxWorkers=1 --no-file-parallelism

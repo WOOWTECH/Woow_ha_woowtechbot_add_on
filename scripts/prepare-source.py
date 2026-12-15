@@ -31,7 +31,7 @@ SHARED_PATCH_SHA256 = {
     "0030-render-content-bounds.patch": "9905c04e3d7355cda3b738e85ae0b6ed4dd3d141ebede0baa9828a32283a3109",
     "0031-package-delivered-attachments.patch": "2126b5d4c0f26e4fdeee8a90c693635ed0fa86dad2759df66721e8a203b438f8",
     "0032-rich-file-generation-and-previews.patch": "11fe973d9f73f9c44cb2791f8f78e38c3c5614be1711077315a1b912ac11ad90",
-    "0035-attachment-live-ordering.patch": "731dbc5a9270ce2b6768d4169f1d13c071b204a0e61b35f79b2312c8547b7abc",
+    "0035-attachment-live-ordering.patch": "ed51e6a33f7b5cb56dab92901193497432ae740f55b4afd7639e05eca16fc03b",
 }
 
 
