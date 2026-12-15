@@ -4,7 +4,7 @@
 This repository is meant to be public. The check scans every tracked (and not ignored)
 text file for three kinds of private operating detail:
 
-  internal-host  any host under the operator's own company domain, except the hosts the product
+  internal-host  the operator's own company domain and any host under it, except the hosts the product
                  itself declares (read from addon/odoo-mcp-settings.cjs, never repeated here)
   home-path      a path in somebody's home directory (a /home or /Users path followed by an account
                  name) unless the account is a well-known tool account (see BENIGN_HOME_NAMES)
@@ -14,6 +14,8 @@ Use reserved example names instead (example.com, example.test, *.invalid) and ta
 from the environment (see docs/validation/README.md). The few known leftovers in product files are
 listed in ALLOWED with the reason; an entry that no longer matches anything is itself an error, so
 the list cannot go stale. Findings are printed as path:line:rule without the matched text.
+
+It reads neither binary files nor symbolic links, and it does not look for credentials.
 
 The detector's own self-test runs first on every invocation; --self-test runs only that.
 
@@ -32,9 +34,9 @@ ROOT = Path(__file__).resolve().parents[1]
 # The product module that declares the only company hosts the add-on itself talks to.
 PRODUCT_HOSTS_MODULE = 'addon/odoo-mcp-settings.cjs'
 
-HOST = re.compile(r'(?<![A-Za-z0-9-])(?:[A-Za-z0-9-]+\.)+woowtech\.io(?![A-Za-z0-9-])', re.I)
-HOME_PATH = re.compile(r'(?<![A-Za-z0-9_.-])/(?:home|Users)/([A-Za-z0-9][A-Za-z0-9._-]*)/')
-MACHINE = re.compile(r'(?<![A-Za-z0-9_-])(?:cluster|ws|pi)[0-9]{1,3}(?![A-Za-z0-9_-])', re.I)
+HOST = re.compile(r'(?<![A-Za-z0-9-])(?:[A-Za-z0-9-]+\.)*woowtech\.io(?![A-Za-z0-9-])', re.I)
+HOME_PATH = re.compile(r'(?<![A-Za-z0-9_.-])/(?:home|Users)/([A-Za-z0-9](?:[A-Za-z0-9._-]*[A-Za-z0-9])?)')
+MACHINE = re.compile(r'(?<![A-Za-z0-9_])(?:cluster|ws|pi)[0-9]{1,3}(?![A-Za-z0-9_])', re.I)
 RULES = ('internal-host', 'home-path', 'machine-name')
 
 # Account names that appear in third-party or generated text we carry and that say nothing private.
@@ -44,11 +46,11 @@ BENIGN_HOME_NAMES = {
 }
 
 # (path pattern, rule, reason): known leftovers in product files that must stay byte-identical
-# because they are pinned by digest or shared with the other editions. Clean them up in a change
-# that also re-pins the digests, then delete the entry here.
+# because they are pinned by digest or shared with the other editions. Clean them up together with
+# the other editions and their digests, then delete the entry here.
 ALLOWED = [
     ('patches/0032-rich-file-generation-and-previews.patch', 'home-path',
-     'build-time path text inside a product patch pinned by SHA-256 and shared byte for byte with the other editions'),
+     'build-time path text inside a product patch shared byte for byte with the other editions'),
     ('branding/assets/src/render-icons.sh', 'machine-name',
      'comment in a product branding script pinned byte for byte to the PaaS image'),
 ]
@@ -145,27 +147,27 @@ def self_test():
     dot = '.'
     company = 'woow' + 'tech' + dot + 'io'
     positives = {
-        'internal-host': f'see https://some-bot{dot}{company}/x',
-        'home-path': '/home/' + 'someone' + '/work/x',
-        'machine-name': 'ran on ' + 'clus' + 'ter7 today',
+        'internal-host': [f'see https://some-bot{dot}{company}/x', f'mail @{company}.', f'any *{dot}{company} host'],
+        'home-path': ['/home/' + 'someone' + '/work/x', 'HOME=/Users/' + 'someone'],
+        'machine-name': ['ran on ' + 'clus' + 'ter7 today', 'test-' + 'ws' + '97-sparse'],
     }
     negatives = [
         'https://bot.example.com/x and ha.example.test and x.invalid',
-        '/home/cua/x and /home/conda/feedstock_root and /var/lib/home/ and ./home/x/',
+        '/home/cua/x and /home/conda. and /home/conda/feedstock_root and /var/lib/home/ and ./home/x/',
         'clusters, pipeline, ws://localhost:1, wss://x.example.com, pi 3.14, version 1.2.10',
         'https://github.com/org/repo and ghcr.io/org/image and a different domain: notwoow' + 'tech' + dot + 'io',
     ]
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
         (root / 'product.cjs').write_text(f"host: 'declared{dot}{company}'\n")
-        for rule, sample in positives.items():
-            (root / f'{rule}.txt').write_text('first line\n' + sample + '\n')
+        for rule, samples in positives.items():
+            (root / f'{rule}.txt').write_text('first line\n' + '\n'.join(samples) + '\n')
         (root / 'quiet.txt').write_text('\n'.join(negatives) + '\n')
-        (root / 'binary.bin').write_bytes(b'\0\1\2' + positives['home-path'].encode())
+        (root / 'binary.bin').write_bytes(b'\0\1\2' + positives['home-path'][0].encode())
         findings, _, scanned = scan(root, hosts={f'declared{dot}{company}'}, benign=BENIGN_HOME_NAMES)
         assert scanned == len(positives) + 2, scanned            # the binary file is skipped
-        assert sorted((p, n, r) for p, n, r in findings) == sorted(
-            (f'{rule}.txt', 2, rule) for rule in positives), findings
+        assert sorted(findings) == sorted((f'{rule}.txt', line, rule) for rule, samples in positives.items()
+                                          for line in range(2, 2 + len(samples))), findings
         # the declared product host is allowed everywhere; other hosts are not
         (root / 'declared.txt').write_text(f'declared{dot}{company}\n')
         assert not [f for f in scan(root, hosts={f'declared{dot}{company}'})[0] if f[0] == 'declared.txt']
