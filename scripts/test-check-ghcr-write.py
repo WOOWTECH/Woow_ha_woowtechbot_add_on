@@ -378,10 +378,19 @@ class WorkflowWiring(unittest.TestCase):
     def test_the_preflight_step_uses_the_token_and_the_confirmation_only_through_env(self):
         step = self.step('Check that the target GHCR package can be written')
         self.assertIn('GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}', step)
-        self.assertIn('CONFIRM: ${{ inputs.confirm }}', step)
-        self.assertIn('python3 -B scripts/check-ghcr-write.py --image "$IMAGE_REPO" --mode "$mode"', step)
-        self.assertNotIn('${{ inputs', step.split('run:')[1])
+        self.assertEqual(step.count('run:'), 1)
+        self.assertIn('python3 -B scripts/check-ghcr-write.py --image "$IMAGE_REPO" --mode "$MODE"', step.split('run:')[1])
+        self.assertNotIn('${{', step.split('run:')[1])
         self.assertNotIn('docker', step.split('run:')[1])
+
+    def test_the_preflight_decides_publish_with_the_same_comparison_as_the_push_step(self):
+        # GitHub compares strings without case, a shell test does not: with confirm=publish the push step would run
+        # while a shell comparison here still called it a dry run and let a refusal through.
+        comparison = "inputs.confirm == 'PUBLISH'"
+        preflight = self.step('Check that the target GHCR package can be written')
+        self.assertIn('MODE: ${{ ' + comparison + " && 'publish' || 'dry-run' }}", preflight)
+        self.assertIn('if: ${{ ' + comparison + ' }}', self.step('Publish to GHCR'))
+        self.assertNotIn('$CONFIRM', self.text)
 
     def test_publishing_is_still_gated_by_confirm_and_only_the_publish_step_pushes(self):
         self.assertIn("if: ${{ inputs.confirm == 'PUBLISH' }}", self.step('Publish to GHCR'))

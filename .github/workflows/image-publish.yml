@@ -83,15 +83,13 @@ jobs:
           echo "version $version, $kind tag '$TAG' of the $VARIANT image -> $repo:$TAG"
       - name: Check that the target GHCR package can be written, before the build
         env:
-          CONFIRM: ${{ inputs.confirm }}
+          # The same comparison as the push step's `if:`. GitHub ignores case there, so a shell test would disagree on
+          # "publish": the run would warn here, build for ten minutes and then be refused by the push.
+          MODE: ${{ inputs.confirm == 'PUBLISH' && 'publish' || 'dry-run' }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           OWNER_TYPE: ${{ github.event.repository.owner.type }}
-        run: |
-          set -euo pipefail
-          # PUBLISH: a refusal stops the run here. Anything else is a dry run: a refusal is only a warning.
-          mode=dry-run
-          if [ "$CONFIRM" = PUBLISH ]; then mode=publish; fi
-          python3 -B scripts/check-ghcr-write.py --image "$IMAGE_REPO" --mode "$mode" --owner-type "$OWNER_TYPE"
+        # In publish mode a refusal stops the workflow here; in dry-run mode it is only a warning.
+        run: python3 -B scripts/check-ghcr-write.py --image "$IMAGE_REPO" --mode "$MODE" --owner-type "$OWNER_TYPE"
       - name: Obtain the pinned upstream source
         run: |
           set -euo pipefail
