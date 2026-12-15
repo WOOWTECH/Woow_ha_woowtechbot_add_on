@@ -88,6 +88,32 @@ for (const server of managed.servers.filter(server=>expected.has(server.name))) 
 assert.equal(expected.size,0,'managed MCP entries were not installed');
 const edition=await (await fetch(base+'/api/edition')).json();
 assert.equal(edition.edition,'oss');
+// Patch 0036: a backup job outside the server can have the workspace held still, and give it back. The Podman edition's
+// daily backup stops the container only after this, and looks at each bot's tasks before it asks.
+const holdRoute=base+'/api/workspace-backup/hold';
+const hold=(method,body)=>fetch(holdRoute,{method,headers:{'content-type':'application/json'},body:JSON.stringify(body)});
+let granted;
+for(let n=0;n<60;n++) {   // it may still be at work right after its start
+  granted=await hold('POST',{ttlSeconds:60});
+  if(granted.status!==409) break;
+  await setTimeout(500);
+}
+assert.equal(granted.status,200,'the maintenance hold was not granted');
+const lease=await granted.json();
+assert(lease.held===true && lease.ttlSeconds===60 && /^[A-Za-z0-9-]{8,128}$/.test(lease.leaseId),'the answer is not a maintenance hold');
+assert.equal((await hold('POST',{ttlSeconds:60})).status,409,'a second hold was granted');
+assert.equal((await fetch(base+'/api/bots?messages=0')).status,503,'the server takes work while it is held');
+assert.equal((await fetch(base+'/api/health')).status,200,'the health check fails while the server is held');
+const holdStatus=await (await fetch(base+'/api/workspace-backup/status')).json();
+assert(holdStatus.hold?.expiresAt,'the status does not tell of the hold');
+assert(!JSON.stringify(holdStatus).includes(lease.leaseId),'the status tells the lease id');
+assert.equal((await hold('DELETE',{leaseId:'00000000-not-the-lease'})).status,404,'another id released the hold');
+assert.equal((await hold('DELETE',{leaseId:lease.leaseId})).status,200,'the hold was not released');
+const botsAfter=await fetch(base+'/api/bots?messages=0');
+assert.equal(botsAfter.status,200,'the server stayed shut after the hold was released');
+const {bots}=await botsAfter.json();
+assert(Array.isArray(bots) && bots.every(bot=>typeof bot.waitingForTeammates==='boolean' && Array.isArray(bot.tasks) &&
+  bot.tasks.every(task=>typeof task.busy==='boolean')),'the bots do not say whether they work');
 const unpaired=await fetch('http://127.0.0.1:8080/api/config');
 assert([401,403].includes(unpaired.status),'public edge admitted an unpaired request');
 const forged=await fetch('http://127.0.0.1:8099/api/config',{headers:{
@@ -97,7 +123,7 @@ assert.equal(forged.status,403,'ingress edge admitted a non-Supervisor source');
 const { execFileSync }=await import('node:child_process');
 const versions={};
 for(const command of ['claude','codex']) versions[command]=execFileSync(command,['--version'],{encoding:'utf8',timeout:15000}).trim();
-console.log(JSON.stringify({healthy,edition:edition.edition,unpaired:unpaired.status,forgedIngress:forged.status,engines:versions}));
+console.log(JSON.stringify({healthy,edition:edition.edition,maintenanceHold:true,bots:bots.length,unpaired:unpaired.status,forgedIngress:forged.status,engines:versions}));
 NODE
 # Supervisor credentials are for the add-on's own (root) processes: nothing running as the app user (the upstream server and every
 # command the AI runs) may inherit them. Run as that user: it can read only its own processes' environment, which is the point.
