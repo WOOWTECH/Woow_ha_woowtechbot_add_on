@@ -5,7 +5,10 @@ import http.server
 import importlib.util
 import io
 import json
+import os
 import socket
+import subprocess
+import sys
 import tempfile
 import threading
 import unittest
@@ -285,6 +288,18 @@ class GhcrWriteCheck(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertNoSecrets(text)
         self.assertIn('token *** / *** refused', text)
+
+    def test_the_chinese_text_cannot_crash_a_runner_that_prints_ascii_only(self):
+        registry = self.registry(upload=[(403, {}, DENIED_WRITE)])
+        env = {'PATH': os.environ.get('PATH', ''), **ENV, 'PYTHONIOENCODING': 'ascii'}   # no GITHUB_STEP_SUMMARY etc.
+        done = subprocess.run([sys.executable, '-B', str(ROOT / 'scripts/check-ghcr-write.py'), '--image',
+                               'ghcr.io/owner/name', '--mode', 'publish', '--registry-url', registry.url],
+                              env=env, capture_output=True, text=True, timeout=60)
+        self.assertEqual(done.returncode, 1, done.stderr)
+        self.assertNotIn('Traceback', done.stderr)
+        self.assertIn('GHCR write check failed', done.stdout)
+        self.assertIn('\\u', done.stdout)              # the Chinese lines arrive escaped, not as a crash
+        self.assertNoSecrets(done.stdout + done.stderr)
 
     def test_registry_text_cannot_inject_log_commands(self):
         hostile = {'errors': [{'code': 'DENIED\n::error::forged', 'message': 'line\r\n::warning::forged ‮'}]}
