@@ -39,14 +39,14 @@
     "raw_seeds_and_transcripts_retained_privately": true
   },
   "native": {
-    "ha_hostname": "woowtechbot-ha.woowtech.io",
+    "ha_hostname": "bot.example.com",
     "existing_connection_selected": true,
     "new_pairing_created": false,
     "readback": {
       "at_utc": "2026-11-22T12:25:11Z",
       "task_status": "done",
       "package": "com.openmausbot.companion",
-      "hostname": "woowtechbot-ha.woowtech.io",
+      "hostname": "bot.example.com",
       "synthetic_bot_label_match": true,
       "last_bot_text_matches_hidden_server_nonce": true,
       "expected_nonce_was_not_in_phone_goal": true,
@@ -69,7 +69,7 @@
       "at_utc": "2026-11-22T12:29:22Z",
       "task_status": "done",
       "package": "com.openmausbot.companion",
-      "hostname": "woowtechbot-ha.woowtech.io",
+      "hostname": "bot.example.com",
       "new_background_reply_matches_hidden_nonce": true,
       "old_reply_was_not_mistaken_for_new": true,
       "manual_reselect": false,
@@ -92,7 +92,7 @@
     }
   },
   "android_chrome": {
-    "hostname": "woowtechbot-apps.woowtech.io",
+    "hostname": "apps.example.com",
     "real_model": "claude-haiku-5-5",
     "publication": {
       "model_exit": 0,
@@ -155,7 +155,7 @@
         "at_utc": "2026-11-22T12:49:28Z",
         "status": "done",
         "package": "com.openmausbot.companion",
-        "current_hostname": "openmausbot.woowtech.io",
+        "current_hostname": "paas-bot.example.com",
         "connected": true,
         "saved_connection_count": null,
         "connection_panel_closed": true,

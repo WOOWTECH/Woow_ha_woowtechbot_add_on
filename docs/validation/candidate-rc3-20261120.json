@@ -339,7 +339,7 @@
   "unchanged": {
     "installedHaVersion": "0.1.4",
     "rollbackBackup": "da2b5cf1",
-    "noWs97CapacityChange": true,
+    "noTestHostCapacityChange": true,
     "noProductionHaBuild": true
   },
   "sourceSha256AtExecution": {

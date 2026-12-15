@@ -50,7 +50,7 @@
     "ha": {
       "auth": {
         "site": "ha",
-        "origin": "https://woowtechbot-ha.woowtech.io",
+        "origin": "https://bot.example.com",
         "started": "2026-11-30T05:48:02.433Z",
         "scope": "Live public HTTPS, real Chromium and backend, own temporary session; no model calls or existing bot edits",
         "checks": {
@@ -262,7 +262,7 @@
     "paas": {
       "auth": {
         "site": "paas",
-        "origin": "https://openmausbot.woowtech.io",
+        "origin": "https://paas-bot.example.com",
         "started": "2026-11-30T05:48:10.629Z",
         "scope": "Live public HTTPS, real Chromium and backend, own temporary session; no model calls or existing bot edits",
         "checks": {

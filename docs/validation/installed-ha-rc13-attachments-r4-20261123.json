@@ -161,7 +161,7 @@
     "model_read_printed_text": true,
     "model_declined_unclear_items": true,
     "matches_mika_pre_send_description": true,
-    "mika_task_status": "failed only at the final connection-restore step because openmausbot.woowtech.io was being redeployed; photo steps have independent HA evidence"
+    "mika_task_status": "failed only at the final connection-restore step because paas-bot.example.com was being redeployed; photo steps have independent HA evidence"
   },
   "upstream_fix": {
     "pr": "https://github.com/milind-soni/OpenMausBot/pull/7084",
@@ -208,7 +208,7 @@
       "draft_cleared": true,
       "connection_restored_to_pre_test_selection": true,
       "pairings_changed": false,
-      "stale_connection_removed_with_user_consent": "paas-cs-7e64b3cc-30c280d7.woowtech.io (server had already revoked the device)"
+      "stale_connection_removed_with_user_consent": "old-paas-bot.example.com (server had already revoked the device)"
     },
     "ha": {
       "own_bots_removed": true,
@@ -259,9 +259,9 @@
     }
   },
   "observations": [
-    "stale saved connection paas-cs-7e64b3cc-30c280d7.woowtech.io removed with user consent; only local records on the tablet were affected",
+    "stale saved connection old-paas-bot.example.com removed with user consent; only local records on the tablet were affected",
     "Mika remote unlock attempt_blocked cleared only by re-entering the PIN in io.woowtech.agent 0.1.37-woow.11; user reset it and attempt_blocked=false at 12:37",
-    "around 12:57 openmausbot.woowtech.io returned 502 while its PaaS woowtechbot service rolled out image 20261123.0428 from another work line; unrelated to this test and not changed by it"
+    "around 12:57 paas-bot.example.com returned 502 while its PaaS woowtechbot service rolled out image 20261123.0428 from another work line; unrelated to this test and not changed by it"
   ],
   "complete_commercial_acceptance": false,
   "remaining": [

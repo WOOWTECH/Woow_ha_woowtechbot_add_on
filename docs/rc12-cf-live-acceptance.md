@@ -28,7 +28,7 @@ Supervisor 冷備份 **00bd8131**（72,519,680 bytes）只含此外掛，job `df
 | 綁定 | workspace 3／Security Access 67、claimed |
 | 訂閱 | in_progress |
 | connector／通道 | 1／running、無 binding conflict |
-| 路由 | `woowtechbot-ha.woowtech.io` → `http://local-woowtechbot:8080` |
+| 路由 | `bot.example.com` → `http://local-woowtechbot:8080` |
 | 可用性 | review ready、service_ready=true、issues 空、外部 probe 200 |
 | Access 模式 | public=true、protected=false、access_ready=false；採應用配對登入 |
 | 設定保存 | 三個既有 CF add-on options SHA-256 均不變 |

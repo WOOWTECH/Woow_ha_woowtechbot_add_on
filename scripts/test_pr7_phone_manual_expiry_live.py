@@ -12,7 +12,7 @@ from uuid import uuid4
 from playwright.sync_api import expect, sync_playwright
 
 from pr7_pairing_ui_overlay import PairingUiOverlay
-from test_pr7_phone_manual_live import CHROMIUM, ORIGIN, READ_CHECK
+from test_pr7_phone_manual_live import CHROMIUM, ORIGIN, READ_CHECK, require_origin
 from test_pr7_phone_manual_active_live import login, refresh_from_page
 
 OUTPUT = Path(__file__).resolve().parents[1] / '.test-pr7-ui' / 'expiry-result.json'
@@ -20,6 +20,7 @@ OUTPUT = Path(__file__).resolve().parents[1] / '.test-pr7-ui' / 'expiry-result.j
 
 
 def run():
+    require_origin()
     admin_name = getpass.getpass('HA admin username (hidden): ')
     admin_password = getpass.getpass('HA admin password (hidden): ')
     fixture_name = 'pr7-expiry-' + str(uuid4())

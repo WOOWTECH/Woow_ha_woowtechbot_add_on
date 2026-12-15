@@ -6,7 +6,7 @@
 
 21:36:37Z 唯讀核對：Supervisor 版本 `0.1.7-rc.23`、容器 healthy／restarts 0，公開 `/api/health` HTTP 200，未登入 `/api/auth/session` HTTP 403，均無 redirect。執行中應用版本 `0.1.169`，容器 image config ID 為 `sha256:cb83a8e7784ee4a1d04407e904a33d75a3bcd9d64f1a043cb97451795543fa31`。這是 config ID，不能當 OCI manifest digest，也不表示多架構或 Podman release 產物已發布。
 
-rc.23 在既有 0008、0016、0017 後套用 PaaS 共用 `0018-android-push.patch`，SHA256 `f53bca4f04622d5718fc01f3fcc2b85c7c1de1931aae9be1a7ac0edffdae322a`。它提供 client session 裝置註冊、持久化通知佇列、撤銷與 relay 協定。新安裝 `android_push_enabled` 仍預設 `false`；啟用須設定該安裝專屬 credential 與 HTTPS relay。本 HA 使用自己的身份連到 `https://assistant-push-test.woowtech.io/v1/android-push`，不共用 lab／Podman 身份；Google sender 私鑰不放在 HA，relay 使用 WIF。
+rc.23 在既有 0008、0016、0017 後套用 PaaS 共用 `0018-android-push.patch`，SHA256 `f53bca4f04622d5718fc01f3fcc2b85c7c1de1931aae9be1a7ac0edffdae322a`。它提供 client session 裝置註冊、持久化通知佇列、撤銷與 relay 協定。新安裝 `android_push_enabled` 仍預設 `false`；啟用須設定該安裝專屬 credential 與 HTTPS relay。本 HA 使用自己的身份連到 `https://push-test.example.com/v1/android-push`，不共用 lab／Podman 身份；Google sender 私鑰不放在 HA，relay 使用 WIF。
 
 共用修補的 Android push 12/12、HA 選項驗證 3/3、完整候選工具 36/36 及 PR 檢查已通過。它們是建置／服務端證據，真手機結果另列如下。原 HA 升級、配對後的 session 與 QA 資料沿用，這輪不重配、不撤銷原註冊。
 

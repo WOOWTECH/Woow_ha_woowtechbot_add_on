@@ -30,6 +30,7 @@ active 測試沒有等待自然到期；後續獨立 expiry 專項只產一組�
 使用具有 Playwright 的隔離 Python 環境，在已獲授權的 HA 測試窗口執行：
 
 ```sh
+export HA_ORIGIN=https://ha.example.com   # 受測 HA 的來源；腳本不內建主機名稱，未設定會停止
 HA_UI_TEST_CHROMIUM=/path/to/chromium python3 scripts/test_pr7_phone_manual_active_live.py
 HA_UI_TEST_CHROMIUM=/path/to/chromium python3 scripts/test_pr7_phone_manual_expiry_live.py
 ```

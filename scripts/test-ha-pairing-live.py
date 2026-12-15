@@ -3,6 +3,7 @@
 import argparse
 import getpass
 import json
+import os
 import re
 from datetime import datetime, timezone
 from pathlib import Path
@@ -16,11 +17,16 @@ def run():
     parser.add_argument('--origin', required=True)
     parser.add_argument('--slug', required=True)
     parser.add_argument('--mode', choices=('fixture', 'production'), default='fixture')
+    parser.add_argument('--public-origin', default=os.environ.get('BOT_ORIGIN', ''),
+                        help='public origin of the bot under test (default: $BOT_ORIGIN); required in production mode')
     parser.add_argument('--published-route')
     parser.add_argument('--delete-published-app', action='store_true')
     parser.add_argument('--output', type=Path, required=True)
     args = parser.parse_args()
     origin = args.origin.rstrip('/')
+    public_origin = args.public_origin.rstrip('/')
+    if (args.mode == 'production' or args.delete_published_app) and not public_origin:
+        parser.error('--public-origin or BOT_ORIGIN is not set. Export BOT_ORIGIN=<public origin of the bot under test>, for example https://bot.example.com')
     # This test mutates pairing state and signs out its own app session. Only
     # the explicitly named disposable fixture is supported.
     expected_slug = ('local_woowtechbot_pairing_verify_1120'
@@ -156,7 +162,7 @@ def run():
                 }
                 result['checks']['phone_payload_contract'] = phone_contract
                 assert phone_contract == {
-                    'external_origin': 'https://woowtechbot-ha.woowtech.io',
+                    'external_origin': public_origin,
                     'external_path': '/pair',
                     'external_fragment_has_code': True,
                     'invite_scheme': 'openmausbot',
@@ -170,7 +176,7 @@ def run():
                 expect(frame.locator('#phone-cancel')).to_be_hidden(timeout=15000)
                 stage = 'phone_cancelled_code'
                 refused = context.request.post(
-                    'https://woowtechbot-ha.woowtech.io/api/auth/pair',
+                    public_origin + '/api/auth/pair',
                     data={'code': old_phone_code, 'cookie': True})
                 assert refused.status == 401
                 old_phone_code = phone = None
@@ -216,8 +222,7 @@ def run():
             if args.mode == 'fixture':
                 assert live['externalUrl'] is None
             else:
-                assert live['externalUrl'].startswith(
-                    'https://woowtechbot-ha.woowtech.io/pair#code=')
+                assert live['externalUrl'].startswith(public_origin + '/pair#code=')
             live = None
             result['checks']['regeneration_invalidates_old_code'] = True
             stage = 'real_app_pair_form'
@@ -265,7 +270,7 @@ def run():
                 if args.delete_published_app:
                     deleted = app_api('/api/published-apps/delete', 'POST', {'id': app['id']})
                     assert deleted['status'] == 200 and deleted['body']['ok'] is True
-                    public = context.request.get('https://woowtechbot-ha.woowtech.io' + route)
+                    public = context.request.get(public_origin + route)
                     assert public.status == 404
                     result['checks']['own_published_app_deleted'] = True
                 app = listed = None

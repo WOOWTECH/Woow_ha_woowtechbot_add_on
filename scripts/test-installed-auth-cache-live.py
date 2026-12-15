@@ -4,6 +4,7 @@
 Use two fresh, owned one-use pairing codes. Hidden inputs stay in RAM; no mail,
 model, bot or other session changes. Both own sessions and the HA login are
 logged out. No route interception, mocked response or storage-state export.
+HA_ORIGIN and BOT_ORIGIN (required, no default hosts) name the instances under test.
 """
 import argparse
 import getpass
@@ -17,8 +18,9 @@ from urllib.parse import urlsplit
 
 from playwright.sync_api import sync_playwright
 
-HA = 'https://woowtech-ha.woowtech.io'
-BOT = 'https://woowtechbot-ha.woowtech.io'
+# The instances under test are named by the caller; no host is built in.
+HA = os.environ.get('HA_ORIGIN', '').rstrip('/')
+BOT = os.environ.get('BOT_ORIGIN', '').rstrip('/')
 _spec = importlib.util.spec_from_file_location('installed_pairing',
     Path(__file__).with_name('test-installed-pairing-live.py'))
 _pairing = importlib.util.module_from_spec(_spec)
@@ -147,6 +149,10 @@ def main():
     parser.add_argument('--expected-version', required=True)
     parser.add_argument('--output', required=True, type=Path)
     args = parser.parse_args()
+    if not HA:
+        parser.error('HA_ORIGIN is not set. Export HA_ORIGIN=<origin of the Home Assistant instance under test>, for example https://ha.example.com')
+    if not BOT:
+        parser.error('BOT_ORIGIN is not set. Export BOT_ORIGIN=<public origin of the bot under test>, for example https://bot.example.com')
     if not __debug__:
         parser.error('assertions must remain enabled')
     if not args.output.is_absolute():

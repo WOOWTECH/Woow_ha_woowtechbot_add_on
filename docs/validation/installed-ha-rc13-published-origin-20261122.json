@@ -17,23 +17,23 @@
     "old_period_refund": 0,
     "routes": [
       {
-        "hostname": "woowtechbot-ha.woowtech.io",
+        "hostname": "bot.example.com",
         "service_url": "http://local-woowtechbot:8080",
         "public": true,
         "protected": false,
         "awaiting_publication": false
       },
       {
-        "hostname": "woowtechbot-apps.woowtech.io",
+        "hostname": "apps.example.com",
         "service_url": "http://local-woowtechbot:8081",
         "public": true,
         "protected": false,
         "awaiting_publication": false
       }
     ],
-    "published_url": "https://woowtechbot-apps.woowtech.io",
-    "bot_management_url": "https://woowtechbot-ha.woowtech.io",
-    "ha_url": "https://woowtech-ha.woowtech.io"
+    "published_url": "https://apps.example.com",
+    "bot_management_url": "https://bot.example.com",
+    "ha_url": "https://ha.example.com"
   },
   "cf_gui": {
     "time_utc": "2026-11-22T11:33:11.765959+00:00",
@@ -49,14 +49,14 @@
     },
     "routes": [
       {
-        "hostname": "woowtechbot-ha.woowtech.io",
+        "hostname": "bot.example.com",
         "service_url": "http://local-woowtechbot:8080",
         "public": true,
         "protected": false,
         "awaiting_publication": false
       },
       {
-        "hostname": "woowtechbot-apps.woowtech.io",
+        "hostname": "apps.example.com",
         "service_url": "http://local-woowtechbot:8081",
         "public": true,
         "protected": false,
@@ -65,12 +65,12 @@
     ],
     "external": [
       {
-        "hostname": "woowtechbot-ha.woowtech.io",
+        "hostname": "bot.example.com",
         "status": "public_response",
         "http_status": 200
       },
       {
-        "hostname": "woowtechbot-apps.woowtech.io",
+        "hostname": "apps.example.com",
         "status": "undetermined",
         "http_status": 404
       }
@@ -124,7 +124,7 @@
   "browser": {
     "time_utc": "2026-11-22T11:41:13.047837+00:00",
     "scope": "remaining live checks: authenticated HA ingress redirect, isolated origin canaries, persistent-profile process restart",
-    "url": "https://woowtechbot-apps.woowtech.io/published/3bb7bf5bccc424ca825ddf8b/?parity_query=space%20value&count=42",
+    "url": "https://apps.example.com/published/3bb7bf5bccc424ca825ddf8b/?parity_query=space%20value&count=42",
     "checks": {
       "actual_ingress_rejects_published_and_null_origins": true,
       "published_iframe_cannot_read_ha_parent_storage": true,
@@ -139,7 +139,7 @@
       "assets": "index.html loads ./classic.js and type=module ./module.js, which imports ./module-part.js; fetch ./data.json expects {value:42}",
       "draft": "input #draft and #save-draft store/recover key wtb_fixture_draft; initial value is 報價草稿42",
       "parity": "window.parity classic=ok, module=ok, json=42, managementFetch=TypeError, storageLeak=false, cookieLeak=false; leak checks are evaluated after synthetic bot/HA canaries are seeded in a separate fresh context",
-      "management_probe": "fixture probes https://woowtechbot-ha.woowtech.io/api/config with credentials:include and expects TypeError for cross-origin access; HA ingress isolation uses /api/health with a 200 no-Origin baseline then 403 for published/null Origin"
+      "management_probe": "fixture probes https://bot.example.com/api/config with credentials:include and expects TypeError for cross-origin access; HA ingress isolation uses /api/health with a 200 no-Origin baseline then 403 for published/null Origin"
     },
     "installed": {
       "source": "HA authenticated WebSocket supervisor/api GET add-on info",
@@ -150,12 +150,12 @@
       "version": "0.1.7-rc.13",
       "state": "started"
     },
-    "ingress_base_observed": "https://woowtech-ha.woowtech.io/api/hassio_ingress/<redacted>",
+    "ingress_base_observed": "https://ha.example.com/api/hassio_ingress/<redacted>",
     "ingress_management_baseline": {
       "status": 200
     },
     "ingress_management": {
-      "https://woowtechbot-apps.woowtech.io": {
+      "https://apps.example.com": {
         "status": 403,
         "allow_origin": null
       },
@@ -168,16 +168,16 @@
       "chain": [
         {
           "status": 302,
-          "url": "https://woowtech-ha.woowtech.io/api/hassio_ingress/<redacted>/published/3bb7bf5bccc424ca825ddf8b/?parity_query=space%20value&count=42",
-          "location": "https://woowtechbot-apps.woowtech.io/published/3bb7bf5bccc424ca825ddf8b/?parity_query=space+value&count=42"
+          "url": "https://ha.example.com/api/hassio_ingress/<redacted>/published/3bb7bf5bccc424ca825ddf8b/?parity_query=space%20value&count=42",
+          "location": "https://apps.example.com/published/3bb7bf5bccc424ca825ddf8b/?parity_query=space+value&count=42"
         },
         {
           "status": 200,
-          "url": "https://woowtechbot-apps.woowtech.io/published/3bb7bf5bccc424ca825ddf8b/?parity_query=space+value&count=42",
+          "url": "https://apps.example.com/published/3bb7bf5bccc424ca825ddf8b/?parity_query=space+value&count=42",
           "location": null
         }
       ],
-      "final_url": "https://woowtechbot-apps.woowtech.io/published/3bb7bf5bccc424ca825ddf8b/?parity_query=space+value&count=42",
+      "final_url": "https://apps.example.com/published/3bb7bf5bccc424ca825ddf8b/?parity_query=space+value&count=42",
       "query_parameters_preserved": true,
       "query_encoding_normalized": true
     },
@@ -186,8 +186,8 @@
     },
     "canary_evidence": {
       "seeded_origins": [
-        "https://woowtechbot-ha.woowtech.io",
-        "https://woowtech-ha.woowtech.io"
+        "https://bot.example.com",
+        "https://ha.example.com"
       ],
       "local_storage_keys": [
         "bot_fixture_secret",
@@ -302,7 +302,7 @@
     "scope": "real installed CF bot edge",
     "status": 302,
     "path_and_encoded_query_preserved": true,
-    "target_origin": "https://woowtechbot-apps.woowtech.io",
+    "target_origin": "https://apps.example.com",
     "complete": true
   },
   "cf_management_origin_denials": {
@@ -313,7 +313,7 @@
         "status": 200
       },
       {
-        "origin": "https://woowtechbot-apps.woowtech.io",
+        "origin": "https://apps.example.com",
         "status": 403,
         "no_store": true,
         "cors_allow_origin": false

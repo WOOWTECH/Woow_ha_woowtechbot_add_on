@@ -1,6 +1,6 @@
 # HA 首次登入與手機配對
 
-`0.1.7-rc.4` 起已實作管理設定、瀏覽器配對、手機 App 配對三頁，參考使用者指定的 [PaaS 預覽](https://omnigent.woowtech.io/c/5945246d0d0a468fae32fb1105f574ec?file=work%2Fwoowtechbot-paas-20261119%2Fpreview%2Fwoowtechbot-pairing-preview.html&message=codex_01a1f814-ca20-7b82-a4ec-6a6e7512baab)。此為 HA 獨立功能，不依賴 PaaS 發布。真實 HA、公司 Mailcow 收件匣與一次性驗證碼登入都已完成；原生手機 App 的已驗證項目與剩餘範圍見下方「手機連線」，整體範圍見 [驗收範圍](acceptance.md)。
+`0.1.7-rc.4` 起已實作管理設定、瀏覽器配對、手機 App 配對三頁，參考使用者指定的 PaaS 預覽（內部連結，不公開）。此為 HA 獨立功能，不依賴 PaaS 發布。真實 HA、公司 Mailcow 收件匣與一次性驗證碼登入都已完成；原生手機 App 的已驗證項目與剩餘範圍見下方「手機連線」，整體範圍見 [驗收範圍](acceptance.md)。
 
 ## 第一次使用
 

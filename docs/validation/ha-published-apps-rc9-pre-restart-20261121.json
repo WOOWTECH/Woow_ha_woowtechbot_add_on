@@ -9,7 +9,7 @@
     "first_admin_seed_status": true,
     "no_preexisting_portal_pairing_replaced": true,
     "phone_payload_contract": {
-      "external_origin": "https://woowtechbot-ha.woowtech.io",
+      "external_origin": "https://bot.example.com",
       "external_path": "/pair",
       "external_fragment_has_code": true,
       "invite_scheme": "openmausbot",

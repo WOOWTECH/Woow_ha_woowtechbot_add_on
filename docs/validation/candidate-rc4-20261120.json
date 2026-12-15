@@ -88,7 +88,7 @@
   },
   "realHaAuth": {
     "time_utc": "2026-11-20T10:52:54.596563+00:00",
-    "origin": "https://haos-ws97.woowtech.io",
+    "origin": "https://ha-test.example.com",
     "scope": "real HA login, same-origin iframe auth bridge and server-side current_user verification",
     "checks": {
       "auth_contract": {

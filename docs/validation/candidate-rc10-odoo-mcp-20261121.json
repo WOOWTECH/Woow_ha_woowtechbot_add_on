@@ -6,7 +6,7 @@
     "commit": "b832de78c43c8d76e92d6f50fb1a8d33be364480",
     "enterprise_included": false
   },
-  "execution_environment": "source checks on woowtechcluster1; full image on the authorized external KubeVirt Docker builder; no build on the HA host",
+  "execution_environment": "source checks on the build host; full image on the authorized external KubeVirt Docker builder; no build on the HA host",
   "image": {
     "id": "sha256:cea616f9f27c3da0c4cce4700180c23e7bb52ba80b6da8191f698534971d470f",
     "config_digest": "sha256:83b5a35fc272aac1808ec64cd9a5cfb2a9815c18eb07d84ad9c91988a6f817fc",

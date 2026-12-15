@@ -1,6 +1,6 @@
 {
   "time_utc": "2026-11-21T12:47:09.759710+00:00",
-  "origin": "https://woowtech-ha.woowtech.io",
+  "origin": "https://ha.example.com",
   "scope": "real HA login, same-origin iframe auth bridge and server-side current_user verification",
   "checks": {
     "auth_contract": {

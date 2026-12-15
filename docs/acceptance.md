@@ -64,7 +64,7 @@ owner 11-29：「瀏覽器的favicon的圖例還沒有換成泡泡頭盔，你�
 檢查過的地方和處理：
 - **網頁 app 的 4 個圖示**：瀏覽器分頁、「關於」、設定頁、web manifest（Android 主畫面與開啟畫面）、iPhone 主畫面。這 4 個檔換成 Podman 線做好的泡泡頭盔圖示，逐位元相同，來源是 Woow_podman_woowtechbot `22811f15`。三邊用同一組檔，PaaS 也照收。畫法就是 0019 的頭像：藍色 `#377FE6`、圓形、閒置、白五官，放在白色圓角底上；iPhone 那張是方角，iOS 會自己切圓角。下載後 4 個檔的 sha256 都和 Podman 公布的一致，SVG 裡沒有腳本或外部連結。
 - **圖示來源檔**：`woowtechbot-icon.svg` 和 `app-icon.svg` 仍是同一個檔，`src/tile-square.svg` 換成同一個畫法的方角版。我照 Podman 產生器的畫法重新產生 SVG，和下載的 `app-icon.svg` 逐位元相同。
-- **HA 外掛商店的 `icon.png`（128）和 `logo.png`（256）**：用 `branding/render-store-icons.sh` 從新的 SVG 重畫。cluster1 上的無頭 Chrome 卡住，所以改用 HA 主機映像裡的 Chrome 畫。四角透明、白底圓角、頭盔置中。
+- **HA 外掛商店的 `icon.png`（128）和 `logo.png`（256）**：用 `branding/render-store-icons.sh` 從新的 SVG 重畫。建置主機上的無頭 Chrome 卡住，所以改用 HA 主機映像裡的 Chrome 畫。四角透明、白底圓角、頭盔置中。
 - **不用換的**：
   - HA 側邊欄的 `mdi:robot-happy`：HA 只接受 Material Design Icons 的名稱。
   - 管理入口：只有配對 QR 圖，`#6183FC` 是品牌色，不是圖示。
@@ -189,7 +189,7 @@ rc.24 目前只放在 HA 主機的本機 registry：`127.0.0.1:55000/woowtechbot
 
 ## 2026-11-26 rc.22 頭像表情、五官與通用外形
 
-PaaS [PR #780](https://git-prod.woowtech.io/woow-paas/paas-odoo-ci/pulls/780) 已合併至 main（`e120fcabd2375f9f7041a3e4a51c702a48e15432`）；其中的 `0017-neutral-avatar-controls.patch`（SHA256 `b63bba9e4771b35ed432f3b6acca40c1ee69af32beb13c82ebbc5ad1b995fbe9`）逐位元帶入 HA。HA 舊 0008 的測試檔與 PaaS 版本不同，已對齊 PaaS 0008 後，在既有 0016 之後套入 0017；正式應用以通用機器人外形顯示十種輪廓、十種表情與黑白五官，兩種編輯器隱藏節慶款式並停用自動節慶裝扮。既存節慶 body ID 只在畫面顯示預設輪廓，資料不改；上傳圖片仍用原路徑。
+PaaS PR #780（內部 Git 伺服器上的合併請求，連結不公開）已合併至 main（`e120fcabd2375f9f7041a3e4a51c702a48e15432`）；其中的 `0017-neutral-avatar-controls.patch`（SHA256 `b63bba9e4771b35ed432f3b6acca40c1ee69af32beb13c82ebbc5ad1b995fbe9`）逐位元帶入 HA。HA 舊 0008 的測試檔與 PaaS 版本不同，已對齊 PaaS 0008 後，在既有 0016 之後套入 0017；正式應用以通用機器人外形顯示十種輪廓、十種表情與黑白五官，兩種編輯器隱藏節慶款式並停用自動節慶裝扮。既存節慶 body ID 只在畫面顯示預設輪廓，資料不改；上傳圖片仍用原路徑。
 
 本機完整來源準備及封裝檢查通過；外部建置機來源共 8,689 個檔案與本機雜湊相同。完整候選映像 `sha256:10ef3f1fd69f55359dcdfa6d60e3818cd2d4bdab8da684a09b66c5ed47f8d4fc` 的工具檢查 36／36、應用健康與非授權入口拒絕通過。真 Chromium 經模擬 Supervisor 配對登入，驗證 10 種輪廓、10 種表情、黑白五官、重開後保留選項、舊節慶 ID 畫面回退；14 個設定頁、3 個主要頁、兩種瀏覽器串流皆通過，無網頁例外或錯誤 Ingress 路徑。這是候選映像測試，尚非原 HA 實機或原生手機重測。HA 的 Ingress 原始碼轉換讓部分 Vitest 在 Node 環境缺少瀏覽器 `location`，改用 DOM 環境又碰到既有 `node:sqlite` 客戶端打包限制；不把這些測試記為通過。PaaS 原始修補自身的 143 項相關測試、TypeScript、oxlint、正式 Vite build 和真 Chrome 驗收由 PaaS 完成；原 HA 升級及舊資料保留另行記錄。
 
@@ -279,7 +279,7 @@ Mika 內建解鎖可用，但有 `unsupported_keyguard` 後需喚醒／重試的
 
 Codex 的 ChatGPT 登入狀態 exit 0，真實模型請求卻回 `usage_limit_reached`、exit 1，沒有認證失效證據。因此 Codex 的模型可用性及重啟／還原驗收保持未完成，未重複呼叫耗盡額度的帳號。
 
-從主機外跨 `https://woowtechbot-ha.woowtech.io` 執行原生配對協定：65 秒閒置收到 4 次心跳，主動斷線 45 秒且零請求，之後同一 bearer／session 恢復；header／query 游標續接、錯誤 stream 需快照、登出後 session 與 SSE 都拒絕，共 11 個檢查通過。測試 session 已確認撤銷。這是 `PASS_PROTOCOL_ONLY`；該次協定測試當時未發現可控制的真機，不代表後續原生驗收；本段不回填 App 掃碼、鎖屏／喚醒或網路切換結果。
+從主機外跨 `https://bot.example.com` 執行原生配對協定：65 秒閒置收到 4 次心跳，主動斷線 45 秒且零請求，之後同一 bearer／session 恢復；header／query 游標續接、錯誤 stream 需快照、登出後 session 與 SSE 都拒絕，共 11 個檢查通過。測試 session 已確認撤銷。這是 `PASS_PROTOCOL_ONLY`；該次協定測試當時未發現可控制的真機，不代表後續原生驗收；本段不回填 App 掃碼、鎖屏／喚醒或網路切換結果。
 
 驗收 helper 首次因同步子程序阻塞與過期 HTTP 連線而在清理時失敗，留下自己的臨時 bot；已逐一核對名稱後清除，改非同步子程序與短連線後實跑通過。此為驗收工具修正，沒有改動 rc.11 映像。最終健康、boot auto、bot 1、測試 bot 0、受管 MCP 2，無 OOM。
 
@@ -287,7 +287,7 @@ Codex 的 ChatGPT 登入狀態 exit 0，真實模型請求卻回 `usage_limit_re
 
 ## 2026-11-21 rc.9 原安裝商用驗收
 
-`0.1.7-rc.9` 已由外部 builder 建置並發布 GitHub release；HA 實際運行的 image config digest 為 `sha256:79e815ba8b0f7048b22f311976987678e0262da0eaf9c9dca089bc531bdd9c3f`，OCI index digest 為 `sha256:d3593d386beb3c23b7afa0a0a8a30d3322a330bc55d777db23d50a3cb705a72e`。原 `local_woowtechbot` 已升到 rc.9，側邊欄、boot auto、外部 `https://woowtechbot-ha.woowtech.io` 都啟用；公開健康端點回 200。
+`0.1.7-rc.9` 已由外部 builder 建置並發布 GitHub release；HA 實際運行的 image config digest 為 `sha256:79e815ba8b0f7048b22f311976987678e0262da0eaf9c9dca089bc531bdd9c3f`，OCI index digest 為 `sha256:d3593d386beb3c23b7afa0a0a8a30d3322a330bc55d777db23d50a3cb705a72e`。原 `local_woowtechbot` 已升到 rc.9，側邊欄、boot auto、外部 `https://bot.example.com` 都啟用；公開健康端點回 200。
 
 真實 HA 帳號登入後，側邊欄管理頁完成管理員身分核對、瀏覽器與手機配對 payload、QR／deep link、重產與取消、舊碼拒絕、剪貼簿、真實表單登入與 session 撤銷。另建立真實 `system-users` 暫時帳號，確認普通使用者看不到外掛側邊欄且在 Ingress 前即被拒絕；測試 session 與帳號均已刪除。手機部分只驗協定與 QR，沒有把瀏覽器模擬當成原生 App 已通過。Published Apps 經 HA Ingress 及獨立 CF 網址驗證 HTML／Office MIME、CSP opaque sandbox、GET／HEAD 邊界、外掛重啟保存及刪除後 404；測試內容已清除。
 
@@ -333,7 +333,7 @@ rc.9 把 PaaS 已驗證的自架 Published Apps、安全附件類型、OpenAI �
 
 ## 2026-11-21 PaaS CF 連結與獨立網址
 
-CF Web GUI 已核對並更新到最新已發佈版 `1.1.3`。透過真實 HA 側邊欄中的 PaaS 頁籤取得授權、選擇工作區／服務、預覽並確認公開路由，連到 Security Access 67。獨立網址為 `https://woowtechbot-ha.woowtech.io`；PaaS 回讀為 claimed、單一 connector、running、無衝突。兩個既有 CF 通道設定雜湊保持相同，升級備份保留，全程使用預建映像。
+CF Web GUI 已核對並更新到最新已發佈版 `1.1.3`。透過真實 HA 側邊欄中的 PaaS 頁籤取得授權、選擇工作區／服務、預覽並確認公開路由，連到 Security Access 67。獨立網址為 `https://bot.example.com`；PaaS 回讀為 claimed、單一 connector、running、無衝突。兩個既有 CF 通道設定雜湊保持相同，升級備份保留，全程使用預建映像。
 
 原 `0.1.7-rc.8` 保留相同 runtime，更新 `public_url` 後，HA Ingress 與獨立網址各自完成 14 個設定頁及 3 個主頁、一次性配對、SSE、PNG、2.38 MB CSV、音訊 Range、兩種 URL 寫法的 browser WebSocket、重新整理與 session 撤銷。這兩種 WebSocket 均為 browser，不是 USB／scrcpy。兩個入口的真實 Haiku 紅圖辨識分別在 4.43 秒、2.35 秒完成，SSE 收到模型回覆，零工具錯誤。
 
@@ -369,7 +369,7 @@ Supervisor 已提供成對的 Service Auth 選填欄位，secret 欄位使用密
 
 真實 Supervisor 發現可選 email／relay 欄位預設值寫成 `null` 會使啟動驗證失敗。移除三個可選預設值後，實際重新安裝並成功啟動；schema 維持選填，runtime 映像未變，不需要 SMTP 才能配對。
 
-從 `https://woowtech-ha.woowtech.io` 登入實際 HA，再點真正側邊欄：
+從 `https://ha.example.com` 登入實際 HA，再點真正側邊欄：
 
 - 管理頁產生一次性碼、表單配對、iframe 刷新保存登入、登出撤銷通過。
 - 14 個設定頁及自動化／團隊圖／已發布應用共 17 頁載入成功。這是導覽與內容驗證，不代表頁內所有業務動作皆測過。
@@ -400,7 +400,7 @@ Supervisor 已提供成對的 Service Auth 選填欄位，secret 欄位使用密
 
 ## 2026-11-20 真實 HA 側邊欄
 
-在專用 HA ws97 經真實帳密登入，Supervisor 安裝隔離的 `0.1.6-test` 精簡入口映像，點擊真正的側邊欄連結後完成配對、未配對 API 拒絕、SSE、附件上下載內容相同、iframe 刷新保留登入及登出撤銷。HA 測試登入的 refresh token 也已撤銷。機器可讀結果見 [本次結果](validation/ha-ingress-20261120.json)。
+在專用 HA 測試機經真實帳密登入，Supervisor 安裝隔離的 `0.1.6-test` 精簡入口映像，點擊真正的側邊欄連結後完成配對、未配對 API 拒絕、SSE、附件上下載內容相同、iframe 刷新保留登入及登出撤銷。HA 測試登入的 refresh token 也已撤銷。機器可讀結果見 [本次結果](validation/ha-ingress-20261120.json)。
 
 當時實機中 `launcher.cjs` 與 `ingress-path.cjs` 的 SHA-256 與當時驗收提交一致；不自動延伸到後續修改。當時尚未測完整映像的多頁及兩類 WebSocket；本次未測原生手機或 HA 主機重啟，也未連模型或 MCP。
 
@@ -427,7 +427,7 @@ bash scripts/test-candidate-lifecycle.sh woowtechbot-candidate:0.1.7-rc.3 /path/
 
 尚缺的外部條件與未驗範圍：
 
-- 完整映像的實際 HA 安裝／更新、Supervisor 完整備份還原與主機重啟／負載。ws97 可用空間不足，不強裝、不刪既有資料；需要容量足夠且獲授權的完整 HA 測試環境與重啟窗口。
+- 完整映像的實際 HA 安裝／更新、Supervisor 完整備份還原與主機重啟／負載。該測試機可用空間不足，不強裝、不刪既有資料；需要容量足夠且獲授權的完整 HA 測試環境與重啟窗口。
 - 原生手機 App 掃碼、閒置重連，以及實體 USB 手機／scrcpy 畫面串流。builder 沒有授權連接的實體手機；此輪 `/api/usb-phones` 回 404，沒有以替身畫面冒充通過。
 - 真實 Claude／Codex 帳號登入恢復、完整功能在新候選的端到端比對、HA 商店與固定版本映像發布。
 - 首次 email 初始化與配對管理頁已加入 rc.4 候選，見下方新增驗收。Mailcow 實寄仍需要專用寄信接法、受控收件者及原授權流程；配對成功不代表已完成寄信。
@@ -450,7 +450,7 @@ bash scripts/test-candidate-lifecycle.sh woowtechbot-candidate:0.1.7-rc.3 /path/
 
 另在真實 HA Core 2026.10.1 登入瀏覽器，確認同源 iframe 可取得 HA Auth 的目前 access token，後端 `auth/current_user` 驗證管理員成功；撤銷本次 refresh token 後，同一 access token 被拒絕。此步僅驗身分鏈，不等同配對頁在真實 Supervisor 中的驗收。
 
-隨後在 ws97 安裝獨立 `0.1.7-pairing-test` 精簡映像，完成真正 HA 側邊欄的 13 項檢查：未配對時自動進管理頁、實際 Core 授權、首次信箱狀態、沒有獨立網址時拒絕手機碼、錯誤權杖與偽造使用者標頭被拒、未配對 API 保護、缺 SMTP 明確拒絕、實際剪貼簿複製碼／連結、重產舊碼失效、真實表單登入、取消待用碼不登出、登出回管理頁，以及測試 App／HA session 撤銷。剪貼簿測試已在該臨時瀏覽器授予讀寫權限，測後清空。
+隨後在該測試機安裝獨立 `0.1.7-pairing-test` 精簡映像，完成真正 HA 側邊欄的 13 項檢查：未配對時自動進管理頁、實際 Core 授權、首次信箱狀態、沒有獨立網址時拒絕手機碼、錯誤權杖與偽造使用者標頭被拒、未配對 API 保護、缺 SMTP 明確拒絕、實際剪貼簿複製碼／連結、重產舊碼失效、真實表單登入、取消待用碼不登出、登出回管理頁，以及測試 App／HA session 撤銷。剪貼簿測試已在該臨時瀏覽器授予讀寫權限，測後清空。
 
 實機的 8 個入口／配對程式檔案雜湊與完整 rc.4 映像及本次來源一致。前兩次測試因 Playwright 等待工具使用 `unsafe-eval` 被 CSP 擋下，改成 DOM 斷言後第三次通過；應用 CSP 沒有放寬。這是精簡映像的真實 HA 配對驗收，仍非完整工具映像安裝驗收。測試實例、臨時 registry 與傳輸檔清理結果記在同份 JSON。
 

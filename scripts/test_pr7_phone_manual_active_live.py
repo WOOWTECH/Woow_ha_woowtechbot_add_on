@@ -11,7 +11,7 @@ from uuid import uuid4
 from playwright.sync_api import expect, sync_playwright
 
 from pr7_pairing_ui_overlay import PairingUiOverlay
-from test_pr7_phone_manual_live import CHROMIUM, ORIGIN, READ_CHECK
+from test_pr7_phone_manual_live import CHROMIUM, ORIGIN, READ_CHECK, require_origin
 
 OUTPUT = Path(__file__).resolve().parents[1] / '.test-pr7-ui' / 'active-result.json'
 
@@ -38,6 +38,7 @@ def login(page, username, password):
 
 
 def run():
+    require_origin()
     admin_name = getpass.getpass('HA admin username (hidden): ')
     admin_password = getpass.getpass('HA admin password (hidden): ')
     fixture_name = 'pr7-ui-' + str(uuid4())

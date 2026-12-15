@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""Read-only PR7 static overlay against authorized real HA. No pairing writes."""
+"""Read-only PR7 static overlay against authorized real HA. No pairing writes.
+
+HA_ORIGIN (required, no default host) names the Home Assistant instance under test.
+"""
 import getpass
 import json
 import os
@@ -11,7 +14,8 @@ from playwright.sync_api import expect, sync_playwright
 
 from pr7_pairing_ui_overlay import PairingUiOverlay
 
-ORIGIN = 'https://woowtech-ha.woowtech.io'
+# The Home Assistant instance under test is named by the caller; no host is built in.
+ORIGIN = os.environ.get('HA_ORIGIN', '').rstrip('/')
 CHROMIUM = os.environ.get('HA_UI_TEST_CHROMIUM') or None
 OUTPUT = Path(__file__).resolve().parents[1] / '.test-pr7-ui' / 'result.json'
 
@@ -48,7 +52,14 @@ READ_CHECK = """async () => {
 }"""
 
 
+def require_origin():
+    """Stop with a clear message when the caller did not name the HA instance under test."""
+    if not ORIGIN:
+        raise SystemExit('HA_ORIGIN is not set. Export HA_ORIGIN=<origin of the Home Assistant instance under test>, for example https://ha.example.com')
+
+
 def run():
+    require_origin()
     result = {'time_utc': datetime.now(timezone.utc).isoformat(),
         'scope': '候選前端＋真HA後端整合；唯讀 Chromium',
         'candidate_deployed': False, 'native_phone_tested': False,

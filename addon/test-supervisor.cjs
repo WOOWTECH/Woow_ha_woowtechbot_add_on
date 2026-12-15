@@ -5,14 +5,16 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 const { EventEmitter } = require('node:events');
+// The two allow-listed Odoo MCP hosts are read from the module under test, not repeated here.
+const [apporo, woowProd] = require('./odoo-mcp-settings.cjs').DEFINITIONS;
 
 test('Supervisor starts loopback hosting and the optional model gateway before the app with one in-memory token', () => {
   const spawns = [], requests = [], ownership = [];
   const fakeFs = { readFileSync(file) {
     if (file === '/data/options.json') return JSON.stringify({ public_url: 'https://bot.example.test',
       llm_gw_enabled: true, llm_gw_upstream: 'https://models.example.test/v1', llm_gw_max_tokens: 32000,
-      apporo_odoo_mcp_url: 'https://apun-mcp-odoo.woowtech.io/private_fixture_a/mcp',
-      woow_prod_odoo_mcp_url: 'https://woowtech-mcp-odoo.woowtech.io/private_fixture_b/mcp' });
+      [apporo.option]: `https://${apporo.host}/private_fixture_a/mcp`,
+      [woowProd.option]: `https://${woowProd.host}/private_fixture_b/mcp` });
     if (file === '/etc/passwd') return 'maus:x:1001:1001::/data:/bin/bash\nwoow-mcp:x:991:991::/nonexistent:/usr/sbin/nologin\n';
     throw new Error(`unexpected file ${file}`);
   },
@@ -61,8 +63,8 @@ test('Supervisor starts loopback hosting and the optional model gateway before t
   assert.equal(spawns[2].command, fakeProcess.execPath);
   assert.equal(spawns[3].command, fakeProcess.execPath);
   assert.equal(Object.hasOwn(spawns[2].options.env, 'PATH'), false);
-  assert.equal(spawns[2].options.env.EXPECTED_HOST, 'apun-mcp-odoo.woowtech.io');
-  assert.equal(spawns[3].options.env.EXPECTED_HOST, 'woowtech-mcp-odoo.woowtech.io');
+  assert.equal(spawns[2].options.env.EXPECTED_HOST, apporo.host);
+  assert.equal(spawns[3].options.env.EXPECTED_HOST, woowProd.host);
   assert.equal(spawns[4].options.env.OMB_CLOUD_HOSTING_URL, 'http://127.0.0.1:8788/api/cloud/services/hosting/v1');
   assert.equal(spawns[4].options.env.OMB_CLOUD_HOSTING_TOKEN, spawns[0].options.env.WOOWTECHBOT_HOSTING_TOKEN);
   assert.equal(spawns[4].options.env.WOOWTECHBOT_HOSTING_INTERNAL_URL, 'http://127.0.0.1:8788');

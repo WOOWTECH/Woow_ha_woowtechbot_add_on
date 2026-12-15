@@ -24,12 +24,12 @@ rc.14 把 PaaS 已上線的 `document_read`（修補 0011–0013）帶進 HA 外
 
 ## 配對邀請連結
 
-為了測試，從容器本機 API 產生一個專用邀請：只給 `client` 權限，邀請 10 分鐘有效，兌換出的工作階段 60 秒就到期（避免誤配對後留下可用的權杖）。連結格式為 `openmausbot://pair?address=https://woowtechbot-ha.woowtech.io&token=…&name=local-woowtechbot`，只有 address、token、name 三個欄位。
+為了測試，從容器本機 API 產生一個專用邀請：只給 `client` 權限，邀請 10 分鐘有效，兌換出的工作階段 60 秒就到期（避免誤配對後留下可用的權杖）。連結格式為 `openmausbot://pair?address=https://bot.example.com&token=…&name=local-woowtechbot`，只有 address、token、name 三個欄位。
 
 1. 19:00，Mika 用 Android 的 ACTION_VIEW 把連結送給執行中的 App。App 回到首頁、關掉原本開著的對話，**沒有出現確認畫面**。
 2. HA 在 19:00:53 建立新的 `Pixel Tablet` 工作階段（client，19:01:53 到期），表示 App 已經自動兌換。上游公開的 1.5.0 文件寫的是「掃描後先填入確認畫面，使用者確認前不送出任何請求」；已安裝的 2.0.0 原始碼沒有公開，這條路徑的行為不同。
 3. 60 秒到期後，App 顯示「此裝置已取消配對／此連線已在你的電腦上移除。請重新配對，才能繼續在此查看聊天。」Mika 沒有按「重新配對」，按「使用另一部電腦」，App 切回原本那筆連線（原工作階段 19:02:13 再次上線）。
-4. 這時「設定 › 電腦」有三筆：兩筆 local-woowtechbot，加上 woowtechbot（openmausbot.woowtech.io）。多出來的是失效的那筆。Mika 長按未使用中的那筆，確認視窗寫「要從這支手機移除 local-woowtechbot 嗎？／在這支手機上忘記它及其已儲存的聊天。」，按「移除」後清單恢復成兩筆。
+4. 這時「設定 › 電腦」有三筆：兩筆 local-woowtechbot，加上 woowtechbot（paas-bot.example.com）。多出來的是失效的那筆。Mika 長按未使用中的那筆，確認視窗寫「要從這支手機移除 local-woowtechbot 嗎？／在這支手機上忘記它及其已儲存的聊天。」，按「移除」後清單恢復成兩筆。
 
 實務上：已經配對過同一台伺服器的手機，不要再打開它的配對連結，否則會多一筆同名連線。若已經多出來，長按未使用中的那筆移除即可。Mika 的工具只允許送一次連結，所以沒有再測冷啟動時的行為。
 
@@ -49,7 +49,7 @@ Codex bot 若要限縮工具，`toolScope` 一定要保留 `native:*`，否則 b
 ## 清理
 
 - HA：三個測試 bot 與素材目錄已刪除。測試對話引用的 5 個附件，刪除後只剩 2 個還在附件區，就是上節事件報告引用的 PDF；附件一律交給應用自己回收，沒有直接刪檔。測試邀請已兌換並到期，沒有未使用的邀請。19:41 最後快照：`config.json`、`data-format.json` 雜湊與升級前相同，工作階段同樣是那 3 個，bot 只剩 MausBot，沒有已發布 App；本外掛與三個 CF 外掛的選項都沒變。容器 healthy、沒有 OOM、重啟次數 0。
-- 平板：重複的連線已移除，App 已切回 openmausbot.woowtech.io 並顯示已連線，清單恢復成 local-woowtechbot（已儲存）與 woowtechbot（已連線）兩筆。
+- 平板：重複的連線已移除，App 已切回 paas-bot.example.com 並顯示已連線，清單恢復成 local-woowtechbot（已儲存）與 woowtechbot（已連線）兩筆。
 
 ## 仍未完成
 

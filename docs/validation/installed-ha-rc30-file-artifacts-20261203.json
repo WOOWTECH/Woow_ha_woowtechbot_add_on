@@ -3,7 +3,7 @@
   "target": {
     "platform": "Home Assistant OS",
     "addon": "local_woowtechbot",
-    "origin": "https://woowtechbot-ha.woowtech.io",
+    "origin": "https://bot.example.com",
     "before": "0.1.7-rc.29",
     "installed": "0.1.7-rc.30",
     "image": "sha256:e4e8399d821d0b23343a19cd3e75e6b941231b69d1aa50cfd64de10383359fe4",

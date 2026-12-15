@@ -10,10 +10,10 @@
 
 | 用途 | 對外網址 | add-on 網路入口 |
 |---|---|---|
-| bot 管理與原生 App | `https://woowtechbot-ha.woowtech.io` | `http://local-woowtechbot:8080` |
-| 已公開的發布網站 | `https://woowtechbot-apps.woowtech.io` | `http://local-woowtechbot:8081` |
+| bot 管理與原生 App | `https://bot.example.com` | `http://local-woowtechbot:8080` |
+| 已公開的發布網站 | `https://apps.example.com` | `http://local-woowtechbot:8081` |
 
-HA 選項只新增 `published_url: https://woowtechbot-apps.woowtech.io`，其餘選項保留。CF Web GUI 1.1.3 的真正 HA Ingress 顯示新方案、兩條路由、單一 connector、review ready、無 binding conflict。發布入口的 `/` 刻意為 404，只提供公開作品；GUI 的根路徑探測因此顯示 `undetermined / 404`，專用 `/woowtechbot-published-healthz` 實際為 200。
+HA 選項只新增 `published_url: https://apps.example.com`，其餘選項保留。CF Web GUI 1.1.3 的真正 HA Ingress 顯示新方案、兩條路由、單一 connector、review ready、無 binding conflict。發布入口的 `/` 刻意為 404，只提供公開作品；GUI 的根路徑探測因此顯示 `undetermined / 404`，專用 `/woowtechbot-published-healthz` 實際為 200。
 
 ## 實際結果
 
@@ -39,6 +39,8 @@ HA 選項只新增 `published_url: https://woowtechbot-apps.woowtech.io`，其�
 [`test-installed-published-origin-live.py`](../scripts/test-installed-published-origin-live.py)接受實際 `publish_app` 回傳的合成作品 URL，透過隱藏輸入取得 HA 管理員帳密，真正登入、開啟側邊欄並驗證 iframe、來源隔離與瀏覽器保存。HA 登入只留在記憶體，測後撤銷；輸出遮蔽 Ingress token。合成網站使用既有 [browser fixture](../scripts/fixtures/publication-browser.cjs) 的 selector 與資產契約，管理站探測改為實際 bot origin。
 
 ```sh
+# 三個來源由呼叫者指定；腳本不內建主機名稱，未設定會停止
+export HA_ORIGIN=https://ha.example.com APPS_ORIGIN=https://apps.example.com BOT_ORIGIN=https://bot.example.com
 python3 scripts/test-installed-published-origin-live.py \
   --url '實際工具回傳的合成網站網址' \
   --expected-version 0.1.7-rc.13 \
