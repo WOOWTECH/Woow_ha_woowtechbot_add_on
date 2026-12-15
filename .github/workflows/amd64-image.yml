@@ -54,6 +54,7 @@ jobs:
           python3 -B scripts/test-fetch-vendor.py
           python3 scripts/prepare-source.py --repo .build/unmodified
       - name: Assemble the amd64 offline bundle from the pinned public sources
+        timeout-minutes: 30
         run: |
           python3 toolchain/scripts/fetch-vendor.py --arch amd64
           du -sh toolchain/vendor

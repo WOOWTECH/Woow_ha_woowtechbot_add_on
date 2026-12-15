@@ -1,13 +1,17 @@
 #!/usr/bin/env python3
 """toolchain/scripts/fetch-vendor.py: verified download of the amd64 and aarch64 offline bundles."""
+import contextlib
 import hashlib
 import http.server
 import importlib.util
+import io
 import json
 import tempfile
 import threading
+import time
 import unittest
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 spec = importlib.util.spec_from_file_location('fetch_vendor', ROOT / 'toolchain/scripts/fetch-vendor.py')
@@ -26,6 +30,8 @@ class Server:
             def do_GET(self):
                 outer.requests.append(self.path)
                 body = outer.files.get(self.path)
+                if callable(body):
+                    return body(self)
                 self.send_response(200 if body is not None else 404)
                 self.end_headers()
                 if body is not None:
@@ -92,6 +98,108 @@ class FetchVendor(unittest.TestCase):
         self.run_fetch()
         self.assertEqual((self.tmp / 'bundle/a.bin').read_bytes(), b'alpha')
 
+    def drip(self, handler, parts=(b'a', b'l', b'p', b'h', b'a'), pause=.1):
+        """Send alpha in parts, until the other side has had enough."""
+        handler.send_response(200)
+        handler.send_header('Content-Length', '5')
+        handler.end_headers()
+        try:
+            for part in parts:
+                handler.wfile.write(part)
+                handler.wfile.flush()
+                time.sleep(pause)
+        except OSError:
+            pass
+
+    def fetch_from(self, *paths, window=30):
+        """Fetch a.bin from these places, without a pause between the attempts."""
+        self.sources['a.bin'] = [self.server.url + path for path in paths]
+        self.write()
+        with mock.patch.multiple(fv, WINDOW=window, PAUSE=0), contextlib.redirect_stderr(io.StringIO()) as told:
+            self.run_fetch()
+        self.assertEqual((self.tmp / 'bundle/a.bin').read_bytes(), b'alpha')
+        self.assertEqual(list((self.tmp / 'bundle').rglob('*.part')), [])
+        return [path for path in self.server.requests if path in paths], told.getvalue()
+
+    def test_a_place_that_is_too_slow_makes_way_for_the_next(self):
+        self.files['/slow.bin'] = self.drip
+        asked, told = self.fetch_from('/slow.bin', '/a.bin', window=.15)
+        self.assertEqual(asked, ['/slow.bin', '/a.bin'])
+        self.assertRegex(told, r'a\.bin: attempt 1 of 4, http://127\.0\.0\.1:\d+/slow\.bin: only [1-4] bytes in 0\.15 seconds')
+
+    def test_a_place_that_becomes_too_slow_makes_way_for_the_next(self):
+        self.files['/slow.bin'] = lambda handler: self.drip(handler, (b'alp', b'h', b'a'), .2)
+        with mock.patch.object(fv, 'SLOW', 3):
+            asked, told = self.fetch_from('/slow.bin', '/a.bin', window=.15)
+        self.assertEqual(asked, ['/slow.bin', '/a.bin'])
+        self.assertIn('only 1 bytes', told)
+
+    def test_the_last_attempt_takes_as_long_as_it_needs(self):
+        self.files['/slow.bin'] = self.files['/slower.bin'] = self.drip
+        self.assertEqual(self.fetch_from('/slow.bin', '/slower.bin', window=.15)[0], ['/slow.bin', '/slower.bin'] * 2)
+
+    def test_the_only_place_may_be_slow(self):
+        self.files['/slow.bin'] = self.drip
+        self.assertEqual(self.fetch_from('/slow.bin', window=.15)[0], ['/slow.bin'])
+
+    def test_a_place_that_is_fast_enough_is_kept(self):
+        self.files['/slow.bin'] = self.drip
+        with mock.patch.object(fv, 'SLOW', 1):
+            self.assertEqual(self.fetch_from('/slow.bin', '/a.bin', window=.15)[0], ['/slow.bin'])
+
+    def test_a_place_must_send_thirty_megabytes_a_minute(self):
+        self.assertEqual((fv.SLOW, fv.WINDOW), (30_000_000, 60))
+
+    def test_a_file_that_is_gone_comes_from_the_next_place(self):
+        self.assertEqual(self.fetch_from('/gone.bin', '/a.bin')[0], ['/gone.bin', '/a.bin'])
+
+    def cut(self, handler):
+        """Send two of the five letters of alpha."""
+        handler.send_response(200)
+        handler.send_header('Content-Length', '5')
+        handler.end_headers()
+        handler.wfile.write(b'al')
+
+    def test_a_connection_that_ends_early_is_tried_again(self):
+        self.files['/cut.bin'] = self.cut
+        asked, told = self.fetch_from('/cut.bin', '/a.bin')
+        self.assertEqual(asked, ['/cut.bin', '/a.bin'])
+        self.assertIn('the connection ended after 2 of 5 bytes', told)
+
+    def test_a_complete_file_is_kept_whatever_the_length_header_says(self):
+        for number, headers in enumerate(({}, {'Content-Length': 'abc'}, {'Content-Length': '5, 5'}, {'Content-Length': '-5'},
+                                          {'Transfer-Encoding': 'chunked', 'Content-Length': '9'})):
+            def send(handler, headers=headers):
+                handler.send_response(200)
+                for name, value in headers.items():
+                    handler.send_header(name, value)
+                handler.end_headers()
+                handler.wfile.write(b'5\r\nalpha\r\n0\r\n\r\n' if 'Transfer-Encoding' in headers else b'alpha')
+            self.files[f'/odd{number}.bin'] = send
+            (self.tmp / 'bundle/a.bin').unlink(missing_ok=True)
+            with self.subTest(headers=headers):
+                self.assertEqual(self.fetch_from(f'/odd{number}.bin', '/a.bin'), ([f'/odd{number}.bin'], ''))
+
+    def test_a_wrong_file_is_not_replaced_by_the_next_place(self):
+        self.files['/wrong.bin'] = b'tampered'
+        with self.assertRaisesRegex(SystemExit, r'a\.bin: http://\S+/wrong\.bin: sha256 .* does not match the manifest'):
+            self.fetch_from('/wrong.bin', '/a.bin')
+        self.assertNotIn('/a.bin', self.server.requests)
+
+    def test_a_file_that_no_place_delivers_ends_the_run(self):
+        self.files['/cut.bin'] = self.cut
+        with self.assertRaisesRegex(SystemExit, r'/cut\.bin: the connection ended after 2 of 5 bytes'):
+            self.fetch_from('/gone.bin', '/cut.bin')
+        self.assertEqual([path for path in self.server.requests if path in ('/gone.bin', '/cut.bin')], ['/gone.bin', '/cut.bin'] * 2)
+        self.assertEqual(list((self.tmp / 'bundle').rglob('*.part')), [])
+
+    def test_every_place_must_be_https(self):
+        for places in ([self.server.url + '/a.bin', 'http://example.com/a.bin'], [self.server.url + '/a.bin', 'local:locks/local.json'], []):
+            self.sources['a.bin'] = places
+            self.write()
+            with self.assertRaisesRegex(ValueError, 'non-HTTPS', msg=places):
+                self.run_fetch()
+
     def test_manifest_and_sources_must_agree(self):
         del self.sources['a.bin']
         self.write()
@@ -145,12 +253,20 @@ class RealAarch64Locks(unittest.TestCase):
         sources = json.loads((self.locks / 'sources.json').read_text())
         manifest = fv.read_manifest(self.locks / 'SHA256SUMS')
         for name, source in sources.items():
-            if source.startswith('local:'):
+            if isinstance(source, str) and source.startswith('local:'):
                 origin = ROOT / 'toolchain' / source[len('local:'):]
                 self.assertEqual(fv.sha256_file(origin), manifest[name], name)
             else:
-                self.assertTrue(source.startswith('https://'), name)
-                self.assertNotIn('/main/', source, f'{name}: pin a commit or release, not a branch')
+                for url in [source] if isinstance(source, str) else source:
+                    self.assertTrue(url.startswith('https://'), name)
+                    self.assertNotIn('/main/', url, f'{name}: pin a commit or release, not a branch')
+
+    def test_libreoffice_has_a_place_that_outlives_its_release(self):
+        # The stable folder drops a version once it is old, and each request there goes to another mirror.
+        cpu, name = {'linux-64': ('x86_64', 'x86-64'), 'linux-aarch64': ('aarch64', 'aarch64')}[self.platform]
+        self.assertEqual(json.loads((self.locks / 'sources.json').read_text())['libreoffice.tar.gz'], [
+            f'https://download.documentfoundation.org/libreoffice/stable/26.2.7/deb/{cpu}/LibreOffice_26.2.7_Linux_{name}_deb.tar.gz',
+            f'https://downloadarchive.documentfoundation.org/libreoffice/old/26.2.7.3/deb/{cpu}/LibreOffice_26.2.7.3_Linux_{name}_deb.tar.gz'])
 
     def test_requirement_hashes_are_the_hashes_of_the_listed_files(self):
         manifest = fv.read_manifest(self.locks / 'SHA256SUMS')
