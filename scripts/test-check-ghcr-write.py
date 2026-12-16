@@ -371,6 +371,12 @@ class WorkflowWiring(unittest.TestCase):
     def index(self, name):
         return next(i for i, s in enumerate(self.steps) if s.startswith('name: ' + name))
 
+    def test_publish_includes_exact_source_commit_before_push(self):
+        step = self.step('Publish to GHCR')
+        self.assertIn('org.opencontainers.image.revision="%s"', step)
+        self.assertIn('"$GITHUB_REPOSITORY" "$GITHUB_SHA"', step)
+        self.assertLess(step.index('docker inspect --type=image'), step.index('docker push'))
+
     def test_the_preflight_runs_before_the_source_fetch_and_the_build(self):
         preflight = self.index('Check that the target GHCR package can be written')
         self.assertGreater(preflight, self.index('Check the requested tag and the target image'))
