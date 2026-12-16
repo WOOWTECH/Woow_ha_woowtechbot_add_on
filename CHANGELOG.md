@@ -1,6 +1,15 @@
 # 變更紀錄
 
-整理自 `CHANGES.md`（英文的發行說明）。woowtechbot 以 OpenMausBot v0.1.169（commit b832de78c43c8d76e92d6f50fb1a8d33be364480）為基礎。
+整理自 `CHANGES.md`（英文的發行說明）。woowtechbot 以 OpenMausBot v0.1.207（commit 9bb446bd024cec72cb7fc635a034b8de3aa86ae6）為基礎；「尚未發行」以下的版本以 v0.1.169（commit b832de78c43c8d76e92d6f50fb1a8d33be364480）為基礎。
+
+## 尚未發行
+
+- **更新前請先備份，更新後沒有退回的路。** 基礎從 OpenMausBot v0.1.169 升到 v0.1.207。新版第一次啟動時，會把 `/data/.openmausbot` 轉成舊版外掛讀不了的資料格式（舊版會拒絕啟動）。唯一的退路是更新前建立的 Home Assistant 備份（冷備份，內容是整個 `/data` 與外掛選項，外掛沒有掛載其他資料夾）。外掛會在第一次於舊資料上啟動前，在日誌印出說明（中英文各一行）；詳見說明文件的「資料與備份」。
+- 引擎更新：Claude Code 2.1.337、Codex 0.172.0（原為 2.1.327、0.170.0）。映像裡的版本優先使用，除非資料夾裡有更新的版本。機器人不再用 bubblewrap 沙盒（外掛的容器本來就不能建立使用者命名空間，隔離由 Docker 與 Supervisor 負責），對話只存在 JSON 檔裡。
+- 映像不含 Grok Build：它需要 Cursor 的專有 SDK（`@cursor/sdk`），建置時就移除，介面裡的 Grok Build 會顯示無法使用。Claude 引擎自己的 SDK 則包含在映像裡。
+- Home Assistant 側邊欄（Ingress）裡的頁面：連結、圖片、影音、框架、腳本的位址、`new Audio(...)` 與 `window.open` 也都會留在 Ingress 路徑之下；瀏覽器重新驗證已快取的頁面（回 304）後，頁面仍可在 Home Assistant 的框架裡顯示。
+- 模型輸出上限閘道：模型服務回覆轉址（redirect）時，日誌會說明。OpenMausBot 不會對帶有 API 金鑰的請求跟隨轉址，請把最後的網址填成上游網址。
+- 外掛的修補組合已重新移植到這個上游版本，`scripts/prepare-source.py` 逐一列出每個修補與其雜湊。
 
 ## 0.1.7-rc.33
 
