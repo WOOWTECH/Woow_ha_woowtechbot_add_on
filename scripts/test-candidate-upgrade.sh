@@ -66,8 +66,22 @@ stage=cold-backup-before-upgrade
 stop_instance
 tar --numeric-owner -cpf "$work/pre-upgrade.tar" -C "$work/data" .
 backup_hash="$(sha256sum "$work/pre-upgrade.tar" | cut -d ' ' -f 1)"
+# Data in the first format (a marker that says 1, or none) was left by the server before the one-way format change: the
+# first start on it says that only a backup leads back.
+notice_expected=true
+marker="$work/data/.openmausbot/data-format.json"
+if [[ -e $marker ]] && ! python3 -c 'import json, sys; sys.exit(0 if json.load(open(sys.argv[1])).get("format", 1) < 2 else 1)' "$marker"; then
+  notice_expected=false
+fi
 boot "$new_image" "$work/data" "$work/new-options.json"
 phase verify-upgraded-records test-candidate-lifecycle restart-verify
+notice_logged=false
+if [[ $notice_expected == true ]]; then
+  stage=one-way-notice-in-log
+  start_log="$(docker logs "$name" 2>&1)"
+  grep -q 'only way back is a Home Assistant backup' <<<"$start_log"
+  notice_logged=true
+fi
 phase verify-upgraded-admin-and-write test-candidate-upgrade new-admin
 stage=stop-upgraded-version
 stop_instance
@@ -81,4 +95,4 @@ phase verify-restored-old-admin test-candidate-upgrade restored-old
 stage=stop-restored-old-version
 stop_instance
 stage=complete
-printf '{"ok":true,"old_image_id":"%s","new_image_id":"%s","pre_upgrade_archive_sha256":"%s","coverage":{"old_to_new_upgrade":true,"existing_admin_preserved":true,"pre_upgrade_rollback":true,"records_files_sessions_preserved":true,"real_model_auth":false,"supervisor_upgrade":false,"supervisor_backup":false,"ha_host_reboot":false}}\n' "$old_id" "$new_id" "$backup_hash" | tee "$output/result.json"
+printf '{"ok":true,"old_image_id":"%s","new_image_id":"%s","pre_upgrade_archive_sha256":"%s","coverage":{"old_to_new_upgrade":true,"existing_admin_preserved":true,"pre_upgrade_rollback":true,"records_files_sessions_preserved":true,"one_way_notice_logged":%s,"real_model_auth":false,"supervisor_upgrade":false,"supervisor_backup":false,"ha_host_reboot":false}}\n' "$old_id" "$new_id" "$backup_hash" "$notice_logged" | tee "$output/result.json"
