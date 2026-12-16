@@ -3,11 +3,12 @@ import { copyFile, mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
+const SOURCE_VERSION = "0.1.207";
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(process.argv[2] ?? "");
-if (!process.argv[2]) throw new Error("usage: node transform.mjs /path/to/OpenMausBot-0.1.169");
+if (!process.argv[2]) throw new Error(`usage: node transform.mjs /path/to/OpenMausBot-${SOURCE_VERSION}`);
 const pkg = JSON.parse(await readFile(resolve(root, "package.json"), "utf8"));
-if (pkg.name !== "openmausbot" || pkg.version !== "0.1.169") throw new Error(`expected openmausbot 0.1.169, got ${pkg.name} ${pkg.version}`);
+if (pkg.name !== "openmausbot" || pkg.version !== SOURCE_VERSION) throw new Error(`expected openmausbot ${SOURCE_VERSION}, got ${pkg.name} ${pkg.version}`);
 
 async function replace(file, edits) {
   const path = resolve(root, file);
@@ -34,22 +35,27 @@ await replace("index.html", [
   ['src="/src/main.tsx"', 'src="./src/main.tsx"'],
 ]);
 await replace("rail.html", [['src="/src/rail.tsx"', 'src="./src/rail.tsx"']]);
+await replace("point.html", [['src="/src/point.tsx"', 'src="./src/point.tsx"']]);
 await replace("public/manifest.webmanifest", [
   ['"start_url": "/"', '"start_url": "."'],
   ['"scope": "/"', '"scope": "."'],
   ['"src": "/', '"src": "./', 2],
 ]);
 await replace("src/main.tsx", [
-  ['import { StrictMode } from "react";\n', 'import "./lib/ingress-runtime";\nimport { appPath, routePath } from "./lib/ingress-runtime";\nimport { StrictMode } from "react";\n'],
+  ['import { StrictMode } from "react";\n', 'import "./lib/ingress-runtime";\nimport { routePath } from "./lib/ingress-runtime";\nimport { StrictMode } from "react";\n'],
   ['PAGES_WITHOUT_THE_APP.has(location.pathname)', 'PAGES_WITHOUT_THE_APP.has(routePath())'],
-  ['fetch("/.well-known/openmausbot/environment")', 'fetch(appPath("/.well-known/openmausbot/environment"))'],
   ['if (location.pathname === "/home"', 'if (routePath() === "/home"'],
   ['if (location.pathname === "/pair")', 'if (routePath() === "/pair")'],
   ['if (location.pathname === "/desktop-viewer")', 'if (routePath() === "/desktop-viewer")'],
+  ['if (location.pathname === "/local-app")', 'if (routePath() === "/local-app")'],
 ]);
-await replace("src/rail.tsx", [
-  ['import { StrictMode } from "react";\n', 'import "./lib/ingress-runtime";\nimport { StrictMode } from "react";\n'],
-]);
+// Opened anywhere but in the desktop app, these two pages send the person to the app itself.
+for (const file of ["src/rail.tsx", "src/point.tsx"]) {
+  await replace(file, [
+    ['import { StrictMode } from "react";\n', 'import "./lib/ingress-runtime";\nimport { appRoute } from "./lib/ingress-runtime";\nimport { StrictMode } from "react";\n'],
+    ['location.replace(`/${location.search}${location.hash}`)', 'location.replace(appRoute(`/${location.search}${location.hash}`))'],
+  ]);
+}
 // React can assign image.src directly, bypassing setAttribute in the adapter.
 for (const file of ["src/components/settings/SettingsNav.tsx", "src/components/AboutDialog.tsx"]) {
   await replace(file, [
@@ -63,7 +69,8 @@ await replace("src/lib/brand.ts", [
 ]);
 await replace("src/pair/PairPage.tsx", [
   ['import { productName } from "../lib/brand";\n', 'import { productName } from "../lib/brand";\nimport { appRoute } from "../lib/ingress-runtime";\n'],
-  ['location.replace(pairedDestination(location.search))', 'location.replace(appRoute(pairedDestination(location.search)))', 3],
+  ['const next = pairedDestination(location.search);', 'const next = appRoute(pairedDestination(location.search));'],
+  ['location.replace(pairedDestination(location.search))', 'location.replace(appRoute(pairedDestination(location.search)))'],
   ['<a href="/" className="text-accent underline">', '<a href={appRoute("/")} className="text-accent underline">'],
 ]);
 await replace("src/components/remote-desktop-panel.tsx", [
@@ -72,7 +79,7 @@ await replace("src/components/remote-desktop-panel.tsx", [
 ]);
 await replace("src/components/WorkspaceBackupSettings.tsx", [
   ['import { intlLocale, t } from "@/lib/i18n";\n', 'import { intlLocale, t } from "@/lib/i18n";\nimport { appUrl } from "@/lib/ingress-runtime";\n'],
-  ['link.href = url;\n    link.download = result.filename;', 'link.href = String(appUrl(url));\n    link.download = result.filename;'],
+  ['link.href = downloadPath(job.id);', 'link.href = String(appUrl(downloadPath(job.id)));'],
 ]);
 await replace("src/components/browser/StreamSurface.tsx", [
   ['import { t } from "@/lib/i18n";\n', 'import { t } from "@/lib/i18n";\nimport { appUrl } from "@/lib/ingress-runtime";\n'],

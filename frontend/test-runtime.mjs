@@ -1,12 +1,26 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-const calls = { fetch: [], ws: [], event: [], attrs: [] };
+const calls = { fetch: [], ws: [], event: [], attrs: [], props: [], audio: [], open: [] };
 globalThis.location = { pathname: "/api/hassio_ingress/Token_123/pair/continue", origin: "https://ha.example", protocol: "https:", host: "ha.example" };
 globalThis.fetch = async (input) => { calls.fetch.push(input); return new Response("{}"); };
 globalThis.Element = class { setAttribute(name, value) { calls.attrs.push([String(name), String(value)]); } };
 globalThis.EventSource = class { constructor(url) { calls.event.push(String(url)); } };
 globalThis.WebSocket = class { static OPEN = 1; constructor(url) { calls.ws.push(String(url)); } };
+// A browser defines each URL property as an accessor on the prototype of the interface that owns it.
+const accessor = (owner, name) => Object.defineProperty(owner.prototype, name, {
+  configurable: true, enumerable: true, get: () => "", set(value) { calls.props.push([this.constructor.name, name, String(value)]); },
+});
+globalThis.HTMLAnchorElement = class HTMLAnchorElement {};
+globalThis.HTMLImageElement = class HTMLImageElement {};
+globalThis.HTMLMediaElement = class HTMLMediaElement {};
+globalThis.HTMLVideoElement = class HTMLVideoElement extends globalThis.HTMLMediaElement {};
+accessor(globalThis.HTMLAnchorElement, "href");
+accessor(globalThis.HTMLImageElement, "src");
+accessor(globalThis.HTMLMediaElement, "src");
+accessor(globalThis.HTMLVideoElement, "poster");
+globalThis.Audio = class Audio { constructor(src) { calls.audio.push(src === undefined ? "none" : String(src)); } };
+globalThis.open = (...args) => { calls.open.push(args.map((arg) => (arg === undefined ? "none" : String(arg)))); return null; };
 
 const runtime = await import("./runtime/ingress-runtime.ts");
 const prefix = "/api/hassio_ingress/Token_123";
@@ -104,9 +118,63 @@ test("SSE and root-relative or full same-origin WebSockets use the prefix", () =
   ]);
 });
 
+test("URL properties, Audio and window.open scope the same paths as setAttribute", () => {
+  const link = new HTMLAnchorElement(), image = new HTMLImageElement(), video = new HTMLVideoElement();
+  link.href = "/api/workspace-backup/download/backup-1";
+  link.href = new URL("https://ha.example/api/files/a.csv");
+  link.href = "https://outside.example/api/files/a.csv";
+  image.src = "/api/bots/scout/attachments/a.png";
+  video.src = "/api/media/clip.mp4";
+  video.poster = "/api/media/clip.jpg";
+  image.src = "blob:https://ha.example/1f2e";
+  assert.deepEqual(calls.props, [
+    ["HTMLAnchorElement", "href", `${prefix}/api/workspace-backup/download/backup-1`],
+    ["HTMLAnchorElement", "href", `https://ha.example${prefix}/api/files/a.csv`],
+    ["HTMLAnchorElement", "href", "https://outside.example/api/files/a.csv"],
+    ["HTMLImageElement", "src", `${prefix}/api/bots/scout/attachments/a.png`],
+    ["HTMLVideoElement", "src", `${prefix}/api/media/clip.mp4`],
+    ["HTMLVideoElement", "poster", `${prefix}/api/media/clip.jpg`],
+    ["HTMLImageElement", "src", "blob:https://ha.example/1f2e"],
+  ]);
+  new Audio("/api/tts/reply.mp3"); new Audio("https://voices.example/preview.mp3"); new Audio();
+  assert.deepEqual(calls.audio, [`${prefix}/api/tts/reply.mp3`, "https://voices.example/preview.mp3", "none"]);
+  assert.ok(new Audio("/x") instanceof globalThis.Audio.prototype.constructor);
+  open("/vps-viewer/session-1", "_blank", "noopener"); open("", "_blank"); open("https://outside.example/", "_blank"); open();
+  assert.deepEqual(calls.open, [[`${prefix}/vps-viewer/session-1`, "_blank", "noopener"], ["", "_blank", "none"], ["https://outside.example/", "_blank", "none"], ["none", "none", "none"]]);
+});
+
 test("direct mode helpers are identity operations", () => {
   location.pathname = "/pair/continue";
   assert.equal(runtime.appPath("/api/config"), "/api/config");
   assert.equal(runtime.appRoute("/pair"), "/pair");
   assert.equal(runtime.routePath(), "/pair/continue");
+});
+
+test("outside Ingress the page's own functions are left alone", async () => {
+  const href = Object.getOwnPropertyDescriptor(HTMLAnchorElement.prototype, "href").set;
+  const before = [globalThis.fetch, globalThis.open, globalThis.Audio, globalThis.WebSocket, globalThis.EventSource, Element.prototype.setAttribute];
+  location.pathname = "/pair";
+  await import("./runtime/ingress-runtime.ts?direct");
+  assert.deepEqual([globalThis.fetch, globalThis.open, globalThis.Audio, globalThis.WebSocket, globalThis.EventSource, Element.prototype.setAttribute], before);
+  assert.equal(Object.getOwnPropertyDescriptor(HTMLAnchorElement.prototype, "href").set, href);
+});
+
+test("without a page, or with a location that has no path, as in the tests of the patched source, the helpers throw nothing and change nothing", async () => {
+  const page = globalThis.location;
+  try {
+    for (const [name, stub] of [["nopage", undefined], ["nopath", { href: "http://localhost/", search: "" }]]) {
+      if (stub) globalThis.location = stub;
+      else delete globalThis.location;
+      const bare = await import(`./runtime/ingress-runtime.ts?${name}`);
+      const url = new URL("https://outside.example/a");
+      assert.deepEqual(
+        [bare.ingressPrefix(), bare.appPath("/api/config"), bare.appRoute("/pair"), bare.appUrl("/api/config"), bare.appUrl("https://outside.example/a")],
+        ["", "/api/config", "/pair", "/api/config", "https://outside.example/a"],
+        name,
+      );
+      assert.equal(bare.appUrl(url), url, name);
+    }
+  } finally {
+    globalThis.location = page;
+  }
 });
