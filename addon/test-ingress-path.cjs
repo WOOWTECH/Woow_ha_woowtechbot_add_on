@@ -64,12 +64,30 @@ test('replace only the exact known upstream framing policy on known SPA document
 
   for (const changed of [
     { ...frame, path: '/download' }, { ...frame, path: '/other-app' },
-    { ...frame, status: 404 }, { ...frame, method: 'POST' },
+    { ...frame, status: 404 }, { ...frame, status: 301 }, { ...frame, status: 206 }, { ...frame, method: 'POST' },
   ]) assert.deepEqual(rewriteHeaders(upstream, '/api/hassio_ingress/t', changed), upstream);
   for (const headers of [
     { ...upstream, 'content-type': 'application/octet-stream' },
     { ...upstream, 'content-security-policy': "default-src 'self'; frame-ancestors 'none'" },
     { ...upstream, 'content-security-policy': ["frame-ancestors 'none'", "default-src 'self'"] },
     { ...upstream, 'x-frame-options': 'SAMEORIGIN' },
+  ]) assert.deepEqual(rewriteHeaders(headers, '/api/hassio_ingress/t', frame), headers);
+});
+
+test('give the answer to a page revalidation the same framing policy as the page', () => {
+  const { 'content-type': _type, ...untyped } = { 'content-type': 'text/html', 'content-security-policy': "frame-ancestors 'none'", 'x-frame-options': 'DENY', etag: 'W/"1-2"' };
+  const revalidation = { origin: 'https://ha.example.test', method: 'GET', path: '/', status: 304 };
+  for (const headers of [{ ...untyped, 'content-type': 'text/html' }, untyped]) {
+    const result = rewriteHeaders(headers, '/api/hassio_ingress/t', revalidation);
+    assert.equal(result['content-security-policy'], 'frame-ancestors https://ha.example.test');
+    assert.equal(result['x-frame-options'], undefined);
+    assert.equal(result.etag, 'W/"1-2"');
+  }
+  for (const [headers, frame] of [
+    [{ ...untyped, 'content-type': 'application/octet-stream' }, revalidation],
+    [untyped, { ...revalidation, path: '/download' }],
+    [untyped, { ...revalidation, method: 'POST' }],
+    [{ ...untyped, 'x-frame-options': 'SAMEORIGIN' }, revalidation],
+    [untyped, { ...revalidation, status: 200 }],
   ]) assert.deepEqual(rewriteHeaders(headers, '/api/hassio_ingress/t', frame), headers);
 });

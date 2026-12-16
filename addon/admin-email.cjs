@@ -130,7 +130,7 @@ function parseConfig(state) {
   if (!object(config)) throw new SeedError('CONFIG');
   if (Object.hasOwn(config, 'signIn')) {
     if (!object(config.signIn)) throw new SeedError('CONFIG');
-    // Upstream b832de78 server/config.ts: optional string arrays, not env-style lists.
+    // Upstream server/config.ts (signIn): optional string arrays of at most these lengths, not env-style lists.
     for (const [list, max] of [['admins', 500], ['members', 5000]]) {
       if (!Object.hasOwn(config.signIn, list)) continue;
       const value = config.signIn[list];
