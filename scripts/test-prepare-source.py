@@ -52,7 +52,7 @@ class PrepareSource(unittest.TestCase):
         self.files = {
             "package.json": json.dumps({"name": "upstream", "version": "9.9.9"}),
             "LICENSE": "Apache License\n", "NOTICE": "Upstream notice\n", "third_party/a/LICENSE": "MIT\n",
-            "Dockerfile": DOCKERFILE, ".dockerignore": "node_modules\nthird_party\nlogs\n",
+            "Dockerfile": DOCKERFILE, ".dockerignore": "node_modules\nthird_party\nsrc/locales/source-hashes.json\nlogs\n",
             "src/hello.txt": "hello\n", "src/other.txt": "other\n", "enterprise/secret.txt": "closed\n", "enterprise-notes.txt": "kept\n",
         }
         for name, text in self.files.items():
@@ -182,6 +182,19 @@ class PrepareSource(unittest.TestCase):
             name = self.patch(f"0001-{path.replace('/', '-')}.patch", **{path: text})
             self.refused("changed LICENSE, NOTICE or third_party", self.series(name))
             (self.root / "patches" / name).unlink()
+
+    def test_port_listing_includes_executable_bits_and_contents(self):
+        listing = subprocess.check_output(["git", "ls-tree", "-rz", self.commit], cwd=self.repo)
+        expected = hashlib.sha256(listing).hexdigest()
+        files = Path(self.scratch.name) / "listing"
+        for name, text in self.files.items():
+            write(files / name, text)
+        self.assertEqual(self.module.listing_digest(files), expected)
+        (files / "Dockerfile").chmod(0o755)
+        self.assertNotEqual(self.module.listing_digest(files), expected)
+        (files / "Dockerfile").chmod(0o644)
+        write(files / "Dockerfile", "changed")
+        self.assertNotEqual(self.module.listing_digest(files), expected)
 
     def test_the_pinned_revision_must_be_the_version_the_lock_names(self):
         lock = json.loads((self.root / "source.lock.json").read_text())

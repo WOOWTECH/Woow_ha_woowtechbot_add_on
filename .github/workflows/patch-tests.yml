@@ -9,6 +9,7 @@ on:
   pull_request:
     paths:
       - "patches/**"
+      - "branding/**"
       - "frontend/**"
       - "scripts/prepare-source.py"
       - "scripts/patch-test-files.py"
@@ -18,6 +19,7 @@ on:
     branches: [main]
     paths:
       - "patches/**"
+      - "branding/**"
       - "frontend/**"
       - "scripts/prepare-source.py"
       - "scripts/patch-test-files.py"
@@ -50,6 +52,8 @@ jobs:
           python3 scripts/prepare-source.py --repo .build/unmodified
       - name: Pick the tests the patches add or change
         run: python3 scripts/patch-test-files.py --source .build/upstream --write "$RUNNER_TEMP/tests"
+      - name: Keep a clean copy for the image branding check
+        run: cp -a .build/upstream "$RUNNER_TEMP/rebrand-check"
       - name: Make the prepared source a Git checkout
         working-directory: .build/upstream
         # Upstream's source-scanning tests list its files with git ls-files.
@@ -68,6 +72,17 @@ jobs:
           # The PDF previews read with it; the add-on image brings its own.
           sudo apt-get update -qq
           sudo apt-get install -y -qq --no-install-recommends poppler-utils
+      - name: Verify the full image rebrand with the locked dependencies
+        run: |
+          set -euo pipefail
+          check="$RUNNER_TEMP/rebrand-check"
+          ln -s "$PWD/.build/upstream/node_modules" "$check/node_modules"
+          sh "$check/.woowtechbot/rebrand.sh" "$check"
+          node branding/scan-brand.mjs "$check" --expect-clean
+          node "$check/scripts/generate-locale.mjs" --check
+          for icon in app-icon.svg app-icon-192.png app-icon-512.png apple-touch-icon.png; do
+            cmp "branding/assets/$icon" "$check/public/$icon"
+          done
       - name: Test the chat state, with the order live rows reach it
         working-directory: .build/upstream
         run: pnpm exec vitest run src/state --maxWorkers=1 --no-file-parallelism

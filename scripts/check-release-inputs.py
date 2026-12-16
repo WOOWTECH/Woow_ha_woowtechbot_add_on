@@ -9,11 +9,13 @@ import re
 DOCKER_ARCH = {'amd64': 'amd64', 'aarch64': 'arm64'}
 
 
-def check(root, image=None, arch='amd64'):
+def check(root, image=None, arch='amd64', *, for_publish=False):
     lock = json.loads((root / 'source.lock.json').read_text())
     version = lock['version']
-    if not isinstance(version, str) or not re.fullmatch(r'\d+\.\d+\.\d+(?:-rc\.\d+)?', version):
+    if not isinstance(version, str) or not re.fullmatch(r'\d+\.\d+\.\d+(?:-rc\.\d+|-dev\.207)?', version):
         raise ValueError('unsupported release version')
+    if for_publish and '-dev.' in version:
+        raise ValueError('development builds are local only')
     # This repository uses one quoted, top-level manifest version. Do not add a
     # YAML dependency to the offline build just to compare that scalar.
     config = (root / 'config.yaml').read_text()
@@ -48,9 +50,10 @@ if __name__ == '__main__':
     parser.add_argument('--image-inspect', type=Path)
     parser.add_argument('--arch', choices=sorted(DOCKER_ARCH), default='amd64',
                         help='Home Assistant architecture the inspected image was built for')
+    parser.add_argument('--for-publish', action='store_true', help='require an eligible image or Store release')
     args = parser.parse_args()
     try:
         image = json.loads(args.image_inspect.read_text()) if args.image_inspect else None
-        print(check(args.root, image, args.arch))
+        print(check(args.root, image, args.arch, for_publish=args.for_publish))
     except (ValueError, KeyError, TypeError) as error:
         parser.exit(1, f'release inputs: {error}\n')

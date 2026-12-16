@@ -14,29 +14,15 @@ from pathlib import Path, PurePosixPath
 
 ROOT = Path(__file__).resolve().parents[1]
 
-# The patch series: the order it is applied in, with the SHA-256 of each file. The PaaS image and the Podman edition build
-# from these same bytes, so a patch changes here only together with the other two. `--pin` writes the digests of the files
-# in patches/ into this list; review the diff it leaves.
+# Apply in this order. --pin refreshes the patch digests, while the lock
+# independently verifies the complete port before HA-specific transformations.
 # series:begin
 SERIES = (
-    ("0001-no-usage-data.patch", None),
-    ("0002-update-check-managed.patch", None),
-    ("0005-signin-relay.patch", None),
-    ("0006-brand-code.patch", None),
-    ("0007-about-attribution.patch", None),
-    ("0009-output-limit.patch", None),
-    ("0010-download-file-attachments.patch", None),
-    ("0011-document-read.patch", None),
-    ("0016-promotions-off.patch", None),
-    ("0018-android-push.patch", None),
-    ("0019-bubble-helmet-avatar.patch", None),
-    ("0020-zh-tw-translations.patch", None),
-    ("0022-audio-download-mimes.patch", None),
-    ("0023-file-generation.patch", None),
-    ("0024-file-delivery.patch", None),
-    ("0032-rich-file-generation-and-previews.patch", None),
-    ("0035-attachment-live-ordering.patch", None),
-    ("0036-maintenance-hold.patch", None),
+    ("0006-brand-code.patch", "74b29eb7c0d300b341d8cf780a7b4d9af6540f809e0089eb3b2ca72e1822bdbc"),
+    ("0007-about-attribution.patch", "c75655a5a3ea1e632543c79de6e7b985b467a0d04f49a4582039d4e0ed67e4e0"),
+    ("0020-zh-tw-translations.patch", "bb3ab298e22db98d4568b17ff77bda1cf5554cc663a1c8bf6064ae3c11dc98e3"),
+    ("0021-207-integration.patch", "41c5c846652deca5eb97dea32d87412f0f6c8ac0ab4fce6adfcf95267f0b88bc"),
+    ("0032-rich-file-generation-and-previews.patch", "b08b2423eaef77a99aa202b273a001db891a4c3aeb8873b1f700ba98fe1f1f50"),
 )
 # series:end
 
@@ -76,12 +62,27 @@ def tree_digest(directory):
     return digest.hexdigest()
 
 
+def listing_digest(context):
+    """SHA-256 of git ls-tree -rz, reconstructed without an index or Git writes."""
+    digest = hashlib.sha256()
+    for path in sorted(context.rglob("*"), key=lambda p: os.fsencode(p.relative_to(context))):
+        if path.is_symlink():
+            raise RuntimeError(f"unexpected link in source: {path}")
+        if path.is_dir():
+            continue
+        data = path.read_bytes()
+        mode = b"100755" if path.stat().st_mode & 0o111 else b"100644"
+        oid = hashlib.sha1(b"blob %d\0" % len(data) + data).hexdigest().encode()
+        digest.update(mode + b" blob " + oid + b"\t" + os.fsencode(path.relative_to(context)) + b"\0")
+    return digest.hexdigest()
+
+
 def export_source(repo, commit, context):
     """The commit's files without enterprise/, from an archive that holds nothing but files and directories."""
     with tempfile.TemporaryDirectory(prefix="woowtechbot-archive-", dir=context.parent) as scratch:
         archive_path = Path(scratch) / "source.tar"
         with archive_path.open("wb") as archive:
-            subprocess.run(["git", "-C", str(repo), "archive", commit], stdout=archive, check=True)
+            subprocess.run(["git", "-C", str(repo), "archive", commit, "--", ".", ":(top,exclude)enterprise"], stdout=archive, check=True)
         with tarfile.open(archive_path) as archive:
             members = [m for m in archive.getmembers() if m.name.split("/")[0] != "enterprise"]
             for member in members:
@@ -153,8 +154,9 @@ def edit_dockerfile(context, lock):
     # The licence texts of the bundled third-party software travel in the image (OSS_STAGE), so the build must be sent them.
     ignore = context / ".dockerignore"
     lines = ignore.read_text().splitlines(keepends=True)
-    kept = [line for line in lines if line.strip() != "third_party"]
-    if len(kept) != len(lines) - 1:
+    # rebrand.mjs rewrites the translation hashes before the server build.
+    kept = [line for line in lines if line.strip() not in {"third_party", "src/locales/source-hashes.json"}]
+    if [line.strip() for line in lines].count("third_party") != 1:
         raise RuntimeError("upstream .dockerignore changed; review how third_party reaches the build")
     ignore.write_text("".join(kept))
 
@@ -195,6 +197,11 @@ def prepare(repo, output, root=ROOT, series=None):
             raise RuntimeError("upstream has no third_party folder; the image's licence texts need one")
         third_party = tree_digest(context / "third_party")
         apply_series(context, root / "patches", series)
+        if "port_commit" in lock:
+            actual = listing_digest(context)
+            if actual != lock["port_listing_sha256"]:
+                raise RuntimeError(f"patched files differ from port {lock['port_commit']} (listing SHA-256 {actual})")
+            print("Verified patched OSS tree against", lock["port_commit"])
         transform_frontend(context, root)
         # What the image carries as licence texts is what upstream ships, whatever the patches and the page transformation did.
         if {name: file_digest(context / name) for name in notices} != notices or tree_digest(context / "third_party") != third_party:

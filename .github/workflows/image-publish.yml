@@ -59,7 +59,7 @@ jobs:
           TAG: ${{ inputs.tag }}
         run: |
           set -euo pipefail
-          version=$(python3 scripts/check-release-inputs.py --arch "$ARCH")
+          version=$(python3 scripts/check-release-inputs.py --for-publish --arch "$ARCH")
           escaped=${version//./\\.}
           case "$VARIANT" in
             full) test_re="^${escaped}-test\\.[0-9]+$"; release_allowed=1 ;;
