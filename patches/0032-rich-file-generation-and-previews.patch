@@ -10857,6 +10857,36 @@ index c1f7754600545f10d63eab9d714c52bbd0f6eb61..62b4a1b639cc073e72a5a56a19a259d6
      if (given.fillEmpty === true) {
        const { profile, filled } = deps.seed(session, patch);
        if (filled.length) deps.changed();
+diff --git a/server/routes/threads-attachment-download.test.ts b/server/routes/threads-attachment-download.test.ts
+index 2a7595131b8481c9059b782c9990ab586b5a4d51..a20e4a78a17ba5689eddf6158e2da9b97161cff4 100644
+--- a/server/routes/threads-attachment-download.test.ts
++++ b/server/routes/threads-attachment-download.test.ts
+@@ -88,7 +88,24 @@ describe("GET /api/attachments/<name>", () => {
+     expect((await fetch(`${base}/api/attachments/${name}`, { headers: { range: `bytes=${BYTES.length}-` } })).status).toBe(416);
+   });
+ 
+-  it.each(["page.html", "image.svg", "tool.exe", "app.js", "photo.jpeg"])("does not serve a stored %s", async (name) => {
++  it.each(["page.html", "page.htm", "image.svg"])("delivers %s only as an inert download, even with a range request", async (name) => {
++    const bytes = Buffer.from("<script>bad()</script>");
++    writeFileSync(join(ATTACHMENTS_DIR, name), bytes);
++    const url = `${await serve()}/api/attachments/${name}`;
++    for (const init of [undefined, { headers: { range: "bytes=0-3" } }]) {
++      const response = await fetch(url, init);
++      expect(response.status).toBe(200);
++      expect(response.headers.get("content-type")).toBe("application/octet-stream");
++      expect(response.headers.get("content-disposition")).toMatch(/^attachment;/i);
++      expect(response.headers.get("content-security-policy")).toBe("sandbox; default-src 'none'");
++      expect(response.headers.get("x-content-type-options")).toBe("nosniff");
++      expect(response.headers.get("cache-control")).toBe("private, no-store");
++      expect(response.headers.has("content-range")).toBe(false);
++      expect(Buffer.from(await response.arrayBuffer())).toEqual(bytes);
++    }
++  });
++
++  it.each(["tool.exe", "app.js", "photo.jpeg"])("does not serve a stored %s", async (name) => {
+     writeFileSync(join(ATTACHMENTS_DIR, name), "<script>bad()</script>");
+     const response = await fetch(`${await serve()}/api/attachments/${name}`);
+     expect(response.status).toBe(404);
 diff --git a/server/routes/threads.ts b/server/routes/threads.ts
 index 47956dbcd0ae333b44d1bd65a09d7f175aa6f8b8..f77a5b533748d481d2b1ff4952c8ed39a3aa68cb 100644
 --- a/server/routes/threads.ts
@@ -12030,6 +12060,35 @@ index 0000000000000000000000000000000000000000..33229f99572a4841f71000d903b91d99
 +          </>}
 +  </div>;
 +}
+diff --git a/src/components/MausBotWelcome.test.ts b/src/components/MausBotWelcome.test.ts
+index bd592d81b8b5f0fc869d2001a633d44d0ec43efb..396e8b77194157a52749ce2e2c01688c270b4320 100644
+--- a/src/components/MausBotWelcome.test.ts
++++ b/src/components/MausBotWelcome.test.ts
+@@ -36,9 +36,9 @@ describe("MausBot's first-launch welcome", () => {
+     expect(welcomePatch(maus, { ...draftOf(maus), mascotBody: "star" }, false)).toEqual({ mascotBody: "star", welcomed: true, sidebarHidden: true });
+   });
+ 
+-  it("saves an empty name as MausBot and caps a long one at the bot-name limit", () => {
++  it("saves an empty name as woowtechbot and caps a long one at the bot-name limit", () => {
+     const jarvis = { ...maus, name: "Jarvis" };
+-    expect(welcomePatch(jarvis, { ...draftOf(jarvis), name: "   " }, true).name).toBe("MausBot");
++    expect(welcomePatch(jarvis, { ...draftOf(jarvis), name: "   " }, true).name).toBe("woowtechbot");
+     expect(welcomeName("x".repeat(300))).toHaveLength(100);
+     expect(welcomeName("  Ada ")).toBe("Ada");
+   });
+diff --git a/src/components/RoutineScheduleNote.build.dom.test.ts b/src/components/RoutineScheduleNote.build.dom.test.ts
+index 1a63b3439a7b02fa027bcd10b9bac831ca22ba92..4c5f8103c4ac43f4ee206c38675d0b2458e1cdf0 100644
+--- a/src/components/RoutineScheduleNote.build.dom.test.ts
++++ b/src/components/RoutineScheduleNote.build.dom.test.ts
+@@ -39,7 +39,7 @@ it("offers Add a Cloud outside a production build to someone who may buy", async
+ it("says where the routine runs and offers nothing in a production build", async () => {
+   vi.stubEnv("MODE", "production");
+   await render();
+-  expect(note()!.textContent).toContain("Runs while MausBot is open on this computer");
++  expect(note()!.textContent).toContain("Runs while woowtechbot is open on this computer");
+   expect(note()!.textContent).not.toContain("add a Cloud");
+   expect(note()!.querySelector("button")).toBeNull();
+   expect(note()!.dataset.routineScheduleNote).toBe("local");
 diff --git a/src/components/document-preview.test-fixtures.ts b/src/components/document-preview.test-fixtures.ts
 new file mode 100644
 index 0000000000000000000000000000000000000000..0048545f66b12c09e5934ffc85c520bf9164a0c9

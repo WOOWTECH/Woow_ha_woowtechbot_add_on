@@ -22,7 +22,7 @@ SERIES = (
     ("0007-about-attribution.patch", "c75655a5a3ea1e632543c79de6e7b985b467a0d04f49a4582039d4e0ed67e4e0"),
     ("0020-zh-tw-translations.patch", "bb3ab298e22db98d4568b17ff77bda1cf5554cc663a1c8bf6064ae3c11dc98e3"),
     ("0021-207-integration.patch", "41c5c846652deca5eb97dea32d87412f0f6c8ac0ab4fce6adfcf95267f0b88bc"),
-    ("0032-rich-file-generation-and-previews.patch", "b08b2423eaef77a99aa202b273a001db891a4c3aeb8873b1f700ba98fe1f1f50"),
+    ("0032-rich-file-generation-and-previews.patch", "0d3a2579620ef1fdc24dcf8ec748e00cf4b6dc2e9f5f6484bab59a986ffde006"),
 )
 # series:end
 
