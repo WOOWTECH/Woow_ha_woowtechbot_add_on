@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 import re
 import shutil
+import runpy
 
 
 def main():
@@ -19,6 +20,10 @@ def main():
     target = args.destination.absolute()
     if target.exists() or target.is_symlink():
         parser.error('destination must not already exist')
+    try:
+        runpy.run_path(str(root / 'scripts/check-release-inputs.py'))['check'](root)
+    except ValueError as exc:
+        parser.error(str(exc))
     lock = json.loads((root / 'source.lock.json').read_text())
     config = (root / 'config.yaml').read_text()
     if re.findall(r'^version: "([^"]+)"$', config, re.M) != [lock['version']]:
