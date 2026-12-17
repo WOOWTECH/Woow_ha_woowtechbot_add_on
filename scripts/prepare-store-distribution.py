@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 import re
 import shutil
+import runpy
 
 
 def main():
@@ -19,6 +20,10 @@ def main():
     target = args.destination.absolute()
     if target.exists() or target.is_symlink():
         parser.error('destination must not already exist')
+    try:
+        runpy.run_path(str(root / 'scripts/check-release-inputs.py'))['check'](root)
+    except ValueError as exc:
+        parser.error(str(exc))
     lock = json.loads((root / 'source.lock.json').read_text())
     config = (root / 'config.yaml').read_text()
     if re.findall(r'^version: "([^"]+)"$', config, re.M) != [lock['version']]:
@@ -46,7 +51,7 @@ def main():
         '請保留原安裝與備份，未完成遷移演練前不要刪除原安裝。\n')
     (addon / 'README.md').write_text(
         '# woowtechbot\n\n'
-        f'目前候選 {lock["version"]}，amd64（完整版）與 aarch64（Raspberry Pi 等 arm64 主機的精簡版），experimental。'
+        f'目前候選 {lock["version"]}，amd64（完整版）與 aarch64（Raspberry Pi 等 arm64 主機的精簡版）。'
         '提供 AI 團隊、Claude Code／Codex、OpenAI 相容模型與瀏覽器；amd64 另含完整文件工具，'
         'aarch64 精簡版不含文件／資料工具層（PDF／Office 讀寫、OCR、文件與影片產生）。'
         '模型訂閱／金鑰由使用者自行登入；CLI 存在不代表帳號有可用額度。\n\n'

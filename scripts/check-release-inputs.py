@@ -17,6 +17,10 @@ def check(root, image=None, arch='amd64'):
     # This repository uses one quoted, top-level manifest version. Do not add a
     # YAML dependency to the offline build just to compare that scalar.
     config = (root / 'config.yaml').read_text()
+    # Require one unambiguous top-level stage in the repository's scalar format.
+    stages = re.findall(r"""^(?:stage|'stage'|"stage")[ \t]*:[^\n]*""", config, re.M)
+    if stages != ['stage: stable']:
+        raise ValueError('config.yaml must set stage: stable exactly once')
     versions = re.findall(r'^version: "([^"]+)"\s*$', config, re.M)
     if versions != [version]:
         raise ValueError('config.yaml and source.lock.json versions disagree')

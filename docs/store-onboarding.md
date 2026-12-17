@@ -28,7 +28,7 @@
 | Store registry／目錄 | 沒有這個 repo，目錄 38 個項目、沒有 `woowtechbot` | 讀 `registry.json` 與 `catalog.json`【已驗證】 |
 | 主線 CI | `source-and-proxy` 在 `d07fef7` 成功（push 觸發） | 唯讀 API【已驗證】 |
 | Store 收不收這份內容 | 收。把本分支的 `git archive` 丟進 Store 的 `context_files`、`config_from_files`：333 個檔、封存檔 1.5 MB（上限 256 MiB）、展開 4.1 MB（上限 512 MiB），沒有連結或特殊檔，manifest 通過 | 本機實跑【已驗證】 |
-| `config.yaml` 的 `stage` | `experimental` | 本 repo。見 A3 |
+| `config.yaml` 的 `stage` | `stable` | 本 repo。見 A3 |
 
 `source_path` 是 `.`，所以 Store 會把整個 repo（上述 333 個檔，只略過 `.git`、`.github`、`.gitignore`、`repository.yaml` 等）複製進 Store 的 `woowtechbot/` 目錄。公開前的內部名稱清理，同時也決定了 Store repo 裡會有什麼。
 
@@ -59,11 +59,11 @@
 - 【已驗證】擁有者是 User（`gh api users/WOOWTECH`）、套件現況（API）。網址與按鈕名稱和 #55 的 `scripts/check-ghcr-write.py` 印出的訊息一致。
 - 【未驗證】我沒有用網頁開過這個設定頁。
 
-**A3　決定 `stage` 要不要改成 `stable`　【負責人專屬】**
+**A3　檢查商店階段標示**
 
-- `config.yaml` 現在是 `stage: experimental`。Store 有前例：它把 MCP 系列外掛從 `experimental` 改成 `stable`，理由是「商店不再顯示『實驗性』」（Store `README.md`、`SOURCES.md` 都這樣記）。Store 程式本身不看 `stage`（`addon_sync.py` 沒有任何 `stage` 判斷）【已驗證】。
-- 本 PR 不改（`config.yaml` 是產品檔，#54 也在改它）。要改就另開 PR，並且要在 D2 發 Release 之前合併，因為 Store 出貨的是 Release 那個 commit 的 `config.yaml`。
-- 【未驗證】Home Assistant 介面對 `experimental` 的實際呈現（開發者文件只說 `stage` 是 stable、experimental 或 deprecated）。
+- `config.yaml` 固定使用 `stage: stable`。執行 `python3 scripts/test-release-inputs.py` 核對原檔及產出的安裝說明。
+- 商店會同步 Release 提交的設定。上架後請在 Home Assistant 重新載入商店並核對版本與標示。
+- 雙架構映像及正式 Release 的檢查仍須完成。
 
 **A4　公開前決定：歷史與文字要不要處理　【負責人專屬】（編輯 PR／Release 文字可由代理做，需先同意）**
 
@@ -276,5 +276,5 @@ gh api repos/WOOWTECH/Woow_HA_App_Store/contents/.addon-sync/catalog.json -H "Ac
 - 套件設定頁（A2）、可見度頁（B1）的實際畫面。
 - arm runner 的計費；完整映像的實際發布耗時。
 - 升版比對在這個完整映像上是否可行（A5；aarch64 完整版在 CI 約 6.85 GB，amd64 沒有記錄）。
-- Home Assistant 對 `stage: experimental` 的呈現（A3）。
+- 商店重新載入後的版本與階段標示（A3）。
 - ha-rebrand `sync-state.json` 的核對（D4）。

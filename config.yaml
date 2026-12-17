@@ -6,7 +6,7 @@ arch: [amd64, aarch64]
 image: ghcr.io/woowtech/{arch}-woowtechbot
 startup: application
 boot: auto
-stage: experimental
+stage: stable
 init: false
 backup: cold
 ingress: true

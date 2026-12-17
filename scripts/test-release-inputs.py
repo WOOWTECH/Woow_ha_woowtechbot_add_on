@@ -21,7 +21,34 @@ class ReleaseInputs(unittest.TestCase):
     def write(self, lock_arches, config_arches, version='0.1.7-rc.4'):
         (self.root / 'source.lock.json').write_text(json.dumps({'version': '0.1.7-rc.4', 'arch': lock_arches}))
         (self.root / 'config.yaml').write_text(
-            f'version: "{version}"\narch: [{", ".join(config_arches)}]\n')
+            f'version: "{version}"\narch: [{", ".join(config_arches)}]\nstage: stable\n')
+
+    def test_only_one_explicit_stable_stage(self):
+        manifest = self.root / 'config.yaml'
+        prefix = manifest.read_text().split('stage: stable')[0]
+        for bad in ('', 'stage: experimental', 'stage: deprecated', 'stage: beta',
+                    'stage: stable\nstage: experimental', 'stage: stable\nstage: stable',
+                    'stage: stable\n"stage": experimental', 'stage: stable\nstage : experimental'):
+            with self.subTest(stage=bad):
+                manifest.write_text(prefix + bad + '\n')
+                with self.assertRaisesRegex(ValueError, 'stage'):
+                    release.check(self.root)
+
+    def test_store_metadata(self):
+        import subprocess
+        import sys
+        root = Path(__file__).resolve().parents[1]
+        target = self.root / 'store'
+        subprocess.run([sys.executable, str(root / 'scripts/prepare-store-distribution.py'),
+                        '--destination', str(target), '--repository-url',
+                        'https://github.com/WOOWTECH/Woow_ha_woowtechbot_add_on'],
+                       check=True, stdout=subprocess.DEVNULL)
+        config = (target / 'woowtechbot/config.yaml').read_text()
+        self.assertEqual(config, (root / 'config.yaml').read_text())
+        self.assertIn('stage: stable', config.splitlines())
+        for rel in ('README.md', 'woowtechbot/README.md', 'woowtechbot/DOCS.md'):
+            with self.subTest(file=rel):
+                self.assertNotRegex((target / rel).read_text(), '(?i)experimental|實驗性|实验性')
 
     def test_matching_version(self):
         self.assertEqual(release.check(self.root, self.image), '0.1.7-rc.4')

@@ -42,7 +42,7 @@ tag 與目前 main 的差異只在 `CHANGES.md`、`README.md`、`docs/acceptance
 
 Supervisor 使用 `**/config.*` 探索，排除 hidden／rootfs，並加上 repository slug 前綴。因此根目錄 `repository.yaml`／`config.yaml` 可探索，並非結構 blocker；11/22 後續已在 Supervisor 實際新增獨立測試商店，明確回 `build=false`。來源：[Supervisor store/data.py](https://github.com/home-assistant/supervisor/blob/main/supervisor/store/data.py)、[官方配置參考](https://contributors.home-assistant.io/apps/reference/configuration/)。
 
-- config／source lock 版本一致、amd64，image 使用無 tag 的 `{arch}` 模板，Supervisor 以 version 加 tag。現況仍為 `experimental`／rc，是否正式發布由主線決定。
+- config 與 source lock 的版本及架構必須一致。image 使用無 tag 的 `{arch}` 模板，Supervisor 以 version 加 tag。商店設定採用 `stage: stable`，發布仍須核對雙架構映像及 Release。
 - LICENSE／NOTICE 與 enterprise 排除、`oss-server` build guard 存在；屬靜態控制，未重做映像驗證。三款 UI 字型 SHA-256 符合 lock，OFL 存在。
 - [qrcode-terminal 0.12.0 原包](https://registry.npmjs.org/qrcode-terminal/-/qrcode-terminal-0.12.0.tgz) 共 52,699 bytes，SHA-512 符合 vendor README，12 個保留檔逐位元一致；未執行套件程式。
 - SHA256SUMS 的 141 項格式與三個文字 lock mirror 通過。工具素材來源交付、完整授權清單未在本次完成；不推論已發布映像無法安裝或無權分發。
