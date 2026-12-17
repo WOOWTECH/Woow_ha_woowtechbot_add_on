@@ -24,6 +24,7 @@ SERIES = (
     ("0021-207-integration.patch", "41c5c846652deca5eb97dea32d87412f0f6c8ac0ab4fce6adfcf95267f0b88bc"),
     ("0032-rich-file-generation-and-previews.patch", "0d3a2579620ef1fdc24dcf8ec748e00cf4b6dc2e9f5f6484bab59a986ffde006"),
     ("0037-workspace-cli-temp.patch", "91a7fb6b388c1162204ca43fb8cd6dece2bd9d6282ac4def8ad59bf03c9317cc"),
+    ("0038-message-download-sandbox.patch", "0ca3f8330ea33f0152f567c5364fee33d5b2f5ab020474585fa3b6b7f24dfa8e"),
 )
 # series:end
 
