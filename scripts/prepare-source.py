@@ -23,6 +23,7 @@ SERIES = (
     ("0020-zh-tw-translations.patch", "bb3ab298e22db98d4568b17ff77bda1cf5554cc663a1c8bf6064ae3c11dc98e3"),
     ("0021-207-integration.patch", "41c5c846652deca5eb97dea32d87412f0f6c8ac0ab4fce6adfcf95267f0b88bc"),
     ("0032-rich-file-generation-and-previews.patch", "0d3a2579620ef1fdc24dcf8ec748e00cf4b6dc2e9f5f6484bab59a986ffde006"),
+    ("0037-workspace-cli-temp.patch", "91a7fb6b388c1162204ca43fb8cd6dece2bd9d6282ac4def8ad59bf03c9317cc"),
 )
 # series:end
 
@@ -243,6 +244,7 @@ def main(argv=None):
         elif args.repo is None:
             parser.error("--repo is required")
         else:
+            subprocess.run([sys.executable, "-B", str(ROOT / "scripts/check-core.py"), "ha"], check=True)
             prepare(args.repo, args.output)
     except (RuntimeError, subprocess.CalledProcessError) as error:
         sys.exit(f"prepare-source: {error}")

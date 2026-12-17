@@ -41,6 +41,10 @@ def check(root, image=None, arch='amd64', *, for_publish=False):
             raise ValueError('image architecture mismatch')
         if any(labels.get(key) != version for key in ('io.hass.version', 'org.opencontainers.image.version')):
             raise ValueError('HA and OCI image versions must both match the source')
+        if 'upstream_version' in lock:
+            import runpy
+            runpy.run_path(str(root / 'scripts/check-core.py'))['verify'](
+                labels, (root / 'core.lock.json').read_bytes())
     return version
 
 
