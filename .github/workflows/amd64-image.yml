@@ -81,3 +81,32 @@ jobs:
           version=$(python3 scripts/check-release-inputs.py --arch amd64)
           docker history --no-trunc=false --format '{{.Size}}\t{{.CreatedBy}}' "woowtechbot-candidate:${version}" | sort -hr | head -n 8 | cut -c1-160 || true
           df -h / | tail -n 1
+      - name: Restore an offline rc.33 backup after upgrading to 0.1.7
+        timeout-minutes: 15
+        env:
+          BASELINE: ghcr.io/woowtech/amd64-woowtechbot@sha256:1f7e44da76549f724b6469c33114bcb6928ff48cc8c8f9c0d713a7d83ccfc9d4
+          EXPECTED_OLD_IMAGE_ID: sha256:d66aa3d7733310f08fe351daf82e14e046a1a1c87bcf2f4ff16f4e230ac62dd5
+        run: |
+          set -euo pipefail
+          test "$(python3 scripts/check-release-inputs.py --for-publish --arch amd64)" = 0.1.7
+          docker pull "$BASELINE"
+          candidate=woowtechbot-candidate:0.1.7
+          EXPECTED_IMAGE_ID=$(docker image inspect -f '{{.Id}}' "$candidate")
+          export EXPECTED_IMAGE_ID
+          test "$EXPECTED_IMAGE_ID" != "$EXPECTED_OLD_IMAGE_ID"
+          out="$RUNNER_TEMP/restore-test"
+          bash scripts/test-candidate-upgrade.sh "$BASELINE" "$candidate" "$out"
+          sudo -n python3 - "$out" <<'PY'
+          from pathlib import Path
+          import json,sys
+          root=Path(sys.argv[1])
+          result=json.loads((root/'result.json').read_text())
+          rows=[json.loads(line) for line in (root/'phases.jsonl').read_text().splitlines()]
+          assert result['ok'] and result['coverage']['one_way_notice_logged']
+          assert all(row['ok'] for row in rows) and len(rows)==6
+          versions=[row['appVersion'].lstrip('v') for row in rows if 'appVersion' in row]
+          assert versions==['0.1.169','0.1.207','0.1.169'],versions
+          assert json.loads((root/'cleanup.json').read_text())['ok']
+          print('Cold restore verified',versions)
+          PY
+          df -h / | tail -n 1
