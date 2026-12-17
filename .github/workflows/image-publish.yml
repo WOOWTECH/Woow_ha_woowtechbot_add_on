@@ -59,7 +59,7 @@ jobs:
           TAG: ${{ inputs.tag }}
         run: |
           set -euo pipefail
-          version=$(python3 scripts/check-release-inputs.py --arch "$ARCH")
+          version=$(python3 scripts/check-release-inputs.py --for-publish --arch "$ARCH")
           escaped=${version//./\\.}
           case "$VARIANT" in
             full) test_re="^${escaped}-test\\.[0-9]+$"; release_allowed=1 ;;
@@ -147,8 +147,9 @@ jobs:
           target="${IMAGE_REPO}:${TAG}"
           printf '%s' "$REGISTRY_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
           # The source label links the package to this repository, which is what lets this workflow keep pushing to it.
-          printf 'FROM %s\nLABEL org.opencontainers.image.source="%s/%s"\n' "$source_image" "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" \
+          printf 'FROM %s\nLABEL org.opencontainers.image.source="%s/%s" org.opencontainers.image.revision="%s"\n' "$source_image" "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_SHA" \
             | docker build --tag "$target" -
+          test "$(docker inspect --type=image --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$target")" = "$GITHUB_SHA"
           docker push "$target"
           digest=$(docker inspect --format '{{index .RepoDigests 0}}' "$target")
           docker logout ghcr.io

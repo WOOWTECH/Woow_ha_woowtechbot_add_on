@@ -57,6 +57,16 @@ class ReleaseInputs(unittest.TestCase):
         self.image[0]['Architecture'] = 'arm64'
         self.assertEqual(release.check(self.root, self.image, 'aarch64'), '0.1.7-rc.4')
 
+    def test_development_version_cannot_publish(self):
+        self.assertEqual(release.check(self.root, for_publish=True), '0.1.7-rc.4')
+        for name in ('source.lock.json', 'config.yaml'):
+            path = self.root / name
+            path.write_text(path.read_text().replace('0.1.7-rc.4', '0.1.7-dev.207'))
+        for arch in ('amd64', 'aarch64'):
+            self.assertEqual(release.check(self.root, arch=arch), '0.1.7-dev.207')
+            with self.assertRaisesRegex(ValueError, 'local only'):
+                release.check(self.root, arch=arch, for_publish=True)
+
     def test_stale_manifest(self):
         self.write(['amd64', 'aarch64'], ['amd64', 'aarch64'], version='0.1.7-rc.3')
         with self.assertRaisesRegex(ValueError, 'disagree'):

@@ -49,8 +49,6 @@ BENIGN_HOME_NAMES = {
 # because they are pinned by digest or shared with the other editions. Clean them up together with
 # the other editions and their digests, then delete the entry here.
 ALLOWED = [
-    ('patches/0032-rich-file-generation-and-previews.patch', 'home-path',
-     'build-time path text inside a product patch shared byte for byte with the other editions'),
     ('branding/assets/src/render-icons.sh', 'machine-name',
      'comment in a product branding script pinned byte for byte to the PaaS image'),
 ]
@@ -123,11 +121,12 @@ def scan(root, allowed=(), benign=None, hosts=None):
 
 
 def run(root):
-    findings, used, scanned = scan(root, ALLOWED)
+    allowed = ALLOWED
+    findings, used, scanned = scan(root, allowed)
     problems = []
     for path, number, rule in findings:
         problems.append(f'{path}:{number}: {rule} (matched text not shown)')
-    for index, (pattern, rule, reason) in enumerate(ALLOWED):
+    for index, (pattern, rule, reason) in enumerate(allowed):
         if not reason.strip() or rule not in RULES:
             problems.append(f'allow-list entry {index} needs a known rule and a reason')
         elif index not in used:

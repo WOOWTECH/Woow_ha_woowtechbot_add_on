@@ -13,7 +13,7 @@ import re
 
 
 ROOT = Path(__file__).resolve().parents[1]
-VERSION = r"\d+\.\d+\.\d+(?:-rc\.\d+)?"
+VERSION = r"\d+\.\d+\.\d+(?:-rc\.\d+|-dev\.207)?"
 IMAGE = r"ghcr\.io/[a-z0-9][a-z0-9_.-]*/(?:[a-z0-9_.-]|\{arch\})+"
 # Home Assistant architecture names, in the order the manifest and the lock list them.
 # amd64 is the full image; aarch64 is the Lite image (no document/data tool layer).

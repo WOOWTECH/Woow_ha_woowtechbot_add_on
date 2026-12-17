@@ -21,6 +21,9 @@ case "$arch" in
   *) printf 'unsupported OMB_ARCH: %s (use amd64 or aarch64)\n' "$arch" >&2; exit 2 ;;
 esac
 source_dir="${OMB_BUILD_SOURCE:-$root/.build/upstream}"
+core_labels=()
+core_metadata=$(python3 -B "$root/scripts/check-core.py" ha --labels)
+while IFS= read -r label; do core_labels+=(--label "$label"); done <<< "$core_metadata"
 version=$(python3 scripts/check-release-inputs.py --arch "$arch")
 engines=$(python3 -c 'import json; print(json.load(open("source.lock.json"))["engines"])')
 node_base=$(python3 -c 'import json; print(json.load(open("source.lock.json"))["node_base"])')
@@ -58,7 +61,7 @@ if test "$arch" = amd64; then
   docker image inspect "$tools_image" >/dev/null
   docker build --platform linux/amd64 --build-arg "TOOLS_IMAGE=$tools_image" \
     --build-arg "APP_IMAGE=$oss_image" \
-    --build-arg "BUILD_VERSION=$version" \
+    "${core_labels[@]}" --build-arg "BUILD_VERSION=$version" \
     --tag "$image" .
 elif test "$variant" = full; then
   tools_image="${OMB_TOOLS_IMAGE:-}"
@@ -71,13 +74,13 @@ elif test "$variant" = full; then
   docker build --platform "$platform" --file Dockerfile.aarch64 \
     --build-arg "TOOLS_IMAGE=$tools_image" \
     --build-arg "APP_IMAGE=$oss_image" \
-    --build-arg "BUILD_VERSION=$version" \
+    "${core_labels[@]}" --build-arg "BUILD_VERSION=$version" \
     --tag "$image" .
 else
   # Lite: the arm64 oss-server image is the base, so there is no tools image to build.
   docker build --platform "$platform" --file Dockerfile.aarch64-lite \
     --build-arg "APP_IMAGE=$oss_image" \
-    --build-arg "BUILD_VERSION=$version" \
+    "${core_labels[@]}" --build-arg "BUILD_VERSION=$version" \
     --tag "$image" .
 fi
 inspect_file=$(mktemp)

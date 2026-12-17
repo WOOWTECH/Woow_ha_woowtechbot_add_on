@@ -42,7 +42,7 @@ jobs:
         accept='application/vnd.oci.image.index.v1+json,application/vnd.docker.distribution.manifest.list.v2+json,application/vnd.oci.image.manifest.v1+json,application/vnd.docker.distribution.manifest.v2+json'
         template=$(sed -n 's/^image: //p' config.yaml)
         for arch in amd64 aarch64; do
-          version=$(python3 scripts/check-release-inputs.py --arch "$arch")
+          version=$(python3 scripts/check-release-inputs.py --for-publish --arch "$arch")
           reference="${template//\{arch\}/$arch}"
           repository="${reference#ghcr.io/}"
           token=$(curl -fsSL "https://ghcr.io/token?scope=repository:${repository}:pull" | python3 -c 'import json, sys; print(json.load(sys.stdin)["token"])')

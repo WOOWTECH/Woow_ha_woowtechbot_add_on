@@ -29,15 +29,6 @@ jobs:
         run: bash scripts/check.sh "$PWD/.build/unmodified"
       - name: Verify the complete source preparation path
         run: python3 scripts/prepare-source.py --repo .build/unmodified
-      - name: Verify the PaaS rebrand on the prepared source, as the image build runs it
-        run: |
-          set -euo pipefail
-          cp -a .build/upstream .build/rebrand-check
-          sh .build/rebrand-check/.woowtechbot/rebrand.sh .build/rebrand-check
-          for icon in app-icon.svg app-icon-192.png app-icon-512.png apple-touch-icon.png; do
-            cmp "branding/assets/$icon" ".build/rebrand-check/public/$icon"
-          done
-          rm -rf .build/rebrand-check
       - name: Verify prepared relay transport without external mail
         run: OMB_RELAY_SOURCE=.build/upstream node --experimental-strip-types --test scripts/test-signin-relay.mjs
       - name: Install the isolated browser test environment

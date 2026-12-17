@@ -8,6 +8,8 @@ test -f "$OMB_TEST_SOURCE/package.json"
 python3 scripts/check-release-inputs.py
 python3 scripts/test-release-inputs.py
 python3 -B scripts/test-dockerfile-parity.py
+python3 -B scripts/test-prepare-source.py
+python3 -B scripts/test-patch-test-files.py
 python3 -B scripts/test-fetch-vendor.py
 python3 -B scripts/test-check-ghcr-write.py
 python3 -m py_compile toolchain/scripts/fetch-vendor.py
@@ -27,6 +29,8 @@ node --check addon/android-push-settings.cjs
 node --test addon/test-android-push-settings.cjs
 node --check addon/server-name.cjs
 node --test addon/test-server-name.cjs
+node --check addon/data-format-notice.cjs
+node --test addon/test-data-format-notice.cjs
 node --check addon/supervisor.cjs
 node --check addon/child-env.cjs
 node --test addon/test-child-env.cjs
@@ -43,7 +47,7 @@ node addon/test-proxy.cjs
 node --test addon/test-ingress-path.cjs addon/test-gateway.mjs addon/test-admin-email.cjs addon/test-ha-admin.cjs addon/test-pairing-portal.cjs addon/test-pairing-ui.cjs addon/test-pairing-transport.cjs frontend/test-transform.mjs
 node --experimental-strip-types --test frontend/test-runtime.mjs
 node --test branding/test-branding.mjs
-python3 -m py_compile scripts/prepare-source.py scripts/check-ghcr-write.py
+python3 -m py_compile scripts/prepare-source.py scripts/patch-test-files.py scripts/check-ghcr-write.py
 python3 -m py_compile scripts/check-ha-admin-live.py scripts/test-ha-pairing-live.py scripts/test-ha-non-admin-live.py
 python3 -m py_compile scripts/pr7_pairing_ui_overlay.py scripts/test_pr7_phone_manual_live.py scripts/test_pr7_phone_manual_active_live.py scripts/test_pr7_phone_manual_expiry_live.py
 python3 -m py_compile scripts/run-commercial30-ha.py scripts/commercial30_validate.py scripts/commercial30_delivery.py

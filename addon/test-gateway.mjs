@@ -31,6 +31,17 @@ test('injects limits, preserves explicit bodies, paths, auth and streaming', asy
   await request(g.p, '/v1/other', 'not json', h); assert.equal(seen[3].body, 'not json');
   assert.ok(!g.output().includes('synthetic-key'));
 });
+test('passes a redirect on without following it, and says so in the log without the address it names', async () => {
+  const hits = [];
+  const upstream = await listen((req, res) => { hits.push(req.url); res.writeHead(307, { location: 'http://elsewhere.invalid/secret-path?token=synthetic' }); res.end(); });
+  const g = await gateway(`http://127.0.0.1:${upstream.address().port}`);
+  const answer = await request(g.p, '/v1/chat/completions', '{"model":"test"}', { 'content-type': 'application/json', authorization: 'Bearer synthetic-key' });
+  assert.equal(answer.status, 307);
+  for (let i = 0; i < 100 && !/redirect passed on/.test(g.output()); i++) await new Promise(r => setTimeout(r, 20));
+  assert.match(g.output(), /-> 307 in [\d.]+s; redirect passed on, not followed/);
+  assert.deepEqual(hits, ['/v1/chat/completions']);
+  assert.doesNotMatch(g.output(), /elsewhere|secret-path|synthetic/);
+});
 test('rejects direct, DNS and marked loops', async () => {
   const p = await port();
   const c = spawn(process.execPath, [fileURLToPath(new URL('./llm-gw.mjs', import.meta.url))], { env: { ...process.env, UPSTREAM_BASE: `http://127.0.0.1:${p}`, PORT: String(p) }, stdio: 'ignore' }); await once(c, 'exit'); assert.notEqual(c.exitCode, 0);

@@ -1,6 +1,26 @@
 # Distribution changes
 
-Derived from OpenMausBot v0.1.169, commit b832de78c43c8d76e92d6f50fb1a8d33be364480.
+Derived from OpenMausBot v0.1.207, commit 9bb446bd024cec72cb7fc635a034b8de3aa86ae6. The release
+candidates before 0.1.7 were built on v0.1.169, commit b832de78c43c8d76e92d6f50fb1a8d33be364480.
+
+- 0.1.7: the base moves from OpenMausBot v0.1.169 to v0.1.207, so everything upstream changed in between reaches the
+  add-on. Update only after taking a Home Assistant backup: the first start of this version converts the data folder
+  (/data/.openmausbot) to a data format that the earlier versions of this add-on cannot read (they refuse to start on
+  it), so the only way back is the backup taken before the update. The add-on's backup is a cold one and holds all of
+  /data and the add-on's options; the add-on maps no other folder. Before the first start on data an earlier version
+  left, the add-on logs a notice about this (an English and a Chinese line), and DOCS.md says it under "資料與備份".
+  Claude Code is 2.1.337 and Codex 0.172.0 (were 2.1.327 and 0.170.0), and the image's copies are the ones in use
+  unless the data folder holds a newer one (OMB_IMAGE_ENGINES=1). The bots' own commands run without bubblewrap, as
+  the browser already does (OMB_BOT_BOX=0), and conversations are kept in the JSON files alone (OMB_THREAD_ROWS=off).
+  Grok Build is not in the image: its engine needs Cursor's @cursor/sdk, which is proprietary, so the build removes it
+  and the engine shows as unavailable. The Claude engine's own SDK is in the image (/app/duckdb), which the add-on
+  image now replaces together with the server and the page. Behind Home Assistant's Ingress, the addresses the page
+  sets on links, images, media, frames and scripts, new Audio(...) and window.open stay below the Ingress path, and
+  the page stays in Home Assistant's frame after the browser revalidated it (the answer 304 carries the same framing
+  policy as the page). The model output limit gateway logs when the model service answered with a redirect, which it
+  does not follow on a request that carries the API key. The build keeps upstream's third_party folder, so the
+  image's licence texts are those of this upstream version. The patch series was ported to this upstream version;
+  scripts/prepare-source.py lists it with a digest for each patch.
 
 - 0.1.7-rc.33 adds three optional settings that PaaS and the Podman edition already have; they take effect
   after the add-on restarts. server_name is the name the phone apps and the sign-in page show (empty keeps

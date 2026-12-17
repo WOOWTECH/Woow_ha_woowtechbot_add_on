@@ -1,7 +1,9 @@
 const INGRESS_PATH = /^\/api\/hassio_ingress\/[A-Za-z0-9_-]+(?=\/|$)/;
 const LOCAL_ROOT = /^(?:\/api(?:\/|$)|\/vps-viewer(?:\/|$)|\/\.well-known\/openmausbot(?:\/|$)|\/assets(?:\/|$)|\/(?:app-icon\.svg|app-icon-(?:192|512)\.png|apple-touch-icon\.png|manifest\.webmanifest|novnc-NOTICE\.txt)(?=[?#]|$))/;
 
-export const ingressPrefix = (): string => location.pathname.match(INGRESS_PATH)?.[0] ?? "";
+// The tests of the patched source import the modules that use this one without a page, or with a location stub that has no path.
+export const ingressPrefix = (): string =>
+  (typeof location !== "undefined" && typeof location.pathname === "string" ? location.pathname.match(INGRESS_PATH)?.[0] : undefined) ?? "";
 
 export function appPath(path: string): string {
   const prefix = ingressPrefix();
@@ -24,6 +26,7 @@ export function routePath(pathname: string = location.pathname): string {
 }
 
 export function appUrl(input: string | URL): string | URL {
+  if (!ingressPrefix()) return input;
   if (typeof input === "string") {
     if (input.startsWith("/")) return appPath(input);
     try {
@@ -92,12 +95,48 @@ export function ingressCss(css: string): string {
   });
 }
 
+// Elements get their URLs through setAttribute (what React calls), through their properties and through Audio's argument:
+// only the first is one function, so each of the others is wrapped where the page's own code reaches it.
+const URL_PROPERTIES: ReadonlyArray<readonly [string, string]> = [
+  ["HTMLAnchorElement", "href"], ["HTMLAreaElement", "href"], ["HTMLLinkElement", "href"],
+  ["HTMLImageElement", "src"], ["HTMLMediaElement", "src"], ["HTMLSourceElement", "src"], ["HTMLTrackElement", "src"],
+  ["HTMLIFrameElement", "src"], ["HTMLEmbedElement", "src"], ["HTMLScriptElement", "src"],
+  ["HTMLVideoElement", "poster"], ["HTMLObjectElement", "data"],
+];
+
 function installLocalDomUrls(): void {
   const native = Element.prototype.setAttribute;
   Element.prototype.setAttribute = function (name: string, value: string): void {
     const text = String(value);
-    native.call(this, name, (name === "src" || name === "href" || name === "poster") ? appPath(text) : text);
+    native.call(this, name, (name === "src" || name === "href" || name === "poster") ? String(appUrl(text)) : text);
   };
+  for (const [owner, property] of URL_PROPERTIES) {
+    const prototype = (globalThis as unknown as Record<string, { prototype?: object } | undefined>)[owner]?.prototype;
+    const descriptor = prototype && Object.getOwnPropertyDescriptor(prototype, property);
+    if (!prototype || !descriptor?.set || !descriptor.configurable) continue;
+    const set = descriptor.set;
+    Object.defineProperty(prototype, property, {
+      ...descriptor,
+      set(this: unknown, value: unknown) { set.call(this, typeof value === "string" || value instanceof URL ? appUrl(value) : value); },
+    });
+  }
+}
+
+function installAudio(): void {
+  if (typeof globalThis.Audio !== "function") return;
+  const patched: typeof Audio = new Proxy(globalThis.Audio, {
+    construct: (target, args, newTarget) =>
+      Reflect.construct(target, typeof args[0] === "string" ? [appUrl(args[0])] : args, newTarget === patched ? target : newTarget),
+  });
+  globalThis.Audio = patched;
+}
+
+function installOpen(): void {
+  const native = globalThis.open;
+  if (typeof native !== "function") return;
+  globalThis.open = function (this: unknown, url?: string | URL, target?: string, features?: string) {
+    return native.call(this, typeof url === "string" || url instanceof URL ? appUrl(url) : url, target, features);
+  } as typeof globalThis.open;
 }
 
 export function installIngressRuntime(): void {
@@ -106,6 +145,8 @@ export function installIngressRuntime(): void {
   installEventSource();
   installWebSocket();
   installLocalDomUrls();
+  installAudio();
+  installOpen();
 }
 
 installIngressRuntime();

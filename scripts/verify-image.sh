@@ -43,8 +43,17 @@ docker run -d --name "$name" --network none --cpus 2 --memory "$memory" \
   -e OMB_DISABLE_MODEL_CATALOG_FETCH=1 \
   -e SUPERVISOR_TOKEN=verify-placeholder -e HASSIO_TOKEN=verify-placeholder -e SUPERVISOR_SOCKET=/run/verify-placeholder.sock \
   "$image" >/dev/null
-docker exec -i "$name" node --input-type=module <<'NODE'
+# The engines the image carries are the ones source.lock.json names.
+expected_engines=$(python3 - "$root/source.lock.json" <<'PY'
+import json, sys
+names = {'@anthropic-ai/claude-code': 'claude', '@openai/codex': 'codex'}
+specs = [spec.rsplit('@', 1) for spec in json.load(open(sys.argv[1]))['engines'].split()]
+print(json.dumps({names[name]: version for name, version in specs}))
+PY
+)
+docker exec -i -e "EXPECTED_ENGINES=$expected_engines" "$name" node --input-type=module <<'NODE'
 import assert from 'node:assert/strict';
+import { existsSync, readFileSync } from 'node:fs';
 import { setTimeout } from 'node:timers/promises';
 const base='http://127.0.0.1:8799';
 let healthy=false;
@@ -93,6 +102,17 @@ for (const server of managed.servers.filter(server=>expected.has(server.name))) 
 assert.equal(expected.size,0,'managed MCP entries were not installed');
 const edition=await (await fetch(base+'/api/edition')).json();
 assert.equal(edition.edition,'oss');
+// The Claude engine's SDK is part of /app/duckdb. Grok Build's is Cursor's and proprietary: it is not in the image,
+// and the engine then says it is unavailable instead of failing.
+const claudeSdk='/app/duckdb/node_modules/@anthropic-ai/claude-agent-sdk/sdk.mjs';
+assert(existsSync(claudeSdk),'the Claude engine SDK is not in /app/duckdb');
+assert.equal(typeof (await import(claudeSdk)).query,'function','the Claude engine SDK does not load');
+assert(!existsSync('/app/duckdb/node_modules/@cursor'),'a proprietary Grok Build SDK is in the image');
+const { instances }=await (await fetch(base+'/api/instances')).json();
+const grokBuild=instances.find(instance=>instance.driverKind==='grokBuild');
+assert(!grokBuild||grokBuild.snapshot.state==='unavailable','Grok Build reports itself available without its SDK');
+// addon/data-format-notice.cjs speaks for the format the first start leaves behind.
+assert.equal(JSON.parse(readFileSync('/data/.openmausbot/data-format.json','utf8')).format,2,'the server leaves another data format: update addon/data-format-notice.cjs');
 const unpaired=await fetch('http://127.0.0.1:8080/api/config');
 assert([401,403].includes(unpaired.status),'public edge admitted an unpaired request');
 const forged=await fetch('http://127.0.0.1:8099/api/config',{headers:{
@@ -101,24 +121,31 @@ const forged=await fetch('http://127.0.0.1:8099/api/config',{headers:{
 assert.equal(forged.status,403,'ingress edge admitted a non-Supervisor source');
 const { execFileSync }=await import('node:child_process');
 const versions={};
-for(const command of ['claude','codex']) versions[command]=execFileSync(command,['--version'],{encoding:'utf8',timeout:15000}).trim();
-console.log(JSON.stringify({healthy,edition:edition.edition,unpaired:unpaired.status,forgedIngress:forged.status,engines:versions}));
+const expectedEngines=JSON.parse(process.env.EXPECTED_ENGINES);
+for(const command of ['claude','codex']) {
+  versions[command]=execFileSync(command,['--version'],{encoding:'utf8',timeout:15000}).trim();
+  assert(versions[command].includes(expectedEngines[command]),`${command} is not the locked version ${expectedEngines[command]}`);
+}
+console.log(JSON.stringify({healthy,edition:edition.edition,unpaired:unpaired.status,forgedIngress:forged.status,engines:versions,grokBuild:grokBuild?.snapshot.state??'not listed'}));
 NODE
 # Supervisor credentials are for the add-on's own (root) processes: nothing running as the app user (the upstream server and every
 # command the AI runs) may inherit them. Run as that user: it can read only its own processes' environment, which is the point.
 docker exec -i --user 1001:1001 "$name" node --input-type=module <<'NODE'
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
-let checked=0;
+let checked=0, withImageSettings=0;
 for (const pid of readdirSync('/proc').filter(entry=>/^\d+$/.test(entry))) {
   if (Number(pid)===process.pid) continue;   // this checker was started by `docker exec` and carries the container's own environment
   let environment;
   try { environment=readFileSync(`/proc/${pid}/environ`,'latin1'); } catch { continue; }
   checked++;
   for (const name of ['SUPERVISOR_TOKEN','HASSIO_TOKEN','SUPERVISOR_SOCKET']) assert(!new RegExp('(^|\\0)'+name+'=').test(environment),`${name} reached app-user process ${pid}`);
+  // The launcher hands the image's settings on to the server (and so to everything it starts).
+  if (['OMB_BOT_BOX=0','OMB_THREAD_ROWS=off','OMB_IMAGE_ENGINES=1'].every(setting=>environment.split('\0').includes(setting))) withImageSettings++;
 }
 assert(checked>0,'no app-user process was readable, so nothing was checked');
-console.log(JSON.stringify({appUserProcessesWithoutSupervisorCredentials:checked}));
+assert(withImageSettings>0,'the server does not run with the image settings OMB_BOT_BOX=0, OMB_THREAD_ROWS=off and OMB_IMAGE_ENGINES=1');
+console.log(JSON.stringify({appUserProcessesWithoutSupervisorCredentials:checked,appUserProcessesWithImageSettings:withImageSettings}));
 NODE
 if [ "$tools" = 1 ]; then
   timeout 90 docker exec -i --user 1001:1001 "$name" /bin/bash -lc 'python3 -' < "$root/scripts/file-generation-smoke.py"

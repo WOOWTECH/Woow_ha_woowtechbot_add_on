@@ -26,6 +26,13 @@ function trustedIngressRequest(req, configuredOrigin) {
   return prefix;
 }
 
+// A browser that revalidates a page it holds is answered with 304 and the page's headers, which replace the stored ones:
+// the answer without a body must carry the same framing policy as the page.
+function isDocumentAnswer(status, contentType) {
+  const html = /^text\/html(?:;|$)/i.test(contentType || '');
+  return (status === 200 && html) || (status === 304 && (contentType === undefined || html));
+}
+
 function rewriteHeaders(headers, prefix, frame) {
   if (!prefix && !frame) return headers;
   const result = { ...headers };
@@ -39,7 +46,7 @@ function rewriteHeaders(headers, prefix, frame) {
     }));
   }
   if (frame && (frame.method === 'GET' || frame.method === 'HEAD') && SPA_DOCUMENTS.has(frame.path) &&
-      frame.status === 200 && /^text\/html(?:;|$)/i.test(result['content-type'] || '') &&
+      isDocumentAnswer(frame.status, result['content-type']) &&
       result['content-security-policy'] === "frame-ancestors 'none'" && result['x-frame-options'] === 'DENY') {
     result['content-security-policy'] = `frame-ancestors ${frame.origin}`;
     delete result['x-frame-options'];

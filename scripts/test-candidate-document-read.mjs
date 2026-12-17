@@ -1,4 +1,3 @@
-// Shared with paas-odoo-ci woowtechbot/document-read-smoke.mjs (merged c57af2c) to keep HA and PaaS checks identical.
 // Synthetic integration only: scripted loopback model, real API/upload/turn/parser.
 // Run inside verify-image.sh's disposable fresh-HOME, network-none container.
 // This does NOT establish live-model selection or commercial/mobile acceptance.
@@ -61,22 +60,33 @@ const provider = createServer(async (req, res) => {
       send({ content: String(result.content) }); return;
     }
     const prompt = body.messages.map(m => typeof m.content === 'string' ? m.content : JSON.stringify(m.content)).join('\n');
-    assert(!prompt.includes(current.marker), 'fixture answer leaked into model prompt');
+    // 207 supplies a small CSV to API-only models inside the attachment envelope.
+    // Only this exact uploaded text may appear there. Still require one real tool
+    // call, its matching response and a successful stored tool result below.
+    const previews = [...prompt.matchAll(/<attachment-contents>(.*?)<\/attachment-contents>/gs)];
+    if (current.format === 'csv') {
+      assert.equal(previews.length, 1, 'expected one inline CSV');
+      assert.equal(JSON.parse(previews[0][1]).text, current.csv);
+    } else {
+      assert.equal(previews.length, 0, 'unexpected binary document preview');
+    }
+    const outside = current.format === 'csv' ? prompt.replace(previews[0][0], '') : prompt;
+    assert(!outside.includes(current.marker), 'fixture answer outside the uploaded file');
     const ids = [...prompt.matchAll(/Attachment source message_id: ([\w-]+)/g)].map(m => m[1]);
     const refs = [...prompt.matchAll(/<attached-file\s+path="([^"]+)"/g)].map(m => m[1]);
     assert.equal(ids.length, 1);
     assert(refs.includes(current.reference));
     const { messages } = await api(`/api/threads/${current.threadId}/messages?limit=100`);
     const stored = messages.find(m => m.id === ids[0]);
-    assert(stored && stored.text.includes(`path="${current.reference}"`));
+    assert(stored && !stored.text.includes(current.marker) && stored.text.includes(`path="${current.reference}"`));
     current.messageId = ids[0];
     current.calls++;
     assert.equal(current.calls, 1);
     send({ tool_calls: [{ index: 0, id: current.callId, type: 'function', function: {
       name: tool.function.name, arguments: JSON.stringify({ message_id: ids[0], reference: current.format === 'pdf' ? current.reference : `proof.${current.format}` }),
     } }] }, 'tool_calls');
-  } catch {
-    problems.push('provider-contract');
+  } catch (error) {
+    problems.push('provider-contract-' + (error.code === 'ERR_ASSERTION' ? 'assertion' : 'response'));
     if (!res.headersSent) res.writeHead(500);
     res.end();
   }
@@ -122,7 +132,7 @@ try {
     assert.equal(upload.status, 201);
     const saved = await upload.json();
     assert.equal(typeof saved.path, 'string');
-    current = { format, marker, values, reference: saved.path, threadId, callId: `read-${format}`, calls: 0 };
+    current = { format, marker, values, csv: format === 'csv' ? bytes.toString('utf8') : null, reference: saved.path, threadId, callId: `read-${format}`, calls: 0 };
     stage = `${format}-active-turn`;
     // bot-messages.ts returns 202 for the accepted direct-send receipt.
     await api(`/api/bots/${bot.id}/messages`, 'POST', { threadId,

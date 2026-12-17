@@ -17,6 +17,7 @@ function fakeSpawn(_cmd, _args, opts) {
   child.kill = () => {};
   for (const [type, socket] of [['main', opts.env.OMB_TUNNEL_SOCKET], ['hooks', opts.env.OMB_WEBHOOK_SOCKET]]) {
     const server = http.createServer((req, res) => {
+      if (req.url === '/' && req.headers['if-none-match'] === 'W/"page"') { res.writeHead(304, { 'content-type': 'text/html', etag: 'W/"page"', 'content-security-policy': "frame-ancestors 'none'", 'x-frame-options': 'DENY', 'referrer-policy': 'no-referrer' }); res.end(); return; }
       if (['/', '/pair', '/desktop-viewer'].includes(req.url)) { res.writeHead(200, { 'content-type': 'text/html', 'content-security-policy': "frame-ancestors 'none'", 'x-frame-options': 'DENY', 'referrer-policy': 'no-referrer' }); res.end('<!doctype html>'); return; }
       if (req.url === '/error') { res.writeHead(500, { 'content-type': 'text/html', 'content-security-policy': "frame-ancestors 'none'", 'x-frame-options': 'DENY' }); res.end('error'); return; }
       if (req.url === '/download') { res.writeHead(200, { 'content-type': 'application/octet-stream', 'content-security-policy': "frame-ancestors 'none'", 'x-frame-options': 'DENY' }); res.end('file'); return; }
@@ -131,6 +132,12 @@ async function main() {
     assert.equal(spa.headers['content-security-policy'], 'frame-ancestors https://ha.example.test');
     assert.equal(spa.headers['x-frame-options'], undefined);
   }
+  const revalidated = await new Promise((resolve, reject) => {
+    http.get({ host: '127.0.0.1', localAddress: '127.0.0.2', port: ctx.testIngress.address().port, path: '/', headers: { host: 'ha.example.test', 'x-ingress-path': '/api/hassio_ingress/test-token', 'if-none-match': 'W/"page"' } }, res => { res.resume(); res.on('end', () => resolve(res)); }).on('error', reject);
+  });
+  assert.equal(revalidated.statusCode, 304);
+  assert.equal(revalidated.headers['content-security-policy'], 'frame-ancestors https://ha.example.test');
+  assert.equal(revalidated.headers['x-frame-options'], undefined);
   for (const route of ['/error', '/download', '/other-app']) {
     const response = await ingressResponse(route);
     assert.equal(response.headers['content-security-policy'], "frame-ancestors 'none'");

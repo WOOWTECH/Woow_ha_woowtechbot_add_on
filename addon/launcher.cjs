@@ -14,6 +14,7 @@ const { createPublishedEdge } = require('./published-edge.cjs');
 const { androidPushSettings } = require('./android-push-settings.cjs');
 const { serverName } = require('./server-name.cjs');
 const { withoutSupervisorAccess } = require('./child-env.cjs');
+const { dataFormatNotice } = require('./data-format-notice.cjs');
 
 function start() {
   const options = JSON.parse(fs.readFileSync('/data/options.json', 'utf8'));
@@ -50,6 +51,7 @@ function start() {
   fs.chmodSync(run, 0o700);
   process.setgid(Number(gid));
   process.setuid(Number(uid));
+  for (const line of dataFormatNotice(statePath)) console.log(line);
   const seedStatus = seedAdminEmail({ dataDir: statePath, email: options.first_admin_email }).status;
   const mainSocket = path.join(run, 'http.sock');
   const hookSocket = path.join(run, 'hooks.sock');

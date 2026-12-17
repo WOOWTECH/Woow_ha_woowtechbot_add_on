@@ -1,10 +1,10 @@
 'use strict';
 
-// Confirmed contract in OpenMausBot b832de78c43c8d76e92d6f50fb1a8d33be364480:
-// server/routes/status.ts:134-141, server/plan-usage.ts:15-68,199-207,990-1006.
+// Confirmed contract in OpenMausBot v0.1.207: server/routes/status.ts (GET /api/plan-usage) and
+// server/plan-usage.ts (each window: available, usedPercent, remainingPercent, resetsAt).
 // GET /api/plan-usage?refresh=1 reads provider usage; it does not start a model turn.
 // The existing API refreshes ALL configured providers; only default Codex is reported here.
-// No assertion about codex-cli 0.170.0's app-server schema is needed for this route.
+// No assertion about the Codex CLI's app-server schema is needed for this route.
 // Official current app-server documentation (a separate alternative, not used here):
 // https://learn.chatgpt.com/docs/app-server#6-rate-limits-chatgpt
 // Run inside the existing add-on as maus: node /tmp/check-codex-quota.cjs

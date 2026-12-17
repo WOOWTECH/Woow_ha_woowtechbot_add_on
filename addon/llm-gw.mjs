@@ -34,6 +34,7 @@ function lookup(host, options, callback) {
 if (net.isIP(UPSTREAM.hostname.replace(/^\[|\]$/g, "")) && Number(UPSTREAM.port || (UPSTREAM.protocol === "https:" ? 443 : 80)) === PORT && localAddress(UPSTREAM.hostname.replace(/^\[|\]$/g, ""))) throw new Error("upstream loop");
 const HOP_BY_HOP = new Set(["connection", "keep-alive", "proxy-authenticate", "proxy-authorization", "te", "trailer",
   "transfer-encoding", "upgrade", "host", "content-length"]);
+const REDIRECTS = new Set([301, 302, 303, 307, 308]);
 const agent = UPSTREAM.protocol === "https:" ? new https.Agent({ keepAlive: true }) : new http.Agent({ keepAlive: true });
 
 function log(line) {
@@ -122,7 +123,9 @@ const handler = async (req, res) => {
     up.pipe(res);
     up.on("end", () => {
       const what = out.model ? ` model=${out.model}${out.stream ? " stream" : ""}` : "";
-      log(`${req.method} ${path}${what} ${out.added ? `added ${out.added}` : "unchanged"} -> ${up.statusCode} in ${((Date.now() - started) / 1000).toFixed(1)}s`);
+      // OpenMausBot does not follow a redirect on a request that carries the API key, so the request fails there.
+      const redirect = REDIRECTS.has(up.statusCode) ? "; redirect passed on, not followed: use the final address as the upstream" : "";
+      log(`${req.method} ${path}${what} ${out.added ? `added ${out.added}` : "unchanged"} -> ${up.statusCode} in ${((Date.now() - started) / 1000).toFixed(1)}s${redirect}`);
     });
     up.on("error", () => res.destroy());
   });
