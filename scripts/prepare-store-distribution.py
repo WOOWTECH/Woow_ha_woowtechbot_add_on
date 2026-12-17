@@ -51,7 +51,7 @@ def main():
         '請保留原安裝與備份，未完成遷移演練前不要刪除原安裝。\n')
     (addon / 'README.md').write_text(
         '# woowtechbot\n\n'
-        f'目前候選 {lock["version"]}，amd64 與 aarch64（含 Raspberry Pi 等 arm64 主機）均採用完整映像。'
+        f'版本 {lock["version"]}，amd64 與 aarch64（含 Raspberry Pi 等 arm64 主機）均採用完整映像。'
         '兩種架構都包含 AI 團隊、Claude Code、Codex、OpenAI 相容模型、瀏覽器、PDF 與 Office 讀寫、OCR、文件與影片產生。'
         '精簡版僅用於測試，商店不提供。'
         '模型訂閱／金鑰由使用者自行登入；CLI 存在不代表帳號有可用額度。\n\n'

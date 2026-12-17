@@ -1,9 +1,9 @@
 # Distribution changes
 
-Derived from OpenMausBot v0.1.207, commit 9bb446bd024cec72cb7fc635a034b8de3aa86ae6. The releases below the
-unreleased entry were built on v0.1.169, commit b832de78c43c8d76e92d6f50fb1a8d33be364480.
+Derived from OpenMausBot v0.1.207, commit 9bb446bd024cec72cb7fc635a034b8de3aa86ae6. The release
+candidates before 0.1.7 were built on v0.1.169, commit b832de78c43c8d76e92d6f50fb1a8d33be364480.
 
-- Unreleased: the base moves from OpenMausBot v0.1.169 to v0.1.207, so everything upstream changed in between reaches the
+- 0.1.7: the base moves from OpenMausBot v0.1.169 to v0.1.207, so everything upstream changed in between reaches the
   add-on. Update only after taking a Home Assistant backup: the first start of this version converts the data folder
   (/data/.openmausbot) to a data format that the earlier versions of this add-on cannot read (they refuse to start on
   it), so the only way back is the backup taken before the update. The add-on's backup is a cold one and holds all of
