@@ -81,3 +81,25 @@ jobs:
           version=$(python3 scripts/check-release-inputs.py --arch amd64)
           docker history --no-trunc=false --format '{{.Size}}\t{{.CreatedBy}}' "woowtechbot-candidate:${version}" | sort -hr | head -n 8 | cut -c1-160 || true
           df -h / | tail -n 1
+      - name: Check out the matching Podman wrapper
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: WOOWTECH/Woow_podman_woowtechbot
+          ref: 6e36202c9132fef5eb5915206bb234fcefdaff89
+          path: .build/derivative
+          persist-credentials: false
+      - name: Verify the rootless Podman derivative from this exact HA build
+        shell: bash
+        run: |
+          set -euo pipefail
+          cmp core.lock.json .build/derivative/config/core.lock.json
+          if ! command -v podman >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y podman
+          fi
+          podman --version
+          version=$(python3 scripts/check-release-inputs.py --arch amd64)
+          local_image="woowtechbot-candidate:$version"
+          config_id=$(docker inspect --type=image --format '{{.Id}}' "$local_image")
+          docker save "$local_image" | podman load
+          python3 -B .build/derivative/scripts/test-local-core.py "$config_id"
