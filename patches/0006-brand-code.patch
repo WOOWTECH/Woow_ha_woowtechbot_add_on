@@ -1,14 +1,15 @@
 diff --git a/index.html b/index.html
-index aac0df4145077f437b8e67a4be2a9bdacb8bb9f2..d7cae8bce942d303ec3aecb4895e45c51d5f7d14 100644
+index 7fb95b2a3d8e2106e1d89e21f1fbb0f625a66c63..6477c4ffa0ef9666080bbc7b8c780bdcf8ed6b56 100644
 --- a/index.html
 +++ b/index.html
-@@ -6,11 +6,11 @@
+@@ -7,11 +7,11 @@
      <meta name="theme-color" content="#121212" />
      <meta name="mobile-web-app-capable" content="yes" />
      <meta name="apple-mobile-web-app-capable" content="yes" />
 -    <meta name="apple-mobile-web-app-title" content="OpenMausBot" />
+-    <link rel="icon" type="image/png" href="/app-icon-tile-128.png" />
 +    <meta name="apple-mobile-web-app-title" content="woowtechbot" />
-     <link rel="icon" type="image/svg+xml" href="/app-icon.svg" />
++    <link rel="icon" type="image/svg+xml" href="/app-icon.svg" />
      <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
      <link rel="manifest" href="/manifest.webmanifest" />
 -    <title>MausBot</title>
@@ -143,10 +144,10 @@ index 7966467114d1a4b743092f75c1df9b83d388408e..7cd15b2f65df5af19f7d84208a1e1953
    });
  
 diff --git a/server/chat-notices.ts b/server/chat-notices.ts
-index 2e1dc75ed8b470d85fb512595e02620b1fe1b64b..7fbaf3a12333fe3eb88ef4ed88e6d0c0978982a9 100644
+index f1d5714f3e12cd1d74f84afd801ab5d3a5b7b6c1..8a894cc0a91324865d3bb24cbe56c7b1669aa6e3 100644
 --- a/server/chat-notices.ts
 +++ b/server/chat-notices.ts
-@@ -194,7 +194,7 @@ export const CHAT_NOTICE = {
+@@ -202,7 +202,7 @@ export const CHAT_NOTICE = {
  
  export type ChatNoticeKey = keyof typeof CHAT_NOTICE;
  
@@ -169,7 +170,7 @@ index a27d85955a184780805df3b13393956fb32ccc58..1b21efe80598fe3c587c89b6c148ee30
      const created = await callTool(agents, "create_bot", { name: "Scout", role: "Researcher", instructions: "Find what the person asks for." });
      expect(created.error).toBeUndefined();
 diff --git a/server/index-10.test.ts b/server/index-10.test.ts
-index 3d422ac2dbfe19c65d2c1ba19a7c8ebc27219c83..f6519bda06aa260902ad5dd4402b3be5faaa232a 100644
+index a42b4712ec105aa91d35558cde76cc306b6b11de..94dd96ca32587d2e3a085fb917b08c93ef1810d6 100644
 --- a/server/index-10.test.ts
 +++ b/server/index-10.test.ts
 @@ -140,8 +140,8 @@ describe("harness HTTP API", () => {
@@ -205,6 +206,19 @@ index 75f3a590f1e7a778dbdeaab2bf04cef69341ff90..225ad20648e1a63795de891bcfb06cb7
          bytes: 78,
        });
        expect(before.body.sections.map((s: { id: string }) => s.id)).not.toContain("soul");
+diff --git a/server/index.test.ts b/server/index.test.ts
+index d9a8e4406c405073b0681d8eb2ad98ae0a4fef90..e1c95319c8ba47fcef620341f687bf84c6dd100b 100644
+--- a/server/index.test.ts
++++ b/server/index.test.ts
+@@ -353,7 +353,7 @@ describe("harness HTTP API", () => {
+       req.end();
+     });
+     expect(brand.status).toBe(200);
+-    expect(Reflect.get(Object(Reflect.get(Object(brand.body), "brand")), "name")).toBe("OpenMausBot");
++    expect(Reflect.get(Object(Reflect.get(Object(brand.body), "brand")), "name")).toBe("woowtechbot");
+     expect(await statusWithHeaders({ origin: "https://example.com" })).toBe(403);
+     expect(await statusWithHeaders({ host: `127.0.0.2:${PORT}` })).toBe(200);
+     expect(await statusWithHeaders({ host: `[::1]:${PORT}` })).toBe(200);
 diff --git a/server/peer-provenance.test.ts b/server/peer-provenance.test.ts
 index 43293881ee403e77ff31600c9baddcdfd1b73041..4f0b9aa1d0445ffafdf05695c4d2bb70e4d1f355 100644
 --- a/server/peer-provenance.test.ts
@@ -353,13 +367,13 @@ index 01e75cc57781a86869dee33eb55bd403fd8e8110..6c1e4c28f60ea4e2bffad461342dcde1
    });
  
 diff --git a/server/sign-in-mail.ts b/server/sign-in-mail.ts
-index 776f819800aaa8fd48c3afa3f9c9ce4ef077350e..9ba4616c22ea69697c1b91ca2ca121bb0b48bd1e 100644
+index 567d20783e4d3baa97a0afc3dc6d120ae1a65454..5d5b5c79328f8bea64d0b5a41d918706e6f3022f 100644
 --- a/server/sign-in-mail.ts
 +++ b/server/sign-in-mail.ts
-@@ -79,8 +79,8 @@ export function createSignInMail(options: { url: string; from?: string; now?: ()
+@@ -89,8 +89,8 @@ export function createSignInMail(options: { url: string; from?: string; now?: ()
        pending.set(email, entry);
        try {
-         await (await transport).sendMail({
+         await smtp.sendMail({
 -          from: sender, to: email, subject: target ? `Your MausBot sign-in code for ${target}` : "Your MausBot sign-in code",
 -          text: `Your code to sign in to ${target ?? "MausBot"} is\n\n    ${code.slice(0, 4)} ${code.slice(4)}\n\nIt works once, for the next ten minutes.\n`
 +          from: sender, to: email, subject: target ? `Your woowtechbot sign-in code for ${target}` : "Your woowtechbot sign-in code",
@@ -367,11 +381,26 @@ index 776f819800aaa8fd48c3afa3f9c9ce4ef077350e..9ba4616c22ea69697c1b91ca2ca121bb
              + "If you did not ask to sign in, ignore this email: nobody gets in without the code.\n",
          });
        } catch (error) {
+diff --git a/server/system-prompt.test.ts b/server/system-prompt.test.ts
+index 0ad55aceeadb09adc6d0a3cfd2c6308e72c970b9..bc60ac346b9ca6137f8f991d6c8d824e608e1e1f 100644
+--- a/server/system-prompt.test.ts
++++ b/server/system-prompt.test.ts
+@@ -760,8 +760,8 @@ describe("a heavy bot", () => {
+ });
+ 
+ it("tells a bot whether it is one person's or the team's", () => {
+-  expect(botPersona({ name: "Kiwi", title: "Tracker" })).toBe("You are Kiwi, a personal bot in OpenMausBot. Role: Tracker.");
+-  expect(botPersona({ name: "Kiwi", title: "Tracker" }, true)).toBe("You are Kiwi, a bot this team shares in OpenMausBot. Role: Tracker.");
++  expect(botPersona({ name: "Kiwi", title: "Tracker" })).toBe("You are Kiwi, a personal bot in woowtechbot. Role: Tracker.");
++  expect(botPersona({ name: "Kiwi", title: "Tracker" }, true)).toBe("You are Kiwi, a bot this team shares in woowtechbot. Role: Tracker.");
+ });
+ 
+ describe("the MausBot app map", () => {
 diff --git a/server/system-prompt.ts b/server/system-prompt.ts
-index 0c8a4f07f0f757b506588d1731da29611b726d40..fe43ee94e5b407805f28c0f9aba798d6a9c6a5ec 100644
+index d914c155c15945b0986925e8c5e4bbd63b9b2320..aae604a148ca5bd98d8b04f39d5ca580a13eb8b9 100644
 --- a/server/system-prompt.ts
 +++ b/server/system-prompt.ts
-@@ -79,13 +79,13 @@ export function replyStylePrompt(style: ReplyStyle | undefined): string {
+@@ -89,13 +89,13 @@ export function replyStylePrompt(style: ReplyStyle | undefined): string {
    return isConversational(style) ? CONVERSATIONAL_STYLE_PROMPT : "";
  }
  
@@ -381,9 +410,9 @@ index 0c8a4f07f0f757b506588d1731da29611b726d40..fe43ee94e5b407805f28c0f9aba798d6
  // The persona promises app knowledge; without this the bot greps bundles for UI strings to answer a one-line "how do I".
  const MAUSBOT_APP_MAP = " For skill questions: each bot's skills, and the shared Skills library every bot can be assigned from, live in that bot's settings under Skills — imports are local and arrive switched off until reviewed there.";
  
- export function botPersona(bot: { name: string; title?: string; description?: string; defaultBot?: object }): string {
--  return [`You are ${bot.name}, a personal bot in OpenMausBot.`, bot.title && `Role: ${bot.title}.`, bot.description && `About: ${bot.description}`, bot.defaultBot && MAUSBOT_PERSONA + MAUSBOT_APP_MAP]
-+  return [`You are ${bot.name}, a personal bot in woowtechbot.`, bot.title && `Role: ${bot.title}.`, bot.description && `About: ${bot.description}`, bot.defaultBot && MAUSBOT_PERSONA + MAUSBOT_APP_MAP]
+ export function botPersona(bot: { name: string; title?: string; description?: string; defaultBot?: object }, shared = false): string {
+-  return [`You are ${bot.name}, a ${shared ? "bot this team shares" : "personal bot"} in OpenMausBot.`, bot.title && `Role: ${bot.title}.`, bot.description && `About: ${bot.description}`, bot.defaultBot && MAUSBOT_PERSONA + MAUSBOT_APP_MAP]
++  return [`You are ${bot.name}, a ${shared ? "bot this team shares" : "personal bot"} in woowtechbot.`, bot.title && `Role: ${bot.title}.`, bot.description && `About: ${bot.description}`, bot.defaultBot && MAUSBOT_PERSONA + MAUSBOT_APP_MAP]
      .filter(Boolean)
      .join(" ");
  }
@@ -440,6 +469,19 @@ index 7d6a497e34b40857757750649486fa961641ba2a..7ea775b327a0c4d044837b867584830e
  
  /** Posted in the meeting chat the moment the bot is let in, before anything is captured. Not configurable. */
  export function consentLine(botName: string, personName: string | undefined): string {
+diff --git a/src/components/AboutDialog.tsx b/src/components/AboutDialog.tsx
+index 9e4a3b8cafe9dedb19ac89d9115f5a298ce89554..3a6c8cb6671d4de490002b5650ba68d883c7342c 100644
+--- a/src/components/AboutDialog.tsx
++++ b/src/components/AboutDialog.tsx
+@@ -59,7 +59,7 @@ export function AboutDialog({ open, onClose }: { open: boolean; onClose: () => v
+         aria-labelledby="about-dialog-title"
+         className="w-full max-w-[360px] rounded-2xl border border-hairline/50 bg-panel p-6 text-center shadow-2xl"
+       >
+-        <img src="/app-icon-tile-128.png" alt="" width={56} height={56} className="mx-auto size-14" />
++        <img src="/app-icon.svg" alt="" width={56} height={56} className="mx-auto size-14" />
+         <h2 id="about-dialog-title" className="mt-3 text-[17px] font-semibold text-ink">
+           {productName()}
+         </h2>
 diff --git a/src/components/HelperIntro.test.ts b/src/components/HelperIntro.test.ts
 index 5000704b20d71338308a2c2ce90e96d3a92e5505..a02faccfb44f14f80f6754dacfe3c5789b175e4d 100644
 --- a/src/components/HelperIntro.test.ts
@@ -467,10 +509,10 @@ index 5000704b20d71338308a2c2ce90e96d3a92e5505..a02faccfb44f14f80f6754dacfe3c578
    beforeEach(() => { f.advanced = true; });
  
 diff --git a/src/components/HelperIntro.tsx b/src/components/HelperIntro.tsx
-index 5ab25b725f73bc18011e1e7e93e9d33a406972b4..d7efe974dcf75d059e1dc30bf5815bb256729236 100644
+index 6a81c22b499fc862aa2a48d094f03ce464806b09..e551af1c479a3b7b1b611eac7fb0c10eb802cde7 100644
 --- a/src/components/HelperIntro.tsx
 +++ b/src/components/HelperIntro.tsx
-@@ -35,7 +35,7 @@ function AdvancedHelperIntro({ botId, threadId, message, answered }: IntroProps)
+@@ -39,7 +39,7 @@ function AdvancedHelperIntro({ botId, threadId, message, answered }: IntroProps)
      teamName: s.config?.team?.name,
    }), sameFields);
    const dispatch = useStoreDispatch();
@@ -544,6 +586,65 @@ index 1601a4257fc260d1de58bb32f3a73dbaa912c94d..8f9891e8669a2c1fe421654d05b1591c
            </div>
          )}
        </div>
+diff --git a/src/components/MausBotWelcome.test.ts b/src/components/MausBotWelcome.test.ts
+index fd3d5cda4dbb802808e25f0b608b58b319e9442b..092c6488c5629dc189a6d3a307e37eb533a01ab7 100644
+--- a/src/components/MausBotWelcome.test.ts
++++ b/src/components/MausBotWelcome.test.ts
+@@ -36,9 +36,9 @@ describe("MausBot's first-launch welcome", () => {
+     expect(welcomePatch(maus, { ...draftOf(maus), mascotBody: "star" }, false)).toEqual({ mascotBody: "star", welcomed: true, sidebarHidden: true });
+   });
+ 
+-  it("saves an empty name as MausBot and caps a long one at the bot-name limit", () => {
++  it("saves an empty name as woowtechbot and caps a long one at the bot-name limit", () => {
+     const jarvis = { ...maus, name: "Jarvis" };
+-    expect(welcomePatch(jarvis, { ...draftOf(jarvis), name: "   " }, true).name).toBe("MausBot");
++    expect(welcomePatch(jarvis, { ...draftOf(jarvis), name: "   " }, true).name).toBe("woowtechbot");
+     expect(welcomeName("x".repeat(300))).toHaveLength(100);
+     expect(welcomeName("  Ada ")).toBe("Ada");
+   });
+diff --git a/src/components/SidebarProfileMenu.test.ts b/src/components/SidebarProfileMenu.test.ts
+index a397e1982a23632cff0450aafa04d97011465479..f2b9ecbaf6d9bc4bd7a4db999f29a21c9dee768c 100644
+--- a/src/components/SidebarProfileMenu.test.ts
++++ b/src/components/SidebarProfileMenu.test.ts
+@@ -101,7 +101,7 @@ describe("updatePhase", () => {
+ describe("updateLabel", () => {
+   it("names the version it is ready to install", () => {
+     expect(updateLabel("downloaded", state({ status: "downloaded", version: "0.2.0" }))).toBe(
+-      "Restart to update to MausBot 0.2.0",
++      "Restart to update to woowtechbot 0.2.0",
+     );
+   });
+ 
+@@ -115,7 +115,7 @@ describe("updateLabel", () => {
+     expect(updateLabel("installing", state({ status: "installing", message: "Restart is taking longer than expected." })))
+       .toBe("Restart is taking longer than expected.");
+     expect(updateLabel("downloaded", state({ status: "downloaded", version: "0.2.0", installMode: "handoff" })))
+-      .toBe("Install MausBot 0.2.0");
++      .toBe("Install woowtechbot 0.2.0");
+     expect(updateLabel("installing", state({ status: "installing", installMode: "handoff" })))
+       .toBe("Opening a terminal…");
+   });
+@@ -426,7 +426,7 @@ describe("Simple mode's account menu", () => {
+   });
+ 
+   it("raises an update that is ready or failed to its own top row with a pill, and keeps it out of support", () => {
+-    const update = { key: "update", label: "Restart to update to MausBot 0.2.0", subtitle: "notes", attention: true, onSelect: noop };
++    const update = { key: "update", label: "Restart to update to woowtechbot 0.2.0", subtitle: "notes", attention: true, onSelect: noop };
+     const items = build({ update, updateTop: { label: "Update ready", action: "Restart" } });
+     expect(groups(items)[0]).toEqual(["update"]);
+     expect(items[0]).toMatchObject({ label: "Update ready", subtitle: undefined, attention: false });
+diff --git a/src/components/SidebarProfileMenu.updates.test.ts b/src/components/SidebarProfileMenu.updates.test.ts
+index 1ac1ced50cba1f2d750f1ed59c61af4d61b725c8..92305663c76921f2b8646fe3c9a2c87514513418 100644
+--- a/src/components/SidebarProfileMenu.updates.test.ts
++++ b/src/components/SidebarProfileMenu.updates.test.ts
+@@ -23,6 +23,6 @@ it("offers no update entry on a page the desktop app doesn't answer, such as ano
+ it("offers the restart once an update has downloaded by itself", () => {
+   expect(entry({ status: "idle" })?.label).toBe("Check for updates");
+   const ready = entry({ status: "downloaded", version: "0.2.0" });
+-  expect(ready?.label).toBe("Restart to update to MausBot 0.2.0");
++  expect(ready?.label).toBe("Restart to update to woowtechbot 0.2.0");
+   expect(ready?.item.attention).toBe(true);
+ });
 diff --git a/src/components/SimpleHelperIntro.tsx b/src/components/SimpleHelperIntro.tsx
 index 20aaea3b644c0c778308023baf4c07bef75a084c..61fd54f7b68cde086754c7d55b2ebeebfa56634e 100644
 --- a/src/components/SimpleHelperIntro.tsx
@@ -557,8 +658,21 @@ index 20aaea3b644c0c778308023baf4c07bef75a084c..61fd54f7b68cde086754c7d55b2ebeeb
    const look = useLookAround(!answered);
    const ai = thinksWith(bot, state.instances);
    const connects = whoConnectsAi(useTeamPeople());
+diff --git a/src/components/settings/SettingsNav.tsx b/src/components/settings/SettingsNav.tsx
+index 523e03ae7ef36ae9b9c0f76550ee8753edfb8ce8..89288521e29038eb4a37c4fbf6502ed6c89a8c8a 100644
+--- a/src/components/settings/SettingsNav.tsx
++++ b/src/components/settings/SettingsNav.tsx
+@@ -49,7 +49,7 @@ export function AppIcon({ size }: { size: number }) {
+   // A 0.5 px edge keeps the tile's shape on a dark sheet, where its own black would melt into Midnight's.
+   return (
+     <span className="relative shrink-0" style={{ width: size, height: size }}>
+-      <img src="/app-icon-tile-128.png" alt="" width={size} height={size} className="rounded-[6px]" style={{ width: size, height: size }} />
++      <img src="/app-icon.svg" alt="" width={size} height={size} className="rounded-[6px]" style={{ width: size, height: size }} />
+       <span aria-hidden="true" className="absolute inset-0 rounded-[6px] shadow-[inset_0_0_0_0.5px_var(--settings-edge)]" />
+     </span>
+   );
 diff --git a/src/components/settings/settings-places.test.ts b/src/components/settings/settings-places.test.ts
-index 1973916f0b6cdd52967d0eae8f648079a4199c8c..7336928f7f1509ac204a0dfe932a9b09b34f0912 100644
+index 469f32ad5eb93440aa47b49ca3d02a2aad355f89..96065cc12d0dbdd76a27a8093c21b09d1264140e 100644
 --- a/src/components/settings/settings-places.test.ts
 +++ b/src/components/settings/settings-places.test.ts
 @@ -11,6 +11,15 @@ describe("the places bots cite", () => {
@@ -578,10 +692,10 @@ index 1973916f0b6cdd52967d0eae8f648079a4199c8c..7336928f7f1509ac204a0dfe932a9b09
      const ids = buildSettingsPlaces(en).map((place) => place.id);
      expect(new Set(ids).size).toBe(ids.length);
 diff --git a/src/components/settings/settings-places.ts b/src/components/settings/settings-places.ts
-index 1469226dc1431fba934e45bef82b549d18f63217..1287f94fb6c5962363e2666d9dbd89835f83ff59 100644
+index 15fd082bb868465ff5717470d3d6a7b4e7757114..7810deab711420af77a33c6cc488773d10028ee0 100644
 --- a/src/components/settings/settings-places.ts
 +++ b/src/components/settings/settings-places.ts
-@@ -20,11 +20,11 @@ const IDENTITY_PAGE: Partial<Record<SettingsPage["id"], string>> = { overview: "
+@@ -30,11 +30,11 @@ const IDENTITY_PAGE: Partial<Record<SettingsPage["id"], string>> = { overview: "
   * place's page there, or in a browser; else the one kind of place that has it. */
  const SEEN = { here: {}, elsewhere: { here: false }, browser: { desktop: false, here: false, home: false, cloud: true } } satisfies Record<string, Partial<SettingsContext>>;
  const SEEN_ON: Record<string, string> = {
@@ -593,9 +707,9 @@ index 1469226dc1431fba934e45bef82b549d18f63217..1287f94fb6c5962363e2666d9dbd8983
 -  { only: "a company's managed MausBot", ctx: { organization: true } },
 +  { only: "a company's managed woowtechbot", ctx: { organization: true } },
    { only: "a place with the skills library on", ctx: { skills: true } },
+   { only: "a server that runs bots for customers through the SDK, for its admins", ctx: { customers: true } },
    { only: "a server that manages installations", ctx: { installations: true } },
-   { only: "a MausBot Cloud's Settings, for its owner or admins", ctx: { cloud: true, storage: true } },
-@@ -39,7 +39,7 @@ function onlyOn(shows: (ctx: SettingsContext) => boolean): string | undefined {
+@@ -50,7 +50,7 @@ function onlyOn(shows: (ctx: SettingsContext) => boolean): string | undefined {
  }
  
  function fill(text: string): string {
@@ -605,7 +719,7 @@ index 1469226dc1431fba934e45bef82b549d18f63217..1287f94fb6c5962363e2666d9dbd8983
  
  /** The places, in Settings' own order, with their labels read from `labels` (the English catalog). */
 diff --git a/src/lib/brand.test.ts b/src/lib/brand.test.ts
-index 7a36da4e2c89110986b7aead354c10c7a4764537..663400ffa1e26f28badff48d9a33da47ca5cb4a2 100644
+index 7a36da4e2c89110986b7aead354c10c7a4764537..bab70f721e1b84843463f89f6e7171daea2425ed 100644
 --- a/src/lib/brand.test.ts
 +++ b/src/lib/brand.test.ts
 @@ -1,6 +1,7 @@
@@ -630,7 +744,7 @@ index 7a36da4e2c89110986b7aead354c10c7a4764537..663400ffa1e26f28badff48d9a33da47
      applyBrand({ brand: { name: "Acme Bots" }, source: "file", file: "/data/brand.json" });
      expect(productName()).toBe("Acme Bots");
      applyBrand({ brand: DEFAULT_BRAND, source: "default", file: "" });
-@@ -67,7 +68,14 @@ describe("the tab icon", () => {
+@@ -67,7 +68,21 @@ describe("the tab icon", () => {
  });
  
  // The title shows before /api/brand answers, and stays if that request fails.
@@ -645,6 +759,13 @@ index 7a36da4e2c89110986b7aead354c10c7a4764537..663400ffa1e26f28badff48d9a33da47
 +  expect(html).toContain(`<meta name="apple-mobile-web-app-title" content="${PRODUCT_NAME}" />`);
 +  const manifest = JSON.parse(readFileSync(new URL("../../public/manifest.webmanifest", import.meta.url), "utf8")) as { name: string; short_name: string };
 +  expect(manifest).toMatchObject({ name: PRODUCT_NAME, short_name: PRODUCT_NAME });
++});
++
++// The rebrand replaces public/app-icon.svg with the product's icon; upstream's own tile (app-icon-tile-128.png) stays its mouse.
++it.each(["components/AboutDialog.tsx", "components/settings/SettingsNav.tsx"])("%s shows the icon the rebrand replaces, not upstream's tile", (file) => {
++  const source = readFileSync(new URL(`../${file}`, import.meta.url), "utf8");
++  expect(source).toContain('src="/app-icon.svg"');
++  expect(source).not.toContain("app-icon-tile-128");
 +});
 diff --git a/src/lib/brand.ts b/src/lib/brand.ts
 index 3e6560fec282dcdd7136ccde57a91a43378c3221..441c00e86bab79f68cdcfe55699e1b350ae45097 100644
@@ -672,7 +793,7 @@ index 3e6560fec282dcdd7136ccde57a91a43378c3221..441c00e86bab79f68cdcfe55699e1b35
    return current.source === "file" ? current.brand.name : PRODUCT_NAME;
  }
 diff --git a/src/lib/i18n.test.ts b/src/lib/i18n.test.ts
-index d53218ff2a0dd0b9253d9bc5d31b749eaed5f7fe..8095bc44c4133165358063a259a310b8e1d0265c 100644
+index 186335ed205b80f389c7b6df75a044179f7a1a23..dc0a536555f433f82fec6eb891d406ffd7619a67 100644
 --- a/src/lib/i18n.test.ts
 +++ b/src/lib/i18n.test.ts
 @@ -44,7 +44,7 @@ describe("t", () => {

@@ -47,10 +47,10 @@ index 3a6c8cb6671d4de490002b5650ba68d883c7342c..07e6a4699f87ef507a705bf0237eb463
          <div className="mt-4 flex flex-wrap justify-center gap-x-4 gap-y-1.5 text-[13px]">
            <AboutLink href={APP_REPOSITORY} label="GitHub" />
 diff --git a/src/locales/en.json b/src/locales/en.json
-index f7c0f777f1911c84765687f5613666e9425dc116..714d4ddd50acf83b6576bdb93ea0daf07e8e8f7c 100644
+index 1a1344a0c5f72517c06a713138b5e90dbd0e5e52..041a97179950e1269c735a189dfd2104b06edae8 100644
 --- a/src/locales/en.json
 +++ b/src/locales/en.json
-@@ -9970,6 +9970,7 @@
+@@ -10586,6 +10586,7 @@
    "botIdentity.uploadUnusable": "The uploaded image could not be used as an avatar",
    "app.openBotList": "Open bot list",
    "about.tagline": "A desktop home for your agents, built on {app}: open source, Apache 2.0 licensed.",
@@ -59,10 +59,10 @@ index f7c0f777f1911c84765687f5613666e9425dc116..714d4ddd50acf83b6576bdb93ea0daf0
    "about.releases": "Releases",
    "about.license": "License",
 diff --git a/src/locales/zh-tw.json b/src/locales/zh-tw.json
-index e630f3347756aacadcb4a50d37b1d40ffafc3b2e..22a8ec406f85d2aa3c62383f3a5b02de70f5a09e 100644
+index cc48cdb9f030b042a5d312ac4c5a52ab6a1c17cd..08b0bf363d77b7c0c0922598f437af5737f5851f 100644
 --- a/src/locales/zh-tw.json
 +++ b/src/locales/zh-tw.json
-@@ -8208,6 +8208,7 @@
+@@ -8304,6 +8304,7 @@
    "botIdentity.uploadUnusable": "上傳的圖片無法用作頭像",
    "app.openBotList": "開啟機器人清單",
    "about.tagline": "為你的代理程式打造的桌面家園，以 {app} 為基礎：開放原始碼，採用 Apache 2.0 授權。",
@@ -71,10 +71,10 @@ index e630f3347756aacadcb4a50d37b1d40ffafc3b2e..22a8ec406f85d2aa3c62383f3a5b02de
    "about.releases": "版本發布",
    "about.license": "授權",
 diff --git a/src/locales/zh.json b/src/locales/zh.json
-index 5c7a9b6b1983a1f6511bd7dc0bf5fcf2111fe872..6121d4f37419dec5f021fd0561e8a9babe699a6e 100644
+index 485590d9c1a13e8f65b9ded15fcfbd6ed38c8deb..67246f4980c23ff2363330d7a3c06bcecbb8a767 100644
 --- a/src/locales/zh.json
 +++ b/src/locales/zh.json
-@@ -9210,6 +9210,7 @@
+@@ -9583,6 +9583,7 @@
    "botIdentity.uploadUnusable": "上传的图片无法用作头像",
    "app.openBotList": "打开机器人列表",
    "about.tagline": "基于 {app} 构建的桌面代理之家：开源，Apache 2.0 许可。",

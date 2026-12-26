@@ -18,13 +18,13 @@ ROOT = Path(__file__).resolve().parents[1]
 # independently verifies the complete port before HA-specific transformations.
 # series:begin
 SERIES = (
-    ("0006-brand-code.patch", "74b29eb7c0d300b341d8cf780a7b4d9af6540f809e0089eb3b2ca72e1822bdbc"),
-    ("0007-about-attribution.patch", "c75655a5a3ea1e632543c79de6e7b985b467a0d04f49a4582039d4e0ed67e4e0"),
-    ("0020-zh-tw-translations.patch", "bb3ab298e22db98d4568b17ff77bda1cf5554cc663a1c8bf6064ae3c11dc98e3"),
-    ("0021-207-integration.patch", "41c5c846652deca5eb97dea32d87412f0f6c8ac0ab4fce6adfcf95267f0b88bc"),
-    ("0032-rich-file-generation-and-previews.patch", "0d3a2579620ef1fdc24dcf8ec748e00cf4b6dc2e9f5f6484bab59a986ffde006"),
-    ("0037-workspace-cli-temp.patch", "91a7fb6b388c1162204ca43fb8cd6dece2bd9d6282ac4def8ad59bf03c9317cc"),
-    ("0038-message-download-sandbox.patch", "0ca3f8330ea33f0152f567c5364fee33d5b2f5ab020474585fa3b6b7f24dfa8e"),
+    ("0006-brand-code.patch", "82b11a694791b7bb9217004e787f3580a822bbc66a9fba270cca0e954e5f09d1"),
+    ("0007-about-attribution.patch", "53f0812e6439bdab891c465821e11e6397a2f241023be5478a45febbe362ad02"),
+    ("0020-zh-tw-translations.patch", "ade5e853ae3182f582d11460c50ebc57704d736575f7e98478822967865708d8"),
+    ("0021-219-integration.patch", "488a9374d783707aeb4b5e9e7c577cccaf201bed471205fe844e6c5d612a188b"),
+    ("0032-rich-file-generation-and-previews.patch", "dad381ee39e0d3fafccfab85c4b4457cd8ced27c02f59d212a1a32d561a525eb"),
+    ("0037-workspace-cli-temp.patch", "67407d3e84adf4c084ed7e5ca73045df201cd8cf49c0f18a0f004ca79df26995"),
+    ("0038-message-download-sandbox.patch", "6a33b88fa89b0758569d2653e1042cb55ae24a6f77543a358e1087b860453d93"),
 )
 # series:end
 
