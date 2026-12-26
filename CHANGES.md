@@ -1,7 +1,29 @@
 # Distribution changes
 
-Derived from OpenMausBot v0.1.207, commit 9bb446bd024cec72cb7fc635a034b8de3aa86ae6. The release
-candidates before 0.1.7 were built on v0.1.169, commit b832de78c43c8d76e92d6f50fb1a8d33be364480.
+Derived from OpenMausBot v0.1.219, commit 134287231845c07d3a8129e413a1346f06d968f6. 0.1.7 was built on
+v0.1.207, commit 9bb446bd024cec72cb7fc635a034b8de3aa86ae6, and the release candidates before 0.1.7 on v0.1.169,
+commit b832de78c43c8d76e92d6f50fb1a8d33be364480.
+
+- 0.1.8: the base moves from OpenMausBot v0.1.207 to v0.1.219. Unlike 0.1.7, upstream's data format stays the
+  same (format 2), so the first start does not convert /data/.openmausbot and logs no data format notice. Taking a
+  Home Assistant backup before the update is still advised; going back from 0.1.8 to 0.1.7 has not been tried on a
+  real installation, and restoring the pre-update backup remains the reliable way back. Upstream's changes in
+  between include: attachments refuse symbolic links; attachment contents and external research tool output are
+  marked as untrusted data; the safety floor blocks piping a download into a shell; MCP and connector redirects no
+  longer carry the key; three dependencies with published advisories are upgraded; secret redaction fixes, also
+  for speech; published page ids are bound to their bot; long commands and replies no longer stall the server;
+  smoother typing and streaming in long chats; faster start with many conversations; replies kept across a
+  reconnect; Claude Opus 5.6 and Sonnet 5.6 with a 1M context; a notice when a model is retired; automatic
+  shortening for vLLM, OpenRouter and DeepSeek; a team inbox, team usage limits and a spending page, department
+  note review (the new team layout of 0.1.219 can be switched back in Settings); page-layout Word previews; an
+  attachment size limit of 4 GiB by default, adjustable; and several Antigravity fixes. Some of these only appear
+  in particular deployments. The seven patches of 0.1.7 were ported to this upstream version in the same order and
+  are shared with the PaaS, Podman and desktop editions (core.lock.json). Clicking a Word file name opens upstream's
+  page-layout preview; the plain-text preview stays as a second button. Behind Ingress, 0.1.219's new pairing
+  destination (a signed-in browser changing customers goes to the customers page) stays below the Ingress path.
+  Claude Code (2.1.337) and Codex (0.172.0) are unchanged. The candidate image verification also runs the
+  document_read smoke (a PDF, an XLSX and a CSV through a real upload, tool call and parser, driven by a scripted
+  loopback model) next to the file generation and file delivery smokes.
 
 - 0.1.7: the base moves from OpenMausBot v0.1.169 to v0.1.207, so everything upstream changed in between reaches the
   add-on. Update only after taking a Home Assistant backup: the first start of this version converts the data folder
