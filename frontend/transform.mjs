@@ -3,7 +3,7 @@ import { copyFile, mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const SOURCE_VERSION = "0.1.207";
+const SOURCE_VERSION = "0.1.219";
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(process.argv[2] ?? "");
 if (!process.argv[2]) throw new Error(`usage: node transform.mjs /path/to/OpenMausBot-${SOURCE_VERSION}`);
@@ -69,7 +69,9 @@ await replace("src/lib/brand.ts", [
 ]);
 await replace("src/pair/PairPage.tsx", [
   ['import { productName } from "../lib/brand";\n', 'import { productName } from "../lib/brand";\nimport { appRoute } from "../lib/ingress-runtime";\n'],
-  ['const next = pairedDestination(location.search);', 'const next = appRoute(pairedDestination(location.search));'],
+  // 0.1.219 picks the destination in two steps (a browser changing customers lands on CUSTOMERS_LINK); the comparison
+  // with "/" reads the plain route, so only the final destination is put below the Ingress path.
+  ['const next = customers ? CUSTOMERS_LINK : asked;', 'const next = appRoute(customers ? CUSTOMERS_LINK : asked);'],
   ['location.replace(pairedDestination(location.search))', 'location.replace(appRoute(pairedDestination(location.search)))'],
   ['<a href="/" className="text-accent underline">', '<a href={appRoute("/")} className="text-accent underline">'],
 ]);
