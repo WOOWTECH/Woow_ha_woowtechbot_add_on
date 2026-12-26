@@ -81,3 +81,30 @@ jobs:
           version=$(python3 scripts/check-release-inputs.py --arch amd64)
           docker history --no-trunc=false --format '{{.Size}}\t{{.CreatedBy}}' "woowtechbot-candidate:${version}" | sort -hr | head -n 8 | cut -c1-160 || true
           df -h / | tail -n 1
+      - name: Check out the matching Podman wrapper
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: WOOWTECH/Woow_podman_woowtechbot
+          ref: 02309b738987d84c20a36aa5dc2146079c4fa695
+          path: .build/derivative
+          persist-credentials: false
+      - name: Build the rootless Podman image on this exact HA build and run this build's file smokes on it
+        shell: bash
+        run: |
+          set -euo pipefail
+          cmp core.lock.json .build/derivative/config/core.lock.json
+          if ! command -v podman >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y podman
+          fi
+          podman --version
+          version=$(python3 scripts/check-release-inputs.py --arch amd64)
+          local_image="woowtechbot-candidate:$version"
+          config_id=$(docker inspect --type=image --format '{{.Id}}' "$local_image")
+          docker save "$local_image" | podman load
+          docker image rm "$local_image" >/dev/null
+          df -h / | tail -n 1
+          python3 -B .build/derivative/scripts/test-local-core.py "$config_id" --preview-version "$version" | tee "$RUNNER_TEMP/trial.out"
+          image=$(python3 -c 'import json,sys; print(json.loads(open(sys.argv[1]).read().splitlines()[-1])["image"])' "$RUNNER_TEMP/trial.out")
+          WTB_TRIAL_BASE="$config_id" WTB_TRIAL_HA_COMMIT="$(git rev-parse HEAD)" \
+            .build/derivative/tests/derivative-file-smokes.sh "$image" "$PWD"
