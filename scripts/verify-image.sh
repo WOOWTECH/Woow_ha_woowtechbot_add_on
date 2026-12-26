@@ -152,5 +152,7 @@ if [ "$tools" = 1 ]; then
   timeout 10 docker exec -i --user 1001:1001 "$name" /bin/bash -c 'umask 077; cat > /tmp/generate.py' < "$root/scripts/file-generation-smoke.py"
   timeout 250 docker exec -i --user 1001:1001 -e HOME=/data -e OMB_DATA_DIR=/data/.openmausbot "$name" node --input-type=module < "$root/scripts/file-delivery-smoke.mjs"
   timeout 510 docker exec -i --user 1001:1001 -e HOME=/data -e OMB_DATA_DIR=/data/.openmausbot -e FILE_DELIVERY_CREATE=1 -e FILE_DELIVERY_RICH=1 "$name" node --input-type=module < "$root/scripts/file-delivery-smoke.mjs"
+  # document_read on a PDF, an XLSX and a CSV: real upload, tool call and parser, scripted loopback model (the same file as PaaS's smoke).
+  timeout 240 docker exec -i --user 1001:1001 -e HOME=/data -e OMB_DATA_DIR=/data/.openmausbot "$name" node --input-type=module < "$root/scripts/test-candidate-document-read.mjs"
 fi
 docker inspect --format 'Runtime state={{.State.Status}} oom={{.State.OOMKilled}}' "$name"
