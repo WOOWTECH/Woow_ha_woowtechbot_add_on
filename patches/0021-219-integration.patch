@@ -323,7 +323,7 @@ index d679899bec0590fc88d0f0e39b2f56ee31beae94..5fe4dc8b4f78892ee00663f400159c4d
  // A cloud page may open the native chooser, never choose a destination or edit the saved list.
  // Once My Cloud is home the switcher lists only whole places, and shows only when there is more than My Cloud.
 diff --git a/electron/preload.cjs b/electron/preload.cjs
-index 8abd2fe4ccd24581a1faf108f3668adc511be735..de361abba5c65276b1037e9f4bc19c9f56062832 100644
+index ce18bc55f89dc4897833d8c5399feea52b59577e..4446b30dd6502d7e52881a7bb330ff930e1f2dc8 100644
 --- a/electron/preload.cjs
 +++ b/electron/preload.cjs
 @@ -1,5 +1,8 @@
@@ -335,7 +335,7 @@ index 8abd2fe4ccd24581a1faf108f3668adc511be735..de361abba5c65276b1037e9f4bc19c9f
  
  // Sandboxed preloads get Electron's restricted `require`, which cannot load sibling CommonJS files.
  const desktopRemoteClient = process.argv.includes("--openmausbot-remote-client");
-@@ -641,7 +644,7 @@ const bridge = {
+@@ -647,7 +650,7 @@ const bridge = {
      onStatus: hear("environments:status-changed", null),
      onOpenSettings: hear("workspaces:open-settings"),
    },
@@ -344,7 +344,7 @@ index 8abd2fe4ccd24581a1faf108f3668adc511be735..de361abba5c65276b1037e9f4bc19c9f
      state: () => ipcRenderer.invoke("cloud-account:state"),
      begin: () => ipcRenderer.invoke("cloud-account:begin"),
      signInAgain: () => ipcRenderer.invoke("cloud-account:signInAgain"),
-@@ -686,7 +689,7 @@ const bridge = {
+@@ -692,7 +695,7 @@ const bridge = {
      },
    } : undefined,
    // Either page: the one-time move's line.
@@ -353,7 +353,7 @@ index 8abd2fe4ccd24581a1faf108f3668adc511be735..de361abba5c65276b1037e9f4bc19c9f
      notice: () => ipcRenderer.invoke("cloud-send:notice"), dismiss: signature => ipcRenderer.invoke("cloud-send:dismiss", String(signature)),
      moveRetry: () => isLocalPage || navigator.userActivation?.isActive === true
        ? ipcRenderer.invoke("cloud-send:move-retry") : Promise.reject(new Error("Choose Try again to move.")),
-@@ -775,7 +778,7 @@ const bridge = {
+@@ -781,7 +784,7 @@ const bridge = {
      onChanged: hear("two-places:changed", null),
    },
    // Who is signed in on this device: this app's own pages only (main checks the sender). No token ever comes through here.
@@ -362,7 +362,7 @@ index 8abd2fe4ccd24581a1faf108f3668adc511be735..de361abba5c65276b1037e9f4bc19c9f
      list: () => ipcRenderer.invoke("accounts:list"),
      signOut: id => ipcRenderer.invoke("accounts:sign-out", String(id)),
      addStart: email => ipcRenderer.invoke("accounts:add-start", String(email)),
-@@ -790,13 +793,13 @@ const bridge = {
+@@ -796,13 +799,13 @@ const bridge = {
      onOpenSheet: hear("accounts:open-sheet", (request) => request && typeof request === "object" ? request : {}),
    } : undefined,
    // Any place's page: opens the accounts sheet on the rail's page, from the person's click. The page learns nothing of them.
@@ -9057,6 +9057,43 @@ index b9a75f2fe65d031de86e9db1b20ed0a1e5e3d0a6..07c513a29122ad551abe99f2af7b6464
                  {/* A Winkfold drawing has no expressions of its own. */}
                  {!isWinkfoldBody(costume ?? body) && (
                    <div className="flex flex-wrap items-center justify-center gap-1.5 pt-2.5" role="group" aria-label={t("botPanel.avatar.face")}>
+diff --git a/src/components/devices/phone-app-wording.test.ts b/src/components/devices/phone-app-wording.test.ts
+new file mode 100644
+index 0000000000000000000000000000000000000000..8b20b6df766b4b5c64f9e85b0847002e9e43b894
+--- /dev/null
++++ b/src/components/devices/phone-app-wording.test.ts
+@@ -0,0 +1,31 @@
++// woowtechbot: the phone that pairs here runs upstream's MausBot phone app, not a woowtechbot app. The add-device card and
++// its first step say so in every language this product ships, and the server page's "open in the app" link stays the
++// scheme that app registers.
++import { afterEach, describe, expect, it } from "vitest";
++
++import { setLocale, t } from "@/lib/i18n";
++import { openInAppLink, phoneBrowser } from "../../pair/PairPage";
++
++afterEach(() => setLocale("en"));
++
++/** What the rebrand makes of {app} in these sentences (branding/rebrand/rules.mjs UPSTREAM_APP_KEYS): the phone app's store name. */
++const PHONE_APP = "MausBot";
++
++describe("woowtechbot: the phone app is upstream's", () => {
++  it("names the phone app on the add-device card and says where it comes from", () => {
++    const said = (locale: string) => {
++      setLocale(locale);
++      return [t("devicesPage.add.phoneLine", { app: PHONE_APP }), t("devicesPage.addFlow.phoneLede", { app: PHONE_APP })];
++    };
++    expect(said("zh-tw")).toEqual(["用 MausBot 手機 App 掃描 QR 碼", "你的手機安裝 MausBot App（由上游開源專案提供）後，即可與這裡的機器人對話。"]);
++    expect(said("zh")).toEqual(["用 MausBot 手机应用扫描二维码", "你的手机安装 MausBot 应用（由上游开源项目提供），与这里的机器人通信。"]);
++    expect(said("en")).toEqual(["Scan a code with the MausBot phone app", "Your phone gets the MausBot app, made by the upstream open-source project, and talks to the bots here."]);
++  });
++
++  it("keeps the pair page's link in the scheme the phone app registers, and offers it only on a phone or tablet", () => {
++    expect(openInAppLink("https://bots.example.test", "")).toBe("openmausbot://pair?address=https%3A%2F%2Fbots.example.test");
++    expect(phoneBrowser("Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)", 5)).toBe(true);
++    expect(phoneBrowser("Mozilla/5.0 (X11; Linux x86_64) woowtechbot/0.1.8 Electron", 0)).toBe(false);
++    expect(phoneBrowser("Mozilla/5.0 (Macintosh; Intel Mac OS X 15_0) woowtechbot/0.1.8 Electron", 0)).toBe(false);
++  });
++});
 diff --git a/src/components/room-panel/ResponderPage.tsx b/src/components/room-panel/ResponderPage.tsx
 index a1608e4b66b99da89cc0fc8f4e430640fdb1120b..c158a3016d406eca407ac39750cbac15015ec698 100644
 --- a/src/components/room-panel/ResponderPage.tsx
@@ -9731,7 +9768,7 @@ index 0000000000000000000000000000000000000000..91b8caaef8d8e76c804080c33b99d1f2
 +  return [...apps.filter((app) => !app.partner), ...apps.filter((app) => app.partner)].map(plain);
 +}
 diff --git a/src/locales/ar.json b/src/locales/ar.json
-index 8ebe71ac3eaaa252df9cb9a1f44ad50be0488074..bf7ac0d9e96685effc60c2e4bd2a1a9f39859adb 100644
+index 8ebe71ac3eaaa252df9cb9a1f44ad50be0488074..cd72fa16151e2c0525a177524c2108e65262b2ef 100644
 --- a/src/locales/ar.json
 +++ b/src/locales/ar.json
 @@ -306,6 +306,7 @@
@@ -9758,7 +9795,23 @@ index 8ebe71ac3eaaa252df9cb9a1f44ad50be0488074..bf7ac0d9e96685effc60c2e4bd2a1a9f
    "mascot.expression.idle": "خامل",
    "mascot.expression.happy": "سعيد",
    "mascot.expression.curious": "فضولي",
-@@ -13781,6 +13784,7 @@
+@@ -12754,7 +12757,6 @@
+   "devicesPage.network.line.ready": "متصل باسم {name}. يمكن لأجهزة الكمبيوتر الأخرى الخاصة بك على Tailscale الاتصال هنا.",
+   "devicesPage.network.line.notShared": "متصل باسم {name}. اسمح لأجهزة الكمبيوتر الأخرى الخاصة بك على Tailscale بالاتصال هنا.",
+   "devicesPage.add.phone": "هاتف",
+-  "devicesPage.add.phoneLine": "امسح رمزًا باستخدام تطبيق {app}",
+   "devicesPage.add.computer": "كمبيوتر",
+   "devicesPage.add.computerLine": "كمبيوتر محمول أو مكتبي أو Mac mini مثبّت عليه التطبيق",
+   "devicesPage.add.server": "خادمك الخاص",
+@@ -12787,7 +12789,6 @@
+   "devicesPage.add.serverTitle": "إضافة خادمك الخاص",
+   "devicesPage.add.cloudTitle": "الحصول على Cloud",
+   "devicesPage.addFlow.chooseLede": "ماذا تريد أن تضيف؟",
+-  "devicesPage.addFlow.phoneLede": "يحصل هاتفك على تطبيق {app} ويتواصل مع الروبوتات هنا.",
+   "devicesPage.addFlow.computerLede": "يفتح كمبيوتر آخر مثبّت عليه تطبيق {app} هذا الكمبيوتر وروبوتاته.",
+   "devicesPage.addFlow.serverLede": "جهاز تستأجره، أو جهاز يبقى قيد التشغيل في المنزل، وله روبوتاته الخاصة.",
+   "devicesPage.addFlow.cloudLede": "تشغّل Cloud روبوتاتك نيابةً عنك، وتعمل دائمًا حتى عندما يكون هذا الكمبيوتر مطفأً.",
+@@ -13781,6 +13782,7 @@
    "browser.point.area": "منطقة",
    "browser.point.drawing": "رسم",
    "settings.features.promotions": "الرسائل الترويجية",
@@ -9766,7 +9819,7 @@ index 8ebe71ac3eaaa252df9cb9a1f44ad50be0488074..bf7ac0d9e96685effc60c2e4bd2a1a9f
    "settings.features.promotionsLine": "عرض عروض الترقية والرسائل المموّلة.",
    "settings.features.suggestedReplies": "الردود المقترحة",
    "settings.features.suggestedRepliesLine": "بعد أن يرد البوت، يقترح ما قد تقوله بعد ذلك. يكتبها الذكاء الاصطناعي الخاص بالبوت باستخدام أصغر نماذجه، مما يستهلك قليلًا من خطتك أو رصيد API.",
-@@ -14534,6 +14538,7 @@
+@@ -14534,6 +14536,7 @@
    "settings.privacy.offTheGrid.held": "وضع خارج الشبكة مُفعَّل.",
    "settings.privacy.offTheGrid.forced": "مُفعَّل لهذا الخادم بواسطة {variable} في بيئته.",
    "settings.privacy.offTheGrid.managed": "لا يمكن تغييره إلا لمن يدير هذا الخادم.",
@@ -9775,7 +9828,7 @@ index 8ebe71ac3eaaa252df9cb9a1f44ad50be0488074..bf7ac0d9e96685effc60c2e4bd2a1a9f
    "server.skillReview.started": "جارٍ مراجعة هذه المحادثة بحثًا عن تغييرات في المهارات…",
    "server.skillReview.nothing": "مراجعة المهارات: لا شيء لتغييره.",
 diff --git a/src/locales/de.json b/src/locales/de.json
-index 611653203e24145df3005f911b42d77f03928b5a..879b7e24605fb7dbb1132a7cfe9ea253209d57dc 100644
+index 611653203e24145df3005f911b42d77f03928b5a..b7acc1e358a554defa94b9409052940de7ffc0e3 100644
 --- a/src/locales/de.json
 +++ b/src/locales/de.json
 @@ -2910,6 +2910,7 @@
@@ -9786,7 +9839,15 @@ index 611653203e24145df3005f911b42d77f03928b5a..879b7e24605fb7dbb1132a7cfe9ea253
    "defaultBot.hide": "Aus der Seitenleiste ausblenden",
    "defaultBot.hideHint": "Er arbeitet weiter. Blende ihn unter Einstellungen (In der Seitenleiste) wieder ein.",
    "defaultBot.hidden": "{name} ist aus der Seitenleiste ausgeblendet. Blende ihn unter Einstellungen (In der Seitenleiste) wieder ein.",
-@@ -5327,6 +5328,7 @@
+@@ -4539,7 +4540,6 @@
+   "devicesPage.network.line.ready": "Verbunden als {name}. Deine anderen Computer in Tailscale können sich hier verbinden.",
+   "devicesPage.network.line.notShared": "Verbunden als {name}. Erlaube deinen anderen Computern in Tailscale, sich hier zu verbinden.",
+   "devicesPage.add.phone": "Telefon",
+-  "devicesPage.add.phoneLine": "Scanne einen Code mit der {app}-App",
+   "devicesPage.add.computer": "Computer",
+   "devicesPage.add.computerLine": "Ein Laptop, Desktop oder Mac mini mit der App",
+   "devicesPage.add.server": "Dein eigener Server",
+@@ -5327,6 +5327,7 @@
    "browser.point.drawing": "Zeichnung",
    "settings.features.promotions": "Werbenachrichten",
    "settings.features.promotionsLine": "Upgrade-Angebote und gesponserte Nachrichten anzeigen.",
@@ -9794,7 +9855,7 @@ index 611653203e24145df3005f911b42d77f03928b5a..879b7e24605fb7dbb1132a7cfe9ea253
    "settings.features.suggestedReplies": "Antwortvorschläge",
    "settings.features.suggestedRepliesLine": "Schlägt nach einer Bot-Antwort vor, was du als Nächstes schreiben könntest. Die KI des Bots schreibt ihn mit ihrem kleinsten Modell, das verbraucht etwas von deinem Abo oder API-Guthaben.",
    "composer.placeholder.newThread": "Einen Thread in {name} beginnen",
-@@ -5923,7 +5925,9 @@
+@@ -5923,7 +5924,9 @@
    "settings.privacy.offTheGrid.held": "Unter dem Radar ist an.",
    "settings.privacy.offTheGrid.forced": "Für diesen Server eingeschaltet durch {variable} in seiner Umgebung.",
    "settings.privacy.offTheGrid.managed": "Nur wer diesen Server verwaltet, kann das ändern.",
@@ -9805,7 +9866,7 @@ index 611653203e24145df3005f911b42d77f03928b5a..879b7e24605fb7dbb1132a7cfe9ea253
    "server.skillReview.nothing": "Skill-Prüfung: nichts zu ändern.",
    "server.skillReview.queued": "Skill-Prüfung: Sie startet, sobald ich mit meiner Arbeit fertig bin.",
 diff --git a/src/locales/en.json b/src/locales/en.json
-index 041a97179950e1269c735a189dfd2104b06edae8..39a9127fa8d6b85534a8c8ca74cf56db86d14c30 100644
+index 041a97179950e1269c735a189dfd2104b06edae8..41cabcb837c45ebcbc2f9a8dc0db3f60a77ec09a 100644
 --- a/src/locales/en.json
 +++ b/src/locales/en.json
 @@ -9111,6 +9111,7 @@
@@ -9849,6 +9910,24 @@ index 041a97179950e1269c735a189dfd2104b06edae8..39a9127fa8d6b85534a8c8ca74cf56db
    "activity.tool.team.whatChanged": "What changed",
    "serverError.voice.utteranceTooLong": "voice utterances are limited to 500 characters",
    "browser.panel.restore": "Restore size",
+@@ -13161,7 +13174,7 @@
+   "devicesPage.network.line.ready": "On it as {name}. Your other computers on Tailscale can connect here.",
+   "devicesPage.network.line.notShared": "On it as {name}. Let your other computers on Tailscale connect here.",
+   "devicesPage.add.phone": "Phone",
+-  "devicesPage.add.phoneLine": "Scan a code with the {app} app",
++  "devicesPage.add.phoneLine": "Scan a code with the {app} phone app",
+   "devicesPage.add.computer": "Computer",
+   "devicesPage.add.computerLine": "A laptop, desktop or Mac mini with the app",
+   "devicesPage.add.server": "Your own server",
+@@ -13194,7 +13207,7 @@
+   "devicesPage.add.serverTitle": "Add your own server",
+   "devicesPage.add.cloudTitle": "Get a Cloud",
+   "devicesPage.addFlow.chooseLede": "What would you like to add?",
+-  "devicesPage.addFlow.phoneLede": "Your phone gets the {app} app and talks to the bots here.",
++  "devicesPage.addFlow.phoneLede": "Your phone gets the {app} app, made by the upstream open-source project, and talks to the bots here.",
+   "devicesPage.addFlow.computerLede": "Another computer with the {app} app opens this one and its bots.",
+   "devicesPage.addFlow.serverLede": "A machine you rent, or one that stays on at home, with bots of its own.",
+   "devicesPage.addFlow.cloudLede": "A Cloud runs your bots for you, always on, even when this computer is off.",
 @@ -14199,6 +14212,7 @@
    "browser.point.drawing": "Drawing",
    "settings.features.promotions": "Promotional messages",
@@ -9868,7 +9947,7 @@ index 041a97179950e1269c735a189dfd2104b06edae8..39a9127fa8d6b85534a8c8ca74cf56db
    "server.skillReview.nothing": "Skill review: nothing to change.",
    "server.skillReview.queued": "Skill review: it starts when I finish what I'm doing.",
 diff --git a/src/locales/es.json b/src/locales/es.json
-index 218135550139477c029810eb1039f3fcbb248906..dfd73e339e5da8812721f4e6a3507d2821beb4c2 100644
+index 218135550139477c029810eb1039f3fcbb248906..f88560278cef01d72e25d28eb17aae1edd7762eb 100644
 --- a/src/locales/es.json
 +++ b/src/locales/es.json
 @@ -5907,6 +5907,7 @@
@@ -9879,7 +9958,15 @@ index 218135550139477c029810eb1039f3fcbb248906..dfd73e339e5da8812721f4e6a3507d28
    "defaultBot.hide": "Ocultar de la barra lateral",
    "defaultBot.hideHint": "Sigue funcionando. Vuelve a mostrarlo en Ajustes (En la barra lateral).",
    "defaultBot.hidden": "{name} ya no está en la barra lateral. Vuelve a mostrarlo en Ajustes (En la barra lateral).",
-@@ -7569,6 +7570,7 @@
+@@ -6964,7 +6965,6 @@
+   "devicesPage.network.line.ready": "Conectado como {name}. Tus otros ordenadores en Tailscale pueden conectarse aquí.",
+   "devicesPage.network.line.notShared": "Conectado como {name}. Deja que tus otros ordenadores en Tailscale se conecten aquí.",
+   "devicesPage.add.phone": "Teléfono",
+-  "devicesPage.add.phoneLine": "Escanea un código con la app de {app}",
+   "devicesPage.add.computer": "Ordenador",
+   "devicesPage.add.computerLine": "Un portátil, un sobremesa o un Mac mini con la app",
+   "devicesPage.add.server": "Tu propio servidor",
+@@ -7569,6 +7569,7 @@
    "browser.point.drawing": "Dibujo",
    "settings.features.promotions": "Mensajes promocionales",
    "settings.features.promotionsLine": "Mostrar ofertas de mejora de plan y mensajes patrocinados.",
@@ -9887,7 +9974,7 @@ index 218135550139477c029810eb1039f3fcbb248906..dfd73e339e5da8812721f4e6a3507d28
    "settings.features.suggestedReplies": "Respuestas sugeridas",
    "settings.features.suggestedRepliesLine": "Cuando un bot responde, sugiere lo que podrías decir después. La propia IA del bot la escribe con su modelo más pequeño, que consume un poco de tu plan o crédito de API.",
    "composer.placeholder.approvalFirst": "Responde primero a la aprobación",
-@@ -8188,7 +8190,9 @@
+@@ -8188,7 +8189,9 @@
    "settings.privacy.offTheGrid.held": "Fuera del radar está activado.",
    "settings.privacy.offTheGrid.forced": "Activado para este servidor por {variable} en su entorno.",
    "settings.privacy.offTheGrid.managed": "Solo quien administra este servidor puede cambiarlo.",
@@ -9920,7 +10007,7 @@ index b7a93dde84d24177be6b3d76fe2cba028c743e7f..15243c1ecbc5a7ee87ac151fbcefb45f
    "settings.vault.connect.check": "بررسی کلید",
    "settings.vault.connect.onePassword.readOnly": "بات‌ها فقط می‌خوانند. هیچ چیزی در 1Password تغییر نمی‌کند.",
 diff --git a/src/locales/fr.json b/src/locales/fr.json
-index 34a1a465f8c7d68215207743a1f52c94266bf490..5bca221261b7213f27d76301fe2bc534450786fd 100644
+index 34a1a465f8c7d68215207743a1f52c94266bf490..a04bf199b274af2ef1d0d497dead3dab2e973a06 100644
 --- a/src/locales/fr.json
 +++ b/src/locales/fr.json
 @@ -2951,6 +2951,7 @@
@@ -9931,7 +10018,15 @@ index 34a1a465f8c7d68215207743a1f52c94266bf490..5bca221261b7213f27d76301fe2bc534
    "defaultBot.hide": "Masquer de la barre latérale",
    "defaultBot.hideHint": "Il continue de fonctionner. Réaffichez-le dans Paramètres (Dans la barre latérale).",
    "defaultBot.hidden": "{name} n'est plus dans la barre latérale. Réaffichez-le dans Paramètres (Dans la barre latérale).",
-@@ -5097,6 +5098,7 @@
+@@ -4417,7 +4418,6 @@
+   "devicesPage.network.line.ready": "Connecté en tant que {name}. Vos autres ordinateurs sur Tailscale peuvent se connecter ici.",
+   "devicesPage.network.line.notShared": "Connecté en tant que {name}. Autorisez vos autres ordinateurs sur Tailscale à se connecter ici.",
+   "devicesPage.add.phone": "Téléphone",
+-  "devicesPage.add.phoneLine": "Scannez un code avec l'app {app}",
+   "devicesPage.add.computer": "Ordinateur",
+   "devicesPage.add.computerLine": "Un portable, un ordinateur de bureau ou un Mac mini avec l'app",
+   "devicesPage.add.server": "Votre propre serveur",
+@@ -5097,6 +5097,7 @@
    "browser.point.drawing": "Dessin",
    "settings.features.promotions": "Messages promotionnels",
    "settings.features.promotionsLine": "Afficher les offres de changement de forfait et les messages sponsorisés.",
@@ -9939,7 +10034,7 @@ index 34a1a465f8c7d68215207743a1f52c94266bf490..5bca221261b7213f27d76301fe2bc534
    "settings.features.suggestedReplies": "Réponses suggérées",
    "settings.features.suggestedRepliesLine": "Après la réponse d'un bot, suggère ce que vous pourriez dire ensuite. L'IA du bot l'écrit avec son plus petit modèle, ce qui utilise un peu de votre forfait ou de votre crédit API.",
    "composer.placeholder.approvalFirst": "Répondez d'abord à l'autorisation",
-@@ -5721,7 +5723,9 @@
+@@ -5721,7 +5722,9 @@
    "settings.privacy.offTheGrid.held": "Hors radar est activé.",
    "settings.privacy.offTheGrid.forced": "Activé pour ce serveur par {variable} dans son environnement.",
    "settings.privacy.offTheGrid.managed": "Seule une personne qui gère ce serveur peut le modifier.",
@@ -9950,7 +10045,7 @@ index 34a1a465f8c7d68215207743a1f52c94266bf490..5bca221261b7213f27d76301fe2bc534
    "settings.vault.connect.check": "Vérifier la clé",
    "settings.vault.connect.onePassword.readOnly": "Les bots ne font que lire. Rien n'est modifié dans 1Password.",
 diff --git a/src/locales/hi.json b/src/locales/hi.json
-index 745e6795405161bf575b2467abfb2b45a8f82710..b1bb3941c58cd7dc36cdc2b33b0c6f9b9450e207 100644
+index 745e6795405161bf575b2467abfb2b45a8f82710..6b63c3bfb6225e27601ce1e43e9cd54286d6f424 100644
 --- a/src/locales/hi.json
 +++ b/src/locales/hi.json
 @@ -2955,6 +2955,7 @@
@@ -9961,7 +10056,15 @@ index 745e6795405161bf575b2467abfb2b45a8f82710..b1bb3941c58cd7dc36cdc2b33b0c6f9b
    "defaultBot.hide": "साइडबार से छिपाएँ",
    "defaultBot.hideHint": "यह काम करता रहता है। सेटिंग्स (साइडबार में) में इसे फिर से दिखाएँ।",
    "defaultBot.hidden": "{name} अब साइडबार में नहीं है। सेटिंग्स (साइडबार में) में इसे फिर से दिखाएँ।",
-@@ -4957,6 +4958,7 @@
+@@ -4275,7 +4276,6 @@
+   "devicesPage.network.line.ready": "{name} नाम से जुड़ा है। Tailscale पर आपके दूसरे कंप्यूटर यहाँ कनेक्ट हो सकते हैं।",
+   "devicesPage.network.line.notShared": "{name} नाम से जुड़ा है। Tailscale पर अपने दूसरे कंप्यूटरों को यहाँ कनेक्ट होने दें।",
+   "devicesPage.add.phone": "फ़ोन",
+-  "devicesPage.add.phoneLine": "{app} ऐप से एक कोड स्कैन करें",
+   "devicesPage.add.computer": "कंप्यूटर",
+   "devicesPage.add.computerLine": "ऐप वाला लैपटॉप, डेस्कटॉप या Mac mini",
+   "devicesPage.add.server": "आपका अपना सर्वर",
+@@ -4957,6 +4957,7 @@
    "browser.point.drawing": "ड्रॉइंग",
    "settings.features.promotions": "प्रचार संदेश",
    "settings.features.promotionsLine": "अपग्रेड ऑफ़र और प्रायोजित संदेश दिखाएँ।",
@@ -9969,7 +10072,7 @@ index 745e6795405161bf575b2467abfb2b45a8f82710..b1bb3941c58cd7dc36cdc2b33b0c6f9b
    "settings.features.suggestedReplies": "सुझाए गए जवाब",
    "settings.features.suggestedRepliesLine": "बॉट के जवाब के बाद सुझाता है कि आप आगे क्या कह सकते हैं। बॉट का अपना AI इसे अपने सबसे छोटे मॉडल से लिखता है, जिससे आपके प्लान या API क्रेडिट का थोड़ा हिस्सा खर्च होता है।",
    "composer.placeholder.approvalFirst": "पहले मंज़ूरी का जवाब दें",
-@@ -5581,7 +5583,9 @@
+@@ -5581,7 +5582,9 @@
    "settings.privacy.offTheGrid.held": "ऑफ़ द ग्रिड चालू है।",
    "settings.privacy.offTheGrid.forced": "इस सर्वर के लिए उसके परिवेश में {variable} ने चालू किया है।",
    "settings.privacy.offTheGrid.managed": "केवल इस सर्वर को सँभालने वाला व्यक्ति इसे बदल सकता है।",
@@ -9980,7 +10083,7 @@ index 745e6795405161bf575b2467abfb2b45a8f82710..b1bb3941c58cd7dc36cdc2b33b0c6f9b
    "settings.vault.connect.check": "कुंजी जाँचें",
    "settings.vault.connect.onePassword.readOnly": "बॉट सिर्फ़ पढ़ते हैं। 1Password में कुछ भी बदला नहीं जाता।",
 diff --git a/src/locales/id.json b/src/locales/id.json
-index dd0cd1f43394120f76d27a3dd986883d6d8375cb..64e459450c1f31613d413930a066d343bc444348 100644
+index dd0cd1f43394120f76d27a3dd986883d6d8375cb..47bdff14961742051fffebea1acf0d41394cff14 100644
 --- a/src/locales/id.json
 +++ b/src/locales/id.json
 @@ -8798,6 +8798,7 @@
@@ -9999,7 +10102,23 @@ index dd0cd1f43394120f76d27a3dd986883d6d8375cb..64e459450c1f31613d413930a066d343
    "mascot.expression.idle": "diam",
    "mascot.expression.happy": "senang",
    "mascot.expression.curious": "penasaran",
-@@ -14098,6 +14100,7 @@
+@@ -13073,7 +13075,6 @@
+   "devicesPage.network.line.ready": "Terhubung sebagai {name}. Komputer Anda lainnya di Tailscale dapat terhubung ke sini.",
+   "devicesPage.network.line.notShared": "Terhubung sebagai {name}. Izinkan komputer Anda lainnya di Tailscale terhubung ke sini.",
+   "devicesPage.add.phone": "Ponsel",
+-  "devicesPage.add.phoneLine": "Pindai kode dengan aplikasi {app}",
+   "devicesPage.add.computer": "Komputer",
+   "devicesPage.add.computerLine": "Laptop, desktop, atau Mac mini dengan aplikasinya",
+   "devicesPage.add.server": "Server Anda sendiri",
+@@ -13106,7 +13107,6 @@
+   "devicesPage.add.serverTitle": "Tambah server Anda sendiri",
+   "devicesPage.add.cloudTitle": "Dapatkan Cloud",
+   "devicesPage.addFlow.chooseLede": "Apa yang ingin Anda tambahkan?",
+-  "devicesPage.addFlow.phoneLede": "Ponsel Anda menggunakan aplikasi {app} untuk berbicara dengan bot di sini.",
+   "devicesPage.addFlow.computerLede": "Komputer lain dengan aplikasi {app} dapat membuka komputer ini beserta bot-botnya.",
+   "devicesPage.addFlow.serverLede": "Mesin yang Anda sewa, atau yang selalu menyala di rumah, dengan bot-botnya sendiri.",
+   "devicesPage.addFlow.cloudLede": "Cloud menjalankan bot Anda, selalu aktif, bahkan saat komputer ini mati.",
+@@ -14098,6 +14098,7 @@
    "browser.point.drawing": "Gambar",
    "settings.features.promotions": "Pesan promosi",
    "settings.features.promotionsLine": "Tampilkan penawaran peningkatan dan pesan bersponsor.",
@@ -10007,7 +10126,7 @@ index dd0cd1f43394120f76d27a3dd986883d6d8375cb..64e459450c1f31613d413930a066d343
    "settings.features.suggestedReplies": "Saran balasan",
    "settings.features.suggestedRepliesLine": "Setelah bot membalas, sarankan apa yang mungkin Anda katakan berikutnya. AI milik bot menulisnya dengan model terkecilnya, yang menggunakan sedikit kuota paket atau kredit API Anda.",
    "settings.features.skillsLibrary": "Pustaka skill",
-@@ -14861,7 +14864,9 @@
+@@ -14861,7 +14862,9 @@
    "settings.privacy.offTheGrid.held": "Di luar jangkauan aktif.",
    "settings.privacy.offTheGrid.forced": "Diaktifkan untuk server ini oleh {variable} di lingkungannya.",
    "settings.privacy.offTheGrid.managed": "Hanya orang yang mengelola server ini yang dapat mengubahnya.",
@@ -10018,7 +10137,7 @@ index dd0cd1f43394120f76d27a3dd986883d6d8375cb..64e459450c1f31613d413930a066d343
    "server.skillReview.nothing": "Tinjauan skill: tidak ada yang perlu diubah.",
    "server.skillReview.queued": "Tinjauan skill: dimulai setelah saya menyelesaikan pekerjaan saat ini.",
 diff --git a/src/locales/it.json b/src/locales/it.json
-index 29cb56805620e44b095fdd431caa3f14d870f5f5..2b7e0a5b0ce89bb86e04d2efcff2c02c4a03748f 100644
+index 29cb56805620e44b095fdd431caa3f14d870f5f5..fe4ab89b042db5d9dfa03d18ffbfe69b0c0e6c16 100644
 --- a/src/locales/it.json
 +++ b/src/locales/it.json
 @@ -8020,6 +8020,7 @@
@@ -10037,7 +10156,23 @@ index 29cb56805620e44b095fdd431caa3f14d870f5f5..2b7e0a5b0ce89bb86e04d2efcff2c02c
    "mascot.expression.idle": "in attesa",
    "mascot.expression.happy": "felice",
    "mascot.expression.curious": "curioso",
-@@ -12938,6 +12940,7 @@
+@@ -11994,7 +11996,6 @@
+   "devicesPage.network.line.ready": "Connesso come {name}. Gli altri tuoi computer su Tailscale possono connettersi qui.",
+   "devicesPage.network.line.notShared": "Connesso come {name}. Consenti agli altri tuoi computer su Tailscale di connettersi qui.",
+   "devicesPage.add.phone": "Telefono",
+-  "devicesPage.add.phoneLine": "Scansiona un codice con l'app {app}",
+   "devicesPage.add.computer": "Computer",
+   "devicesPage.add.computerLine": "Un laptop, desktop o Mac mini con l'app",
+   "devicesPage.add.server": "Il tuo server personale",
+@@ -12027,7 +12028,6 @@
+   "devicesPage.add.serverTitle": "Aggiungi un tuo server",
+   "devicesPage.add.cloudTitle": "Ottieni un Cloud",
+   "devicesPage.addFlow.chooseLede": "Cosa vuoi aggiungere?",
+-  "devicesPage.addFlow.phoneLede": "Il telefono installa l'app {app} e parla con i bot qui.",
+   "devicesPage.addFlow.computerLede": "Un altro computer con l'app {app} apre questo computer e i suoi bot.",
+   "devicesPage.addFlow.serverLede": "Una macchina che affitti, o che resta accesa a casa, con bot propri.",
+   "devicesPage.addFlow.cloudLede": "Un Cloud fa girare i tuoi bot per te, sempre attivo, anche quando questo computer è spento.",
+@@ -12938,6 +12938,7 @@
    "browser.point.drawing": "Disegno",
    "settings.features.promotions": "Messaggi promozionali",
    "settings.features.promotionsLine": "Mostra le offerte di upgrade e i messaggi sponsorizzati.",
@@ -10045,7 +10180,7 @@ index 29cb56805620e44b095fdd431caa3f14d870f5f5..2b7e0a5b0ce89bb86e04d2efcff2c02c
    "settings.features.suggestedReplies": "Risposte suggerite",
    "settings.features.suggestedRepliesLine": "Dopo la risposta di un bot, suggerisce cosa potresti dire dopo. La scrive l'AI del bot con il suo modello più piccolo, che usa un po' del tuo piano o credito API.",
    "composer.placeholder.newThread": "Avvia una conversazione in {name}",
-@@ -13826,7 +13829,9 @@
+@@ -13826,7 +13827,9 @@
    "settings.privacy.offTheGrid.held": "Fuori dai radar è attivo.",
    "settings.privacy.offTheGrid.forced": "Attivato per questo server da {variable} nel suo ambiente.",
    "settings.privacy.offTheGrid.managed": "Solo chi gestisce questo server può cambiarlo.",
@@ -10056,7 +10191,7 @@ index 29cb56805620e44b095fdd431caa3f14d870f5f5..2b7e0a5b0ce89bb86e04d2efcff2c02c
    "settings.vault.connect.check": "Controlla la chiave",
    "settings.vault.connect.onePassword.readOnly": "I bot leggono soltanto. In 1Password non viene modificato nulla.",
 diff --git a/src/locales/ja.json b/src/locales/ja.json
-index fdbec22c01824212c875305f21695d0f008d8c62..12bb8ef9ed2bbddfc0486889dd6280fcc5100414 100644
+index fdbec22c01824212c875305f21695d0f008d8c62..f0674a694b6ab0c54295b40313687c10476a5916 100644
 --- a/src/locales/ja.json
 +++ b/src/locales/ja.json
 @@ -8255,6 +8255,7 @@
@@ -10075,7 +10210,23 @@ index fdbec22c01824212c875305f21695d0f008d8c62..12bb8ef9ed2bbddfc0486889dd6280fc
    "mascot.expression.idle": "待機中",
    "mascot.expression.happy": "うれしい",
    "mascot.expression.curious": "興味しんしん",
-@@ -13353,6 +13355,7 @@
+@@ -12370,7 +12372,6 @@
+   "devicesPage.network.line.ready": "{name} として接続中です。Tailscale 上の他のコンピューターからここに接続できます。",
+   "devicesPage.network.line.notShared": "{name} として接続中です。Tailscale 上の他のコンピューターからここへの接続を許可してください。",
+   "devicesPage.add.phone": "スマホ",
+-  "devicesPage.add.phoneLine": "{app} アプリでコードをスキャン",
+   "devicesPage.add.computer": "コンピューター",
+   "devicesPage.add.computerLine": "アプリを入れたノート PC、デスクトップ、Mac mini",
+   "devicesPage.add.server": "自分のサーバー",
+@@ -12403,7 +12404,6 @@
+   "devicesPage.add.serverTitle": "自分のサーバーを追加",
+   "devicesPage.add.cloudTitle": "Cloud を入手",
+   "devicesPage.addFlow.chooseLede": "何を追加しますか？",
+-  "devicesPage.addFlow.phoneLede": "スマホに {app} アプリを入れると、ここのボットとやり取りできます。",
+   "devicesPage.addFlow.computerLede": "{app} アプリが入った別のコンピューターから、このコンピューターとそのボットを開けます。",
+   "devicesPage.addFlow.serverLede": "レンタルしたマシンや自宅で常時オンのマシンで、独自のボットを動かします。",
+   "devicesPage.addFlow.cloudLede": "Cloud がボットを常時稼働させます。このコンピューターがオフのときも動きます。",
+@@ -13353,6 +13353,7 @@
    "browser.point.drawing": "描画",
    "settings.features.promotions": "プロモーションメッセージ",
    "settings.features.promotionsLine": "アップグレードの案内やスポンサーからのメッセージを表示します。",
@@ -10083,7 +10234,7 @@ index fdbec22c01824212c875305f21695d0f008d8c62..12bb8ef9ed2bbddfc0486889dd6280fc
    "settings.features.suggestedReplies": "返信の提案",
    "settings.features.suggestedRepliesLine": "ボットの返信のあとに、次に送りそうな一言を提案します。ボット自身の AI がいちばん小さいモデルで書くため、プランや API クレジットを少し使います。",
    "settings.features.skillsLibrary": "スキルライブラリー",
-@@ -14078,7 +14081,9 @@
+@@ -14078,7 +14079,9 @@
    "settings.privacy.offTheGrid.held": "オフグリッドがオンです。",
    "settings.privacy.offTheGrid.forced": "このサーバーの環境の {variable} によってオンになっています。",
    "settings.privacy.offTheGrid.managed": "このサーバーの管理者だけが変更できます。",
@@ -10094,7 +10245,7 @@ index fdbec22c01824212c875305f21695d0f008d8c62..12bb8ef9ed2bbddfc0486889dd6280fc
    "settings.vault.connect.check": "キーを確認",
    "settings.vault.connect.onePassword.readOnly": "ボットは読み取るだけです。1Passwordの内容は変更されません。",
 diff --git a/src/locales/ko.json b/src/locales/ko.json
-index 9f8b9b68bf1e6036ad59cc3d0d069c4bec6298d3..9f5f2720814404007e9c47d949255a2066492b60 100644
+index 9f8b9b68bf1e6036ad59cc3d0d069c4bec6298d3..4ea066d53030abd7b3814b4cf7eb9ad6a621870d 100644
 --- a/src/locales/ko.json
 +++ b/src/locales/ko.json
 @@ -7083,6 +7083,7 @@
@@ -10105,7 +10256,15 @@ index 9f8b9b68bf1e6036ad59cc3d0d069c4bec6298d3..9f5f2720814404007e9c47d949255a20
    "defaultBot.hide": "사이드바에서 숨기기",
    "defaultBot.hideHint": "계속 일해요. 설정 (사이드바)에서 다시 표시할 수 있어요.",
    "defaultBot.hidden": "{name}이(가) 사이드바에서 숨겨졌어요. 설정 (사이드바)에서 다시 표시할 수 있어요.",
-@@ -8732,6 +8733,7 @@
+@@ -8185,7 +8186,6 @@
+   "devicesPage.network.line.ready": "{name} 이름으로 연결됨. Tailscale에 있는 다른 컴퓨터가 여기에 연결할 수 있어요.",
+   "devicesPage.network.line.notShared": "{name} 이름으로 연결됨. Tailscale에 있는 다른 컴퓨터가 여기에 연결하도록 허용하세요.",
+   "devicesPage.add.phone": "휴대폰",
+-  "devicesPage.add.phoneLine": "{app} 앱으로 코드 스캔",
+   "devicesPage.add.computer": "컴퓨터",
+   "devicesPage.add.computerLine": "앱이 설치된 노트북, 데스크톱 또는 Mac mini",
+   "devicesPage.add.server": "내 서버",
+@@ -8732,6 +8732,7 @@
    "browser.point.drawing": "그림",
    "settings.features.promotions": "프로모션 메시지",
    "settings.features.promotionsLine": "업그레이드 제안과 후원 메시지를 표시합니다.",
@@ -10113,7 +10272,7 @@ index 9f8b9b68bf1e6036ad59cc3d0d069c4bec6298d3..9f5f2720814404007e9c47d949255a20
    "settings.features.suggestedReplies": "답장 제안",
    "settings.features.suggestedRepliesLine": "봇이 답한 뒤 다음에 할 말을 제안합니다. 봇의 AI가 가장 작은 모델로 작성하므로 요금제나 API 크레딧을 조금 사용합니다.",
    "settings.features.error": "저장하지 못했어요. 연결을 확인하고 다시 시도해 주세요.",
-@@ -9212,7 +9214,9 @@
+@@ -9212,7 +9213,9 @@
    "settings.privacy.offTheGrid.held": "오프 더 그리드가 켜져 있어요.",
    "settings.privacy.offTheGrid.forced": "이 서버의 환경에서 {variable}(으)로 켜져 있어요.",
    "settings.privacy.offTheGrid.managed": "이 서버를 관리하는 사람만 바꿀 수 있어요.",
@@ -10123,8 +10282,16 @@ index 9f8b9b68bf1e6036ad59cc3d0d069c4bec6298d3..9f5f2720814404007e9c47d949255a20
    "settings.vault.connect.howItWorks": "작동 방식",
    "settings.vault.connect.check": "키 확인",
    "settings.vault.connect.onePassword.readOnly": "봇은 읽기만 해요. 1Password의 내용은 바뀌지 않아요.",
+@@ -13938,7 +13941,6 @@
+   "devicesPage.add.serverTitle": "내 서버 추가",
+   "devicesPage.add.cloudTitle": "클라우드 시작하기",
+   "devicesPage.addFlow.chooseLede": "무엇을 추가할까요?",
+-  "devicesPage.addFlow.phoneLede": "휴대폰에 {app} 앱을 설치하면 여기 있는 봇과 대화할 수 있어요.",
+   "devicesPage.addFlow.computerLede": "{app} 앱이 있는 다른 컴퓨터에서 이 컴퓨터와 봇을 열 수 있어요.",
+   "devicesPage.addFlow.serverLede": "임대한 머신이나 집에서 늘 켜 두는 머신에서 자체 봇을 실행해요.",
+   "devicesPage.addFlow.cloudLede": "클라우드가 이 컴퓨터가 꺼져 있어도 항상 켜진 상태로 봇을 대신 실행해 줘요.",
 diff --git a/src/locales/nl.json b/src/locales/nl.json
-index 391c4daa3d6842876061b576aae42b07fcb42145..ffb553089d3399b194ba6c3c46137a945982c218 100644
+index 391c4daa3d6842876061b576aae42b07fcb42145..32fedc5b0fc4f3508c17cf144709745a8a4795ac 100644
 --- a/src/locales/nl.json
 +++ b/src/locales/nl.json
 @@ -309,6 +309,7 @@
@@ -10151,7 +10318,23 @@ index 391c4daa3d6842876061b576aae42b07fcb42145..ffb553089d3399b194ba6c3c46137a94
    "mascot.expression.idle": "inactief",
    "mascot.expression.happy": "blij",
    "mascot.expression.curious": "nieuwsgierig",
-@@ -13774,6 +13777,7 @@
+@@ -12747,7 +12750,6 @@
+   "devicesPage.network.line.ready": "Verbonden als {name}. Je andere computers op Tailscale kunnen hier verbinding maken.",
+   "devicesPage.network.line.notShared": "Verbonden als {name}. Laat je andere computers op Tailscale hier verbinding maken.",
+   "devicesPage.add.phone": "Telefoon",
+-  "devicesPage.add.phoneLine": "Scan een code met de {app}-app",
+   "devicesPage.add.computer": "Computer",
+   "devicesPage.add.computerLine": "Een laptop, desktop of Mac mini met de app",
+   "devicesPage.add.server": "Je eigen server",
+@@ -12780,7 +12782,6 @@
+   "devicesPage.add.serverTitle": "Eigen server toevoegen",
+   "devicesPage.add.cloudTitle": "Een Cloud nemen",
+   "devicesPage.addFlow.chooseLede": "Wat wil je toevoegen?",
+-  "devicesPage.addFlow.phoneLede": "Je telefoon krijgt de {app}-app en praat met de bots hier.",
+   "devicesPage.addFlow.computerLede": "Een andere computer met de {app}-app opent deze computer en de bots erop.",
+   "devicesPage.addFlow.serverLede": "Een machine die je huurt, of een die thuis altijd aan staat, met eigen bots.",
+   "devicesPage.addFlow.cloudLede": "Een Cloud laat je bots voor je draaien, altijd aan, ook als deze computer uit staat.",
+@@ -13774,6 +13775,7 @@
    "browser.point.area": "Gebied",
    "browser.point.drawing": "Tekening",
    "settings.features.promotions": "Promotieberichten",
@@ -10159,7 +10342,7 @@ index 391c4daa3d6842876061b576aae42b07fcb42145..ffb553089d3399b194ba6c3c46137a94
    "settings.features.promotionsLine": "Toon upgradeaanbiedingen en gesponsorde berichten.",
    "settings.features.suggestedReplies": "Voorgestelde antwoorden",
    "settings.features.suggestedRepliesLine": "Stel na een antwoord van een bot voor wat je hierna zou kunnen zeggen. De eigen AI van de bot schrijft dit met het kleinste model, wat een klein beetje van je abonnement of API-tegoed gebruikt.",
-@@ -14527,6 +14531,7 @@
+@@ -14527,6 +14529,7 @@
    "settings.privacy.offTheGrid.held": "Offline modus staat aan.",
    "settings.privacy.offTheGrid.forced": "Voor deze server aangezet door {variable} in de omgeving.",
    "settings.privacy.offTheGrid.managed": "Alleen een beheerder van deze server kan dit wijzigen.",
@@ -10168,10 +10351,18 @@ index 391c4daa3d6842876061b576aae42b07fcb42145..ffb553089d3399b194ba6c3c46137a94
    "server.skillReview.started": "Dit gesprek wordt nagekeken op skillwijzigingen…",
    "server.skillReview.nothing": "Skillcontrole: niets te wijzigen.",
 diff --git a/src/locales/pl.json b/src/locales/pl.json
-index 99ecfbec2ad25762bcbebd5e7fac0b21b47cb10b..205a3c1a33fe61e47065f3c8b22309e41fbf8d60 100644
+index 99ecfbec2ad25762bcbebd5e7fac0b21b47cb10b..fdbe80e00b6b6805b64485639af60c478d43505a 100644
 --- a/src/locales/pl.json
 +++ b/src/locales/pl.json
-@@ -8204,6 +8204,7 @@
+@@ -7597,7 +7597,6 @@
+   "devicesPage.network.line.ready": "Połączono jako {name}. Twoje inne komputery w Tailscale mogą się tu połączyć.",
+   "devicesPage.network.line.notShared": "Połączono jako {name}. Pozwól swoim innym komputerom w Tailscale łączyć się tutaj.",
+   "devicesPage.add.phone": "Telefon",
+-  "devicesPage.add.phoneLine": "Zeskanuj kod w aplikacji {app}",
+   "devicesPage.add.computer": "Komputer",
+   "devicesPage.add.computerLine": "Laptop, komputer stacjonarny lub Mac mini z aplikacją",
+   "devicesPage.add.server": "Własny serwer",
+@@ -8204,6 +8203,7 @@
    "browser.point.drawing": "Rysunek",
    "settings.features.promotions": "Wiadomości promocyjne",
    "settings.features.promotionsLine": "Pokaż oferty zmiany planu na wyższy i wiadomości sponsorowane.",
@@ -10179,7 +10370,7 @@ index 99ecfbec2ad25762bcbebd5e7fac0b21b47cb10b..205a3c1a33fe61e47065f3c8b22309e4
    "settings.features.suggestedReplies": "Proponowane odpowiedzi",
    "settings.features.suggestedRepliesLine": "Po odpowiedzi bota proponuje, co możesz napisać dalej. Pisze ją AI bota najmniejszym modelem, co zużywa trochę Twojego planu lub środków API.",
    "composer.placeholder.approvalFirst": "Najpierw zatwierdź lub odmów",
-@@ -8823,7 +8824,9 @@
+@@ -8823,7 +8823,9 @@
    "settings.privacy.offTheGrid.held": "Tryb Poza siecią jest włączony.",
    "settings.privacy.offTheGrid.forced": "Włączone dla tego serwera przez {variable} w jego środowisku.",
    "settings.privacy.offTheGrid.managed": "Zmienić to może tylko osoba, która zarządza tym serwerem.",
@@ -10190,7 +10381,7 @@ index 99ecfbec2ad25762bcbebd5e7fac0b21b47cb10b..205a3c1a33fe61e47065f3c8b22309e4
    "settings.vault.connect.check": "Sprawdź klucz",
    "settings.vault.connect.onePassword.readOnly": "Boty tylko czytają. W 1Password nic się nie zmienia.",
 diff --git a/src/locales/pt-br.json b/src/locales/pt-br.json
-index 836555a25a70527d69ca20122eeafb7521519e22..23e31363e5ac78d715398380cb70720c4021cc17 100644
+index 836555a25a70527d69ca20122eeafb7521519e22..13b866612d22892b04de48b4458ee32d81b87733 100644
 --- a/src/locales/pt-br.json
 +++ b/src/locales/pt-br.json
 @@ -8499,6 +8499,7 @@
@@ -10217,7 +10408,23 @@ index 836555a25a70527d69ca20122eeafb7521519e22..23e31363e5ac78d715398380cb70720c
    "activity.tool.team.whatChanged": "O que mudou",
    "serverError.voice.utteranceTooLong": "Cada trecho de fala pode ter no máximo 500 caracteres",
    "browser.panel.restore": "Restaurar tamanho",
-@@ -13860,6 +13863,7 @@
+@@ -12777,7 +12780,6 @@
+   "devicesPage.network.line.ready": "Conectado como {name}. Seus outros computadores no Tailscale podem se conectar aqui.",
+   "devicesPage.network.line.notShared": "Conectado como {name}. Deixe seus outros computadores no Tailscale se conectarem aqui.",
+   "devicesPage.add.phone": "Celular",
+-  "devicesPage.add.phoneLine": "Escaneie um código com o app {app}",
+   "devicesPage.add.computer": "Computador",
+   "devicesPage.add.computerLine": "Um notebook, desktop ou Mac mini com o app",
+   "devicesPage.add.server": "Seu próprio servidor",
+@@ -12810,7 +12812,6 @@
+   "devicesPage.add.serverTitle": "Adicionar seu próprio servidor",
+   "devicesPage.add.cloudTitle": "Obter um Cloud",
+   "devicesPage.addFlow.chooseLede": "O que você quer adicionar?",
+-  "devicesPage.addFlow.phoneLede": "Seu celular recebe o app {app} e conversa com os bots daqui.",
+   "devicesPage.addFlow.computerLede": "Outro computador com o app {app} abre este e os bots dele.",
+   "devicesPage.addFlow.serverLede": "Uma máquina que você aluga, ou uma que fica ligada em casa, com bots próprios.",
+   "devicesPage.addFlow.cloudLede": "Um Cloud roda seus bots para você, sempre ligado, mesmo com este computador desligado.",
+@@ -13860,6 +13861,7 @@
    "browser.point.drawing": "Desenho",
    "settings.features.promotions": "Mensagens promocionais",
    "settings.features.promotionsLine": "Mostra ofertas de upgrade e mensagens patrocinadas.",
@@ -10225,7 +10432,7 @@ index 836555a25a70527d69ca20122eeafb7521519e22..23e31363e5ac78d715398380cb70720c
    "settings.features.suggestedReplies": "Respostas sugeridas",
    "settings.features.suggestedRepliesLine": "Depois que um bot responde, sugere o que você pode dizer em seguida. A própria IA do bot escreve com o menor modelo dela, o que usa um pouco do seu plano ou crédito de API.",
    "settings.features.skillsLibrary": "Biblioteca de habilidades",
-@@ -14672,7 +14676,9 @@
+@@ -14672,7 +14674,9 @@
    "settings.privacy.offTheGrid.held": "Fora do radar está ligado.",
    "settings.privacy.offTheGrid.forced": "Ligado para este servidor por {variable} no ambiente dele.",
    "settings.privacy.offTheGrid.managed": "Só quem administra este servidor pode mudar isso.",
@@ -10236,7 +10443,7 @@ index 836555a25a70527d69ca20122eeafb7521519e22..23e31363e5ac78d715398380cb70720c
    "server.skillReview.nothing": "Revisão de habilidades: nada a mudar.",
    "server.skillReview.queued": "Revisão de habilidades: começa quando eu terminar o que estou fazendo.",
 diff --git a/src/locales/ru.json b/src/locales/ru.json
-index b1ab6a2ca812187886b65b9bd06dc9c973a9f1ea..5da54ead4c2733cd81d136b48923abcc1982a29e 100644
+index b1ab6a2ca812187886b65b9bd06dc9c973a9f1ea..8c1c9364058d3f60004fdac2ac775c804ad95623 100644
 --- a/src/locales/ru.json
 +++ b/src/locales/ru.json
 @@ -6620,6 +6620,7 @@
@@ -10247,7 +10454,15 @@ index b1ab6a2ca812187886b65b9bd06dc9c973a9f1ea..5da54ead4c2733cd81d136b48923abcc
    "defaultBot.hide": "Скрыть с боковой панели",
    "defaultBot.hideHint": "Он продолжит работать. Показать снова можно в разделе Настройки (На боковой панели).",
    "defaultBot.hidden": "{name} нет на боковой панели. Показать снова можно в разделе Настройки (На боковой панели).",
-@@ -8254,6 +8255,7 @@
+@@ -7654,7 +7655,6 @@
+   "devicesPage.network.line.ready": "Подключено как {name}. Другие ваши компьютеры в Tailscale могут подключаться сюда.",
+   "devicesPage.network.line.notShared": "Подключено как {name}. Разрешите другим вашим компьютерам в Tailscale подключаться сюда.",
+   "devicesPage.add.phone": "Телефон",
+-  "devicesPage.add.phoneLine": "Отсканируйте код в приложении {app}",
+   "devicesPage.add.computer": "Компьютер",
+   "devicesPage.add.computerLine": "Ноутбук, настольный компьютер или Mac mini с приложением",
+   "devicesPage.add.server": "Свой сервер",
+@@ -8254,6 +8254,7 @@
    "browser.point.drawing": "Рисунок",
    "settings.features.promotions": "Рекламные сообщения",
    "settings.features.promotionsLine": "Показывать предложения перейти на более высокий тариф и спонсорские сообщения.",
@@ -10255,7 +10470,7 @@ index b1ab6a2ca812187886b65b9bd06dc9c973a9f1ea..5da54ead4c2733cd81d136b48923abcc
    "settings.features.suggestedReplies": "Предложенные ответы",
    "settings.features.suggestedRepliesLine": "После ответа бота предлагает, что вы можете написать дальше. Его пишет ИИ самого бота на самой маленькой модели, это немного расходует ваш тариф или кредит API.",
    "composer.placeholder.approvalFirst": "Сначала ответьте на запрос",
-@@ -8873,7 +8875,9 @@
+@@ -8873,7 +8874,9 @@
    "settings.privacy.offTheGrid.held": "Режим «Вне сети» включён.",
    "settings.privacy.offTheGrid.forced": "Включено для этого сервера переменной {variable} в его окружении.",
    "settings.privacy.offTheGrid.managed": "Изменить это может только тот, кто управляет этим сервером.",
@@ -10266,7 +10481,7 @@ index b1ab6a2ca812187886b65b9bd06dc9c973a9f1ea..5da54ead4c2733cd81d136b48923abcc
    "settings.vault.connect.check": "Проверить ключ",
    "settings.vault.connect.onePassword.readOnly": "Боты только читают. В 1Password ничего не меняется.",
 diff --git a/src/locales/source-hashes.json b/src/locales/source-hashes.json
-index df9118018b2ffefbc16a1799ae76acd7c1e405e7..0c14e73b406941a99fb00804de4dff1e8d28fd70 100644
+index 05a2e5b3352a1c59519f1e53156e74b7b8459083..e7766bfdb45a5cb4fc451df44a17c621c163c74e 100644
 --- a/src/locales/source-hashes.json
 +++ b/src/locales/source-hashes.json
 @@ -2505,6 +2505,7 @@
@@ -10277,7 +10492,15 @@ index df9118018b2ffefbc16a1799ae76acd7c1e405e7..0c14e73b406941a99fb00804de4dff1e
        "defaultBot.hide": "a96ec22ac9bff95bac64f1acdbd3ba23eda7a14a1f56257c8529900cdd561d53",
        "defaultBot.hideHint": "c61ad28f869388417fc61d39a62540b41b45224212cc9df2250fe440fea40cf7",
        "defaultBot.hidden": "b873a11ac9d0c357d62cc79c739ad7458a72a8b3ef7680ba113f5a335ed724f5",
-@@ -11964,6 +11965,7 @@
+@@ -3922,7 +3923,6 @@
+       "devicesPage.network.line.ready": "08c41905cd47e5bc650b932fe3c7b42cb5e31858c203e01cfb6b99dcb7ffaca2",
+       "devicesPage.network.line.notShared": "dd153d50b83fb2008f4abbc835fdb7e5e3ec5f63e6aefe9852a0d3e40a37bf8b",
+       "devicesPage.add.phone": "63dceb8800b2dd4af9567a1f54f03b7c3dbdc27fac4799091ebfcc4928899ee5",
+-      "devicesPage.add.phoneLine": "743bde01eea993951cafcaeef00a03ce0e2cd954d1dcb4547ab217c377f8673f",
+       "devicesPage.add.computer": "76ed42d22129dc354362704eb4b54208041b68736f976932aada43bc0035f7c0",
+       "devicesPage.add.computerLine": "7c3c38f14ce54e52a8b0172ffb48b70783097c2b386eb0855f8197471e679382",
+       "devicesPage.add.server": "89741c8ecce576bd5cf94b710e97654c44096d025205389fa5592bf20a395337",
+@@ -11964,6 +11964,7 @@
        "mascotColor.coral": "56ac628a2f10b3b0ac611cc5adc8d9b497c78d6f771a343d1d6d5407bb1e92dd",
        "mascotColor.silver": "a0b43df06f52085e62ab592a6adc991e32fadfa13f51c7692ba1c1720b5663d2",
        "mascotColor.chrome": "c4ef2ec214f90032f39dddfbfe51add7ef2c79da14fb2ccf14cb4c9ad15e5c9a",
@@ -10285,7 +10508,15 @@ index df9118018b2ffefbc16a1799ae76acd7c1e405e7..0c14e73b406941a99fb00804de4dff1e
        "defaultBot.hide": "a96ec22ac9bff95bac64f1acdbd3ba23eda7a14a1f56257c8529900cdd561d53",
        "defaultBot.hideHint": "c61ad28f869388417fc61d39a62540b41b45224212cc9df2250fe440fea40cf7",
        "defaultBot.hidden": "b873a11ac9d0c357d62cc79c739ad7458a72a8b3ef7680ba113f5a335ed724f5",
-@@ -17420,6 +17422,7 @@
+@@ -12874,7 +12875,6 @@
+       "devicesPage.network.line.ready": "08c41905cd47e5bc650b932fe3c7b42cb5e31858c203e01cfb6b99dcb7ffaca2",
+       "devicesPage.network.line.notShared": "dd153d50b83fb2008f4abbc835fdb7e5e3ec5f63e6aefe9852a0d3e40a37bf8b",
+       "devicesPage.add.phone": "63dceb8800b2dd4af9567a1f54f03b7c3dbdc27fac4799091ebfcc4928899ee5",
+-      "devicesPage.add.phoneLine": "743bde01eea993951cafcaeef00a03ce0e2cd954d1dcb4547ab217c377f8673f",
+       "devicesPage.add.computer": "76ed42d22129dc354362704eb4b54208041b68736f976932aada43bc0035f7c0",
+       "devicesPage.add.computerLine": "7c3c38f14ce54e52a8b0172ffb48b70783097c2b386eb0855f8197471e679382",
+       "devicesPage.add.server": "89741c8ecce576bd5cf94b710e97654c44096d025205389fa5592bf20a395337",
+@@ -17420,6 +17420,7 @@
        "mascotColor.coral": "56ac628a2f10b3b0ac611cc5adc8d9b497c78d6f771a343d1d6d5407bb1e92dd",
        "mascotColor.silver": "a0b43df06f52085e62ab592a6adc991e32fadfa13f51c7692ba1c1720b5663d2",
        "mascotColor.chrome": "c4ef2ec214f90032f39dddfbfe51add7ef2c79da14fb2ccf14cb4c9ad15e5c9a",
@@ -10293,7 +10524,15 @@ index df9118018b2ffefbc16a1799ae76acd7c1e405e7..0c14e73b406941a99fb00804de4dff1e
        "defaultBot.hide": "a96ec22ac9bff95bac64f1acdbd3ba23eda7a14a1f56257c8529900cdd561d53",
        "defaultBot.hideHint": "c61ad28f869388417fc61d39a62540b41b45224212cc9df2250fe440fea40cf7",
        "defaultBot.hidden": "b873a11ac9d0c357d62cc79c739ad7458a72a8b3ef7680ba113f5a335ed724f5",
-@@ -23430,6 +23433,7 @@
+@@ -18691,7 +18692,6 @@
+       "devicesPage.network.line.ready": "08c41905cd47e5bc650b932fe3c7b42cb5e31858c203e01cfb6b99dcb7ffaca2",
+       "devicesPage.network.line.notShared": "dd153d50b83fb2008f4abbc835fdb7e5e3ec5f63e6aefe9852a0d3e40a37bf8b",
+       "devicesPage.add.phone": "63dceb8800b2dd4af9567a1f54f03b7c3dbdc27fac4799091ebfcc4928899ee5",
+-      "devicesPage.add.phoneLine": "743bde01eea993951cafcaeef00a03ce0e2cd954d1dcb4547ab217c377f8673f",
+       "devicesPage.add.computer": "76ed42d22129dc354362704eb4b54208041b68736f976932aada43bc0035f7c0",
+       "devicesPage.add.computerLine": "7c3c38f14ce54e52a8b0172ffb48b70783097c2b386eb0855f8197471e679382",
+       "devicesPage.add.server": "89741c8ecce576bd5cf94b710e97654c44096d025205389fa5592bf20a395337",
+@@ -23430,6 +23430,7 @@
        "mascotColor.coral": "56ac628a2f10b3b0ac611cc5adc8d9b497c78d6f771a343d1d6d5407bb1e92dd",
        "mascotColor.silver": "a0b43df06f52085e62ab592a6adc991e32fadfa13f51c7692ba1c1720b5663d2",
        "mascotColor.chrome": "c4ef2ec214f90032f39dddfbfe51add7ef2c79da14fb2ccf14cb4c9ad15e5c9a",
@@ -10301,7 +10540,15 @@ index df9118018b2ffefbc16a1799ae76acd7c1e405e7..0c14e73b406941a99fb00804de4dff1e
        "defaultBot.hide": "a96ec22ac9bff95bac64f1acdbd3ba23eda7a14a1f56257c8529900cdd561d53",
        "defaultBot.hideHint": "c61ad28f869388417fc61d39a62540b41b45224212cc9df2250fe440fea40cf7",
        "defaultBot.hidden": "b873a11ac9d0c357d62cc79c739ad7458a72a8b3ef7680ba113f5a335ed724f5",
-@@ -34899,6 +34903,7 @@
+@@ -24562,7 +24563,6 @@
+       "devicesPage.network.line.ready": "08c41905cd47e5bc650b932fe3c7b42cb5e31858c203e01cfb6b99dcb7ffaca2",
+       "devicesPage.network.line.notShared": "dd153d50b83fb2008f4abbc835fdb7e5e3ec5f63e6aefe9852a0d3e40a37bf8b",
+       "devicesPage.add.phone": "63dceb8800b2dd4af9567a1f54f03b7c3dbdc27fac4799091ebfcc4928899ee5",
+-      "devicesPage.add.phoneLine": "743bde01eea993951cafcaeef00a03ce0e2cd954d1dcb4547ab217c377f8673f",
+       "devicesPage.add.computer": "76ed42d22129dc354362704eb4b54208041b68736f976932aada43bc0035f7c0",
+       "devicesPage.add.computerLine": "7c3c38f14ce54e52a8b0172ffb48b70783097c2b386eb0855f8197471e679382",
+       "devicesPage.add.server": "89741c8ecce576bd5cf94b710e97654c44096d025205389fa5592bf20a395337",
+@@ -34899,6 +34899,7 @@
        "mascotColor.coral": "56ac628a2f10b3b0ac611cc5adc8d9b497c78d6f771a343d1d6d5407bb1e92dd",
        "mascotColor.silver": "a0b43df06f52085e62ab592a6adc991e32fadfa13f51c7692ba1c1720b5663d2",
        "mascotColor.chrome": "c4ef2ec214f90032f39dddfbfe51add7ef2c79da14fb2ccf14cb4c9ad15e5c9a",
@@ -10309,7 +10556,7 @@ index df9118018b2ffefbc16a1799ae76acd7c1e405e7..0c14e73b406941a99fb00804de4dff1e
        "defaultBot.hide": "a96ec22ac9bff95bac64f1acdbd3ba23eda7a14a1f56257c8529900cdd561d53",
        "defaultBot.hideHint": "c61ad28f869388417fc61d39a62540b41b45224212cc9df2250fe440fea40cf7",
        "defaultBot.hidden": "b873a11ac9d0c357d62cc79c739ad7458a72a8b3ef7680ba113f5a335ed724f5",
-@@ -36255,6 +36260,7 @@
+@@ -36255,6 +36256,7 @@
        "mascot.color.coral": "f39fd9073457c8ee45820dace49b45d4b9fab3456cacc18a2083df023a95b203",
        "mascot.color.silver": "78cde64c3e47f2cbfd9da721f54aacde33779916683c79de86962898feefac21",
        "mascot.color.chrome": "9390ef32addf32bfdea786bc1e20679592498068bcbfcd357ea10ab64ea35e47",
@@ -10317,7 +10564,23 @@ index df9118018b2ffefbc16a1799ae76acd7c1e405e7..0c14e73b406941a99fb00804de4dff1e
        "mascot.expression.idle": "4fb62348858c2f6fbd6db27fa4c11edd8559119869d1034e2bd3390fd92b1a04",
        "mascot.expression.happy": "489f719cadf919094ddb38e7654de153ac33c02febb5de91e5345cbe372cf4a0",
        "mascot.expression.curious": "a9e7a8af89a3e21f6b9ed2fc082a3bf5959de96015da2ab4d571b611398c0677",
-@@ -48910,6 +48916,7 @@
+@@ -38590,7 +38592,6 @@
+       "devicesPage.network.line.ready": "08c41905cd47e5bc650b932fe3c7b42cb5e31858c203e01cfb6b99dcb7ffaca2",
+       "devicesPage.network.line.notShared": "dd153d50b83fb2008f4abbc835fdb7e5e3ec5f63e6aefe9852a0d3e40a37bf8b",
+       "devicesPage.add.phone": "63dceb8800b2dd4af9567a1f54f03b7c3dbdc27fac4799091ebfcc4928899ee5",
+-      "devicesPage.add.phoneLine": "743bde01eea993951cafcaeef00a03ce0e2cd954d1dcb4547ab217c377f8673f",
+       "devicesPage.add.computer": "76ed42d22129dc354362704eb4b54208041b68736f976932aada43bc0035f7c0",
+       "devicesPage.add.computerLine": "7c3c38f14ce54e52a8b0172ffb48b70783097c2b386eb0855f8197471e679382",
+       "devicesPage.add.server": "89741c8ecce576bd5cf94b710e97654c44096d025205389fa5592bf20a395337",
+@@ -38623,7 +38624,6 @@
+       "devicesPage.add.serverTitle": "33f3b19e0eff883de433166ef72463c78d0644e9f9e814f01751a70f4995ef1f",
+       "devicesPage.add.cloudTitle": "0e9c864f0e74088aa3db16387f45314798910800fa879ff9ba581ab3e8f31163",
+       "devicesPage.addFlow.chooseLede": "d3721e7a4bbcbe882c14d25327e3109701435027c01e5791b0f940c5cc9fe41d",
+-      "devicesPage.addFlow.phoneLede": "4d53be72b8c7b09821f293a0864a299e767e81a04dd0bc3552dcb8bd4cb88cd3",
+       "devicesPage.addFlow.computerLede": "9839f0e993554cf80d55267c353e2c82b9281e8105357c84c647b14e70f0bef9",
+       "devicesPage.addFlow.serverLede": "a601a80ca7b043ee0acc8cf871ea42c77f240fb077c7bbd3f96e3223e6a8da3f",
+       "devicesPage.addFlow.cloudLede": "0afe9732f87f5d935103f7d2d830064257a0bdf6e982fa39e0a6a2e9ac377df5",
+@@ -48910,6 +48910,7 @@
        "mascotColor.coral": "56ac628a2f10b3b0ac611cc5adc8d9b497c78d6f771a343d1d6d5407bb1e92dd",
        "mascotColor.silver": "a0b43df06f52085e62ab592a6adc991e32fadfa13f51c7692ba1c1720b5663d2",
        "mascotColor.chrome": "c4ef2ec214f90032f39dddfbfe51add7ef2c79da14fb2ccf14cb4c9ad15e5c9a",
@@ -10325,7 +10588,7 @@ index df9118018b2ffefbc16a1799ae76acd7c1e405e7..0c14e73b406941a99fb00804de4dff1e
        "defaultBot.hide": "a96ec22ac9bff95bac64f1acdbd3ba23eda7a14a1f56257c8529900cdd561d53",
        "defaultBot.hideHint": "c61ad28f869388417fc61d39a62540b41b45224212cc9df2250fe440fea40cf7",
        "defaultBot.hidden": "b873a11ac9d0c357d62cc79c739ad7458a72a8b3ef7680ba113f5a335ed724f5",
-@@ -50571,6 +50578,7 @@
+@@ -50571,6 +50572,7 @@
        "mascot.color.coral": "f39fd9073457c8ee45820dace49b45d4b9fab3456cacc18a2083df023a95b203",
        "mascot.color.silver": "78cde64c3e47f2cbfd9da721f54aacde33779916683c79de86962898feefac21",
        "mascot.color.chrome": "9390ef32addf32bfdea786bc1e20679592498068bcbfcd357ea10ab64ea35e47",
@@ -10333,7 +10596,7 @@ index df9118018b2ffefbc16a1799ae76acd7c1e405e7..0c14e73b406941a99fb00804de4dff1e
        "mascot.expression.idle": "4fb62348858c2f6fbd6db27fa4c11edd8559119869d1034e2bd3390fd92b1a04",
        "mascot.expression.happy": "489f719cadf919094ddb38e7654de153ac33c02febb5de91e5345cbe372cf4a0",
        "mascot.expression.curious": "a9e7a8af89a3e21f6b9ed2fc082a3bf5959de96015da2ab4d571b611398c0677",
-@@ -51743,6 +51751,7 @@
+@@ -51743,6 +51745,7 @@
        "chat.notice.exportedGoal.failed": "ce502a57d0c3dbb5068662ee288252445e11e65b97b12334c9ff4e19bd32e859",
        "activity.tool.team.decide": "30fddb9fe4315e8f420ce7dc22cd48ee96913b96ca85cc7c7f68bfffb21bcb70",
        "activity.tool.team.extract": "c15301c0e6470e212900d9ac191be58d753a8aab44a51720610ed916886da522",
@@ -10341,7 +10604,23 @@ index df9118018b2ffefbc16a1799ae76acd7c1e405e7..0c14e73b406941a99fb00804de4dff1e
        "activity.tool.team.whatChanged": "1bcbf1dcad4ffe4950cdae6b868f8a81fabe5f9da2d92abc3cef577e25fee639",
        "serverError.voice.utteranceTooLong": "e46ce8d1d5ad8ad4c8eb604bd24f4fc303fa7e5d065dcd880c5bb13489d74b65",
        "browser.panel.restore": "b0a8b5c8dfe84f6abdf39be252a8b5eed54e2ea98141e28ef035c55f8694932c",
-@@ -64012,6 +64021,7 @@
+@@ -52876,7 +52879,6 @@
+       "devicesPage.network.line.ready": "08c41905cd47e5bc650b932fe3c7b42cb5e31858c203e01cfb6b99dcb7ffaca2",
+       "devicesPage.network.line.notShared": "dd153d50b83fb2008f4abbc835fdb7e5e3ec5f63e6aefe9852a0d3e40a37bf8b",
+       "devicesPage.add.phone": "63dceb8800b2dd4af9567a1f54f03b7c3dbdc27fac4799091ebfcc4928899ee5",
+-      "devicesPage.add.phoneLine": "743bde01eea993951cafcaeef00a03ce0e2cd954d1dcb4547ab217c377f8673f",
+       "devicesPage.add.computer": "76ed42d22129dc354362704eb4b54208041b68736f976932aada43bc0035f7c0",
+       "devicesPage.add.computerLine": "7c3c38f14ce54e52a8b0172ffb48b70783097c2b386eb0855f8197471e679382",
+       "devicesPage.add.server": "89741c8ecce576bd5cf94b710e97654c44096d025205389fa5592bf20a395337",
+@@ -52909,7 +52911,6 @@
+       "devicesPage.add.serverTitle": "33f3b19e0eff883de433166ef72463c78d0644e9f9e814f01751a70f4995ef1f",
+       "devicesPage.add.cloudTitle": "0e9c864f0e74088aa3db16387f45314798910800fa879ff9ba581ab3e8f31163",
+       "devicesPage.addFlow.chooseLede": "d3721e7a4bbcbe882c14d25327e3109701435027c01e5791b0f940c5cc9fe41d",
+-      "devicesPage.addFlow.phoneLede": "4d53be72b8c7b09821f293a0864a299e767e81a04dd0bc3552dcb8bd4cb88cd3",
+       "devicesPage.addFlow.computerLede": "9839f0e993554cf80d55267c353e2c82b9281e8105357c84c647b14e70f0bef9",
+       "devicesPage.addFlow.serverLede": "a601a80ca7b043ee0acc8cf871ea42c77f240fb077c7bbd3f96e3223e6a8da3f",
+       "devicesPage.addFlow.cloudLede": "0afe9732f87f5d935103f7d2d830064257a0bdf6e982fa39e0a6a2e9ac377df5",
+@@ -64012,6 +64013,7 @@
        "mascotColor.coral": "56ac628a2f10b3b0ac611cc5adc8d9b497c78d6f771a343d1d6d5407bb1e92dd",
        "mascotColor.silver": "a0b43df06f52085e62ab592a6adc991e32fadfa13f51c7692ba1c1720b5663d2",
        "mascotColor.chrome": "c4ef2ec214f90032f39dddfbfe51add7ef2c79da14fb2ccf14cb4c9ad15e5c9a",
@@ -10349,7 +10628,7 @@ index df9118018b2ffefbc16a1799ae76acd7c1e405e7..0c14e73b406941a99fb00804de4dff1e
        "defaultBot.hide": "a96ec22ac9bff95bac64f1acdbd3ba23eda7a14a1f56257c8529900cdd561d53",
        "defaultBot.hideHint": "c61ad28f869388417fc61d39a62540b41b45224212cc9df2250fe440fea40cf7",
        "defaultBot.hidden": "b873a11ac9d0c357d62cc79c739ad7458a72a8b3ef7680ba113f5a335ed724f5",
-@@ -65292,6 +65302,16 @@
+@@ -65292,6 +65294,16 @@
        "mascot.body.jalebi": "2e200e92c49eb6d51ca76db4516d1fe7a39430862e5b8ebb5fa30071dc5ccc63",
        "mascot.body.katli": "28670af54fcc50cd51c5983623672ed0d63c3355b5be96ef666812b0da6b6bf5",
        "mascot.body.karanji": "dc2ff0fdc7d7ce51f05cd1dd8d6f0f8ff444c82da36304373561c9cf246c32a4",
@@ -10366,7 +10645,7 @@ index df9118018b2ffefbc16a1799ae76acd7c1e405e7..0c14e73b406941a99fb00804de4dff1e
        "mascot.color.green": "ba4788b226aa8dc2e6dc74248bb9f618cfa8c959e0c26c147be48f6839a0b088",
        "mascot.color.blue": "16477688c0e00699c6cfa4497a3612d7e83c532062b64b250fed8908128ed548",
        "mascot.color.red": "b1f51a511f1da0cd348b8f8598db32e61cb963e5fc69e2b41485bf99590ed75a",
-@@ -65304,6 +65324,7 @@
+@@ -65304,6 +65316,7 @@
        "mascot.color.coral": "f39fd9073457c8ee45820dace49b45d4b9fab3456cacc18a2083df023a95b203",
        "mascot.color.silver": "78cde64c3e47f2cbfd9da721f54aacde33779916683c79de86962898feefac21",
        "mascot.color.chrome": "9390ef32addf32bfdea786bc1e20679592498068bcbfcd357ea10ab64ea35e47",
@@ -10374,7 +10653,7 @@ index df9118018b2ffefbc16a1799ae76acd7c1e405e7..0c14e73b406941a99fb00804de4dff1e
        "mascot.expression.idle": "4fb62348858c2f6fbd6db27fa4c11edd8559119869d1034e2bd3390fd92b1a04",
        "mascot.expression.happy": "489f719cadf919094ddb38e7654de153ac33c02febb5de91e5345cbe372cf4a0",
        "mascot.expression.curious": "a9e7a8af89a3e21f6b9ed2fc082a3bf5959de96015da2ab4d571b611398c0677",
-@@ -66478,6 +66499,7 @@
+@@ -66478,6 +66491,7 @@
        "chat.notice.exportedGoal.failed": "ce502a57d0c3dbb5068662ee288252445e11e65b97b12334c9ff4e19bd32e859",
        "activity.tool.team.decide": "30fddb9fe4315e8f420ce7dc22cd48ee96913b96ca85cc7c7f68bfffb21bcb70",
        "activity.tool.team.extract": "c15301c0e6470e212900d9ac191be58d753a8aab44a51720610ed916886da522",
@@ -10382,7 +10661,25 @@ index df9118018b2ffefbc16a1799ae76acd7c1e405e7..0c14e73b406941a99fb00804de4dff1e
        "activity.tool.team.whatChanged": "1bcbf1dcad4ffe4950cdae6b868f8a81fabe5f9da2d92abc3cef577e25fee639",
        "serverError.voice.utteranceTooLong": "e46ce8d1d5ad8ad4c8eb604bd24f4fc303fa7e5d065dcd880c5bb13489d74b65",
        "browser.panel.restore": "b0a8b5c8dfe84f6abdf39be252a8b5eed54e2ea98141e28ef035c55f8694932c",
-@@ -77273,6 +77295,7 @@
+@@ -67553,7 +67567,7 @@
+       "devicesPage.network.line.ready": "08c41905cd47e5bc650b932fe3c7b42cb5e31858c203e01cfb6b99dcb7ffaca2",
+       "devicesPage.network.line.notShared": "dd153d50b83fb2008f4abbc835fdb7e5e3ec5f63e6aefe9852a0d3e40a37bf8b",
+       "devicesPage.add.phone": "63dceb8800b2dd4af9567a1f54f03b7c3dbdc27fac4799091ebfcc4928899ee5",
+-      "devicesPage.add.phoneLine": "743bde01eea993951cafcaeef00a03ce0e2cd954d1dcb4547ab217c377f8673f",
++      "devicesPage.add.phoneLine": "df328bf2cb7a5ce6aa839fa3cfe31c88242fcea83743c49be4a267f9c5b9deda",
+       "devicesPage.add.computer": "76ed42d22129dc354362704eb4b54208041b68736f976932aada43bc0035f7c0",
+       "devicesPage.add.computerLine": "7c3c38f14ce54e52a8b0172ffb48b70783097c2b386eb0855f8197471e679382",
+       "devicesPage.add.server": "89741c8ecce576bd5cf94b710e97654c44096d025205389fa5592bf20a395337",
+@@ -67586,7 +67600,7 @@
+       "devicesPage.add.serverTitle": "33f3b19e0eff883de433166ef72463c78d0644e9f9e814f01751a70f4995ef1f",
+       "devicesPage.add.cloudTitle": "0e9c864f0e74088aa3db16387f45314798910800fa879ff9ba581ab3e8f31163",
+       "devicesPage.addFlow.chooseLede": "d3721e7a4bbcbe882c14d25327e3109701435027c01e5791b0f940c5cc9fe41d",
+-      "devicesPage.addFlow.phoneLede": "4d53be72b8c7b09821f293a0864a299e767e81a04dd0bc3552dcb8bd4cb88cd3",
++      "devicesPage.addFlow.phoneLede": "501369112015d3cf8aaffe69daa323e23f0ec17ce5500f799dd10727fd79ff66",
+       "devicesPage.addFlow.computerLede": "9839f0e993554cf80d55267c353e2c82b9281e8105357c84c647b14e70f0bef9",
+       "devicesPage.addFlow.serverLede": "a601a80ca7b043ee0acc8cf871ea42c77f240fb077c7bbd3f96e3223e6a8da3f",
+       "devicesPage.addFlow.cloudLede": "0afe9732f87f5d935103f7d2d830064257a0bdf6e982fa39e0a6a2e9ac377df5",
+@@ -77278,6 +77292,7 @@
        "mascotColor.coral": "56ac628a2f10b3b0ac611cc5adc8d9b497c78d6f771a343d1d6d5407bb1e92dd",
        "mascotColor.silver": "a0b43df06f52085e62ab592a6adc991e32fadfa13f51c7692ba1c1720b5663d2",
        "mascotColor.chrome": "c4ef2ec214f90032f39dddfbfe51add7ef2c79da14fb2ccf14cb4c9ad15e5c9a",
@@ -10390,7 +10687,7 @@ index df9118018b2ffefbc16a1799ae76acd7c1e405e7..0c14e73b406941a99fb00804de4dff1e
        "defaultBot.hide": "a96ec22ac9bff95bac64f1acdbd3ba23eda7a14a1f56257c8529900cdd561d53",
        "defaultBot.hideHint": "c61ad28f869388417fc61d39a62540b41b45224212cc9df2250fe440fea40cf7",
        "defaultBot.hidden": "b873a11ac9d0c357d62cc79c739ad7458a72a8b3ef7680ba113f5a335ed724f5",
-@@ -78485,6 +78508,16 @@
+@@ -78490,6 +78505,16 @@
        "mascot.body.mummy": "16e58e706912e1df6ae1604a79c940da5eb235a8b422577d6915b559ee5d6d56",
        "mascot.body.vampire": "ef177717b2d61a6ac74a239f5c3eae9634b65091e35031cebf5d18f0c17b55b4",
        "mascot.body.spider": "2964c4cc2db4b4fb4f431b2ef97b91bcfee45d9f1de8fcb9acb34679f57a793d",
@@ -10407,7 +10704,7 @@ index df9118018b2ffefbc16a1799ae76acd7c1e405e7..0c14e73b406941a99fb00804de4dff1e
        "mascot.color.green": "ba4788b226aa8dc2e6dc74248bb9f618cfa8c959e0c26c147be48f6839a0b088",
        "mascot.color.blue": "16477688c0e00699c6cfa4497a3612d7e83c532062b64b250fed8908128ed548",
        "mascot.color.red": "b1f51a511f1da0cd348b8f8598db32e61cb963e5fc69e2b41485bf99590ed75a",
-@@ -78497,6 +78530,7 @@
+@@ -78502,6 +78527,7 @@
        "mascot.color.coral": "f39fd9073457c8ee45820dace49b45d4b9fab3456cacc18a2083df023a95b203",
        "mascot.color.silver": "78cde64c3e47f2cbfd9da721f54aacde33779916683c79de86962898feefac21",
        "mascot.color.chrome": "9390ef32addf32bfdea786bc1e20679592498068bcbfcd357ea10ab64ea35e47",
@@ -10415,7 +10712,7 @@ index df9118018b2ffefbc16a1799ae76acd7c1e405e7..0c14e73b406941a99fb00804de4dff1e
        "mascot.expression.idle": "4fb62348858c2f6fbd6db27fa4c11edd8559119869d1034e2bd3390fd92b1a04",
        "mascot.expression.happy": "489f719cadf919094ddb38e7654de153ac33c02febb5de91e5345cbe372cf4a0",
        "mascot.expression.curious": "a9e7a8af89a3e21f6b9ed2fc082a3bf5959de96015da2ab4d571b611398c0677",
-@@ -79587,6 +79621,7 @@
+@@ -79592,6 +79618,7 @@
        "chat.notice.exportedGoal.failed": "ce502a57d0c3dbb5068662ee288252445e11e65b97b12334c9ff4e19bd32e859",
        "activity.tool.team.decide": "30fddb9fe4315e8f420ce7dc22cd48ee96913b96ca85cc7c7f68bfffb21bcb70",
        "activity.tool.team.extract": "c15301c0e6470e212900d9ac191be58d753a8aab44a51720610ed916886da522",
@@ -10423,7 +10720,25 @@ index df9118018b2ffefbc16a1799ae76acd7c1e405e7..0c14e73b406941a99fb00804de4dff1e
        "serverError.voice.utteranceTooLong": "e46ce8d1d5ad8ad4c8eb604bd24f4fc303fa7e5d065dcd880c5bb13489d74b65",
        "browser.panel.restore": "b0a8b5c8dfe84f6abdf39be252a8b5eed54e2ea98141e28ef035c55f8694932c",
        "browser.panel.maximize": "fba6c2c5d9468e741725c7dfa1ac14fb59523c74fa86744027ec0a175e6cae3f",
-@@ -88786,6 +88821,7 @@
+@@ -80585,7 +80612,7 @@
+       "devicesPage.network.line.ready": "08c41905cd47e5bc650b932fe3c7b42cb5e31858c203e01cfb6b99dcb7ffaca2",
+       "devicesPage.network.line.notShared": "dd153d50b83fb2008f4abbc835fdb7e5e3ec5f63e6aefe9852a0d3e40a37bf8b",
+       "devicesPage.add.phone": "63dceb8800b2dd4af9567a1f54f03b7c3dbdc27fac4799091ebfcc4928899ee5",
+-      "devicesPage.add.phoneLine": "743bde01eea993951cafcaeef00a03ce0e2cd954d1dcb4547ab217c377f8673f",
++      "devicesPage.add.phoneLine": "df328bf2cb7a5ce6aa839fa3cfe31c88242fcea83743c49be4a267f9c5b9deda",
+       "devicesPage.add.computer": "76ed42d22129dc354362704eb4b54208041b68736f976932aada43bc0035f7c0",
+       "devicesPage.add.computerLine": "7c3c38f14ce54e52a8b0172ffb48b70783097c2b386eb0855f8197471e679382",
+       "devicesPage.add.server": "89741c8ecce576bd5cf94b710e97654c44096d025205389fa5592bf20a395337",
+@@ -81231,7 +81258,7 @@
+       "devicesPage.add.serverTitle": "33f3b19e0eff883de433166ef72463c78d0644e9f9e814f01751a70f4995ef1f",
+       "devicesPage.add.cloudTitle": "0e9c864f0e74088aa3db16387f45314798910800fa879ff9ba581ab3e8f31163",
+       "devicesPage.addFlow.chooseLede": "d3721e7a4bbcbe882c14d25327e3109701435027c01e5791b0f940c5cc9fe41d",
+-      "devicesPage.addFlow.phoneLede": "4d53be72b8c7b09821f293a0864a299e767e81a04dd0bc3552dcb8bd4cb88cd3",
++      "devicesPage.addFlow.phoneLede": "501369112015d3cf8aaffe69daa323e23f0ec17ce5500f799dd10727fd79ff66",
+       "devicesPage.addFlow.computerLede": "9839f0e993554cf80d55267c353e2c82b9281e8105357c84c647b14e70f0bef9",
+       "devicesPage.addFlow.serverLede": "a601a80ca7b043ee0acc8cf871ea42c77f240fb077c7bbd3f96e3223e6a8da3f",
+       "devicesPage.addFlow.cloudLede": "0afe9732f87f5d935103f7d2d830064257a0bdf6e982fa39e0a6a2e9ac377df5",
+@@ -88901,6 +88928,7 @@
        "mascotColor.coral": "56ac628a2f10b3b0ac611cc5adc8d9b497c78d6f771a343d1d6d5407bb1e92dd",
        "mascotColor.silver": "a0b43df06f52085e62ab592a6adc991e32fadfa13f51c7692ba1c1720b5663d2",
        "mascotColor.chrome": "c4ef2ec214f90032f39dddfbfe51add7ef2c79da14fb2ccf14cb4c9ad15e5c9a",
@@ -10431,7 +10746,15 @@ index df9118018b2ffefbc16a1799ae76acd7c1e405e7..0c14e73b406941a99fb00804de4dff1e
        "defaultBot.hide": "a96ec22ac9bff95bac64f1acdbd3ba23eda7a14a1f56257c8529900cdd561d53",
        "defaultBot.hideHint": "c61ad28f869388417fc61d39a62540b41b45224212cc9df2250fe440fea40cf7",
        "defaultBot.hidden": "b873a11ac9d0c357d62cc79c739ad7458a72a8b3ef7680ba113f5a335ed724f5",
-@@ -96919,6 +96955,7 @@
+@@ -89999,7 +90027,6 @@
+       "devicesPage.network.line.ready": "08c41905cd47e5bc650b932fe3c7b42cb5e31858c203e01cfb6b99dcb7ffaca2",
+       "devicesPage.network.line.notShared": "dd153d50b83fb2008f4abbc835fdb7e5e3ec5f63e6aefe9852a0d3e40a37bf8b",
+       "devicesPage.add.phone": "63dceb8800b2dd4af9567a1f54f03b7c3dbdc27fac4799091ebfcc4928899ee5",
+-      "devicesPage.add.phoneLine": "743bde01eea993951cafcaeef00a03ce0e2cd954d1dcb4547ab217c377f8673f",
+       "devicesPage.add.computer": "76ed42d22129dc354362704eb4b54208041b68736f976932aada43bc0035f7c0",
+       "devicesPage.add.computerLine": "7c3c38f14ce54e52a8b0172ffb48b70783097c2b386eb0855f8197471e679382",
+       "devicesPage.add.server": "89741c8ecce576bd5cf94b710e97654c44096d025205389fa5592bf20a395337",
+@@ -97034,6 +97061,7 @@
        "mascotColor.coral": "56ac628a2f10b3b0ac611cc5adc8d9b497c78d6f771a343d1d6d5407bb1e92dd",
        "mascotColor.silver": "a0b43df06f52085e62ab592a6adc991e32fadfa13f51c7692ba1c1720b5663d2",
        "mascotColor.chrome": "c4ef2ec214f90032f39dddfbfe51add7ef2c79da14fb2ccf14cb4c9ad15e5c9a",
@@ -10439,7 +10762,15 @@ index df9118018b2ffefbc16a1799ae76acd7c1e405e7..0c14e73b406941a99fb00804de4dff1e
        "defaultBot.hide": "a96ec22ac9bff95bac64f1acdbd3ba23eda7a14a1f56257c8529900cdd561d53",
        "defaultBot.hideHint": "c61ad28f869388417fc61d39a62540b41b45224212cc9df2250fe440fea40cf7",
        "defaultBot.hidden": "b873a11ac9d0c357d62cc79c739ad7458a72a8b3ef7680ba113f5a335ed724f5",
-@@ -105037,6 +105074,7 @@
+@@ -98105,7 +98133,6 @@
+       "devicesPage.network.line.ready": "08c41905cd47e5bc650b932fe3c7b42cb5e31858c203e01cfb6b99dcb7ffaca2",
+       "devicesPage.network.line.notShared": "dd153d50b83fb2008f4abbc835fdb7e5e3ec5f63e6aefe9852a0d3e40a37bf8b",
+       "devicesPage.add.phone": "63dceb8800b2dd4af9567a1f54f03b7c3dbdc27fac4799091ebfcc4928899ee5",
+-      "devicesPage.add.phoneLine": "743bde01eea993951cafcaeef00a03ce0e2cd954d1dcb4547ab217c377f8673f",
+       "devicesPage.add.computer": "76ed42d22129dc354362704eb4b54208041b68736f976932aada43bc0035f7c0",
+       "devicesPage.add.computerLine": "7c3c38f14ce54e52a8b0172ffb48b70783097c2b386eb0855f8197471e679382",
+       "devicesPage.add.server": "89741c8ecce576bd5cf94b710e97654c44096d025205389fa5592bf20a395337",
+@@ -105152,6 +105179,7 @@
        "mascotColor.coral": "56ac628a2f10b3b0ac611cc5adc8d9b497c78d6f771a343d1d6d5407bb1e92dd",
        "mascotColor.silver": "a0b43df06f52085e62ab592a6adc991e32fadfa13f51c7692ba1c1720b5663d2",
        "mascotColor.chrome": "c4ef2ec214f90032f39dddfbfe51add7ef2c79da14fb2ccf14cb4c9ad15e5c9a",
@@ -10447,7 +10778,31 @@ index df9118018b2ffefbc16a1799ae76acd7c1e405e7..0c14e73b406941a99fb00804de4dff1e
        "defaultBot.hide": "a96ec22ac9bff95bac64f1acdbd3ba23eda7a14a1f56257c8529900cdd561d53",
        "defaultBot.hideHint": "c61ad28f869388417fc61d39a62540b41b45224212cc9df2250fe440fea40cf7",
        "defaultBot.hidden": "b873a11ac9d0c357d62cc79c739ad7458a72a8b3ef7680ba113f5a335ed724f5",
-@@ -130056,6 +130094,7 @@
+@@ -106223,7 +106251,6 @@
+       "devicesPage.network.line.ready": "08c41905cd47e5bc650b932fe3c7b42cb5e31858c203e01cfb6b99dcb7ffaca2",
+       "devicesPage.network.line.notShared": "dd153d50b83fb2008f4abbc835fdb7e5e3ec5f63e6aefe9852a0d3e40a37bf8b",
+       "devicesPage.add.phone": "63dceb8800b2dd4af9567a1f54f03b7c3dbdc27fac4799091ebfcc4928899ee5",
+-      "devicesPage.add.phoneLine": "743bde01eea993951cafcaeef00a03ce0e2cd954d1dcb4547ab217c377f8673f",
+       "devicesPage.add.computer": "76ed42d22129dc354362704eb4b54208041b68736f976932aada43bc0035f7c0",
+       "devicesPage.add.computerLine": "7c3c38f14ce54e52a8b0172ffb48b70783097c2b386eb0855f8197471e679382",
+       "devicesPage.add.server": "89741c8ecce576bd5cf94b710e97654c44096d025205389fa5592bf20a395337",
+@@ -113607,7 +113634,6 @@
+       "devicesPage.add.serverTitle": "33f3b19e0eff883de433166ef72463c78d0644e9f9e814f01751a70f4995ef1f",
+       "devicesPage.add.cloudTitle": "0e9c864f0e74088aa3db16387f45314798910800fa879ff9ba581ab3e8f31163",
+       "devicesPage.addFlow.chooseLede": "d3721e7a4bbcbe882c14d25327e3109701435027c01e5791b0f940c5cc9fe41d",
+-      "devicesPage.addFlow.phoneLede": "4d53be72b8c7b09821f293a0864a299e767e81a04dd0bc3552dcb8bd4cb88cd3",
+       "devicesPage.addFlow.computerLede": "9839f0e993554cf80d55267c353e2c82b9281e8105357c84c647b14e70f0bef9",
+       "devicesPage.addFlow.serverLede": "a601a80ca7b043ee0acc8cf871ea42c77f240fb077c7bbd3f96e3223e6a8da3f",
+       "devicesPage.addFlow.cloudLede": "0afe9732f87f5d935103f7d2d830064257a0bdf6e982fa39e0a6a2e9ac377df5",
+@@ -122031,7 +122057,6 @@
+       "devicesPage.network.line.ready": "08c41905cd47e5bc650b932fe3c7b42cb5e31858c203e01cfb6b99dcb7ffaca2",
+       "devicesPage.network.line.notShared": "dd153d50b83fb2008f4abbc835fdb7e5e3ec5f63e6aefe9852a0d3e40a37bf8b",
+       "devicesPage.add.phone": "63dceb8800b2dd4af9567a1f54f03b7c3dbdc27fac4799091ebfcc4928899ee5",
+-      "devicesPage.add.phoneLine": "743bde01eea993951cafcaeef00a03ce0e2cd954d1dcb4547ab217c377f8673f",
+       "devicesPage.add.computer": "76ed42d22129dc354362704eb4b54208041b68736f976932aada43bc0035f7c0",
+       "devicesPage.add.computerLine": "7c3c38f14ce54e52a8b0172ffb48b70783097c2b386eb0855f8197471e679382",
+       "devicesPage.add.server": "89741c8ecce576bd5cf94b710e97654c44096d025205389fa5592bf20a395337",
+@@ -130171,6 +130196,7 @@
        "mascotColor.coral": "56ac628a2f10b3b0ac611cc5adc8d9b497c78d6f771a343d1d6d5407bb1e92dd",
        "mascotColor.silver": "a0b43df06f52085e62ab592a6adc991e32fadfa13f51c7692ba1c1720b5663d2",
        "mascotColor.chrome": "c4ef2ec214f90032f39dddfbfe51add7ef2c79da14fb2ccf14cb4c9ad15e5c9a",
@@ -10455,7 +10810,15 @@ index df9118018b2ffefbc16a1799ae76acd7c1e405e7..0c14e73b406941a99fb00804de4dff1e
        "defaultBot.hide": "a96ec22ac9bff95bac64f1acdbd3ba23eda7a14a1f56257c8529900cdd561d53",
        "defaultBot.hideHint": "c61ad28f869388417fc61d39a62540b41b45224212cc9df2250fe440fea40cf7",
        "defaultBot.hidden": "b873a11ac9d0c357d62cc79c739ad7458a72a8b3ef7680ba113f5a335ed724f5",
-@@ -141009,6 +141048,7 @@
+@@ -131178,7 +131204,6 @@
+       "devicesPage.network.line.ready": "08c41905cd47e5bc650b932fe3c7b42cb5e31858c203e01cfb6b99dcb7ffaca2",
+       "devicesPage.network.line.notShared": "dd153d50b83fb2008f4abbc835fdb7e5e3ec5f63e6aefe9852a0d3e40a37bf8b",
+       "devicesPage.add.phone": "63dceb8800b2dd4af9567a1f54f03b7c3dbdc27fac4799091ebfcc4928899ee5",
+-      "devicesPage.add.phoneLine": "743bde01eea993951cafcaeef00a03ce0e2cd954d1dcb4547ab217c377f8673f",
+       "devicesPage.add.computer": "76ed42d22129dc354362704eb4b54208041b68736f976932aada43bc0035f7c0",
+       "devicesPage.add.computerLine": "7c3c38f14ce54e52a8b0172ffb48b70783097c2b386eb0855f8197471e679382",
+       "devicesPage.add.server": "89741c8ecce576bd5cf94b710e97654c44096d025205389fa5592bf20a395337",
+@@ -141124,6 +141149,7 @@
        "mascotColor.coral": "56ac628a2f10b3b0ac611cc5adc8d9b497c78d6f771a343d1d6d5407bb1e92dd",
        "mascotColor.silver": "a0b43df06f52085e62ab592a6adc991e32fadfa13f51c7692ba1c1720b5663d2",
        "mascotColor.chrome": "c4ef2ec214f90032f39dddfbfe51add7ef2c79da14fb2ccf14cb4c9ad15e5c9a",
@@ -10463,7 +10826,7 @@ index df9118018b2ffefbc16a1799ae76acd7c1e405e7..0c14e73b406941a99fb00804de4dff1e
        "defaultBot.hide": "a96ec22ac9bff95bac64f1acdbd3ba23eda7a14a1f56257c8529900cdd561d53",
        "defaultBot.hideHint": "c61ad28f869388417fc61d39a62540b41b45224212cc9df2250fe440fea40cf7",
        "defaultBot.hidden": "b873a11ac9d0c357d62cc79c739ad7458a72a8b3ef7680ba113f5a335ed724f5",
-@@ -142300,6 +142340,7 @@
+@@ -142415,6 +142441,7 @@
        "mascot.color.coral": "f39fd9073457c8ee45820dace49b45d4b9fab3456cacc18a2083df023a95b203",
        "mascot.color.silver": "78cde64c3e47f2cbfd9da721f54aacde33779916683c79de86962898feefac21",
        "mascot.color.chrome": "9390ef32addf32bfdea786bc1e20679592498068bcbfcd357ea10ab64ea35e47",
@@ -10471,7 +10834,23 @@ index df9118018b2ffefbc16a1799ae76acd7c1e405e7..0c14e73b406941a99fb00804de4dff1e
        "mascot.expression.idle": "4fb62348858c2f6fbd6db27fa4c11edd8559119869d1034e2bd3390fd92b1a04",
        "mascot.expression.happy": "489f719cadf919094ddb38e7654de153ac33c02febb5de91e5345cbe372cf4a0",
        "mascot.expression.curious": "a9e7a8af89a3e21f6b9ed2fc082a3bf5959de96015da2ab4d571b611398c0677",
-@@ -154026,6 +154067,7 @@
+@@ -144678,7 +144705,6 @@
+       "devicesPage.network.line.ready": "08c41905cd47e5bc650b932fe3c7b42cb5e31858c203e01cfb6b99dcb7ffaca2",
+       "devicesPage.network.line.notShared": "dd153d50b83fb2008f4abbc835fdb7e5e3ec5f63e6aefe9852a0d3e40a37bf8b",
+       "devicesPage.add.phone": "63dceb8800b2dd4af9567a1f54f03b7c3dbdc27fac4799091ebfcc4928899ee5",
+-      "devicesPage.add.phoneLine": "743bde01eea993951cafcaeef00a03ce0e2cd954d1dcb4547ab217c377f8673f",
+       "devicesPage.add.computer": "76ed42d22129dc354362704eb4b54208041b68736f976932aada43bc0035f7c0",
+       "devicesPage.add.computerLine": "7c3c38f14ce54e52a8b0172ffb48b70783097c2b386eb0855f8197471e679382",
+       "devicesPage.add.server": "89741c8ecce576bd5cf94b710e97654c44096d025205389fa5592bf20a395337",
+@@ -144711,7 +144737,6 @@
+       "devicesPage.add.serverTitle": "33f3b19e0eff883de433166ef72463c78d0644e9f9e814f01751a70f4995ef1f",
+       "devicesPage.add.cloudTitle": "0e9c864f0e74088aa3db16387f45314798910800fa879ff9ba581ab3e8f31163",
+       "devicesPage.addFlow.chooseLede": "d3721e7a4bbcbe882c14d25327e3109701435027c01e5791b0f940c5cc9fe41d",
+-      "devicesPage.addFlow.phoneLede": "4d53be72b8c7b09821f293a0864a299e767e81a04dd0bc3552dcb8bd4cb88cd3",
+       "devicesPage.addFlow.computerLede": "9839f0e993554cf80d55267c353e2c82b9281e8105357c84c647b14e70f0bef9",
+       "devicesPage.addFlow.serverLede": "a601a80ca7b043ee0acc8cf871ea42c77f240fb077c7bbd3f96e3223e6a8da3f",
+       "devicesPage.addFlow.cloudLede": "0afe9732f87f5d935103f7d2d830064257a0bdf6e982fa39e0a6a2e9ac377df5",
+@@ -154141,6 +154166,7 @@
        "mascotColor.coral": "56ac628a2f10b3b0ac611cc5adc8d9b497c78d6f771a343d1d6d5407bb1e92dd",
        "mascotColor.silver": "a0b43df06f52085e62ab592a6adc991e32fadfa13f51c7692ba1c1720b5663d2",
        "mascotColor.chrome": "c4ef2ec214f90032f39dddfbfe51add7ef2c79da14fb2ccf14cb4c9ad15e5c9a",
@@ -10479,7 +10858,23 @@ index df9118018b2ffefbc16a1799ae76acd7c1e405e7..0c14e73b406941a99fb00804de4dff1e
        "defaultBot.hide": "a96ec22ac9bff95bac64f1acdbd3ba23eda7a14a1f56257c8529900cdd561d53",
        "defaultBot.hideHint": "c61ad28f869388417fc61d39a62540b41b45224212cc9df2250fe440fea40cf7",
        "defaultBot.hidden": "b873a11ac9d0c357d62cc79c739ad7458a72a8b3ef7680ba113f5a335ed724f5",
-@@ -171002,6 +171044,7 @@
+@@ -155230,7 +155256,6 @@
+       "devicesPage.network.line.ready": "08c41905cd47e5bc650b932fe3c7b42cb5e31858c203e01cfb6b99dcb7ffaca2",
+       "devicesPage.network.line.notShared": "dd153d50b83fb2008f4abbc835fdb7e5e3ec5f63e6aefe9852a0d3e40a37bf8b",
+       "devicesPage.add.phone": "63dceb8800b2dd4af9567a1f54f03b7c3dbdc27fac4799091ebfcc4928899ee5",
+-      "devicesPage.add.phoneLine": "743bde01eea993951cafcaeef00a03ce0e2cd954d1dcb4547ab217c377f8673f",
+       "devicesPage.add.computer": "76ed42d22129dc354362704eb4b54208041b68736f976932aada43bc0035f7c0",
+       "devicesPage.add.computerLine": "7c3c38f14ce54e52a8b0172ffb48b70783097c2b386eb0855f8197471e679382",
+       "devicesPage.add.server": "89741c8ecce576bd5cf94b710e97654c44096d025205389fa5592bf20a395337",
+@@ -161555,7 +161580,6 @@
+       "devicesPage.add.serverTitle": "33f3b19e0eff883de433166ef72463c78d0644e9f9e814f01751a70f4995ef1f",
+       "devicesPage.add.cloudTitle": "0e9c864f0e74088aa3db16387f45314798910800fa879ff9ba581ab3e8f31163",
+       "devicesPage.addFlow.chooseLede": "d3721e7a4bbcbe882c14d25327e3109701435027c01e5791b0f940c5cc9fe41d",
+-      "devicesPage.addFlow.phoneLede": "4d53be72b8c7b09821f293a0864a299e767e81a04dd0bc3552dcb8bd4cb88cd3",
+       "devicesPage.addFlow.computerLede": "9839f0e993554cf80d55267c353e2c82b9281e8105357c84c647b14e70f0bef9",
+       "devicesPage.addFlow.serverLede": "a601a80ca7b043ee0acc8cf871ea42c77f240fb077c7bbd3f96e3223e6a8da3f",
+       "devicesPage.addFlow.cloudLede": "0afe9732f87f5d935103f7d2d830064257a0bdf6e982fa39e0a6a2e9ac377df5",
+@@ -171117,6 +171141,7 @@
        "mascotColor.coral": "56ac628a2f10b3b0ac611cc5adc8d9b497c78d6f771a343d1d6d5407bb1e92dd",
        "mascotColor.silver": "a0b43df06f52085e62ab592a6adc991e32fadfa13f51c7692ba1c1720b5663d2",
        "mascotColor.chrome": "c4ef2ec214f90032f39dddfbfe51add7ef2c79da14fb2ccf14cb4c9ad15e5c9a",
@@ -10487,7 +10882,7 @@ index df9118018b2ffefbc16a1799ae76acd7c1e405e7..0c14e73b406941a99fb00804de4dff1e
        "defaultBot.hide": "a96ec22ac9bff95bac64f1acdbd3ba23eda7a14a1f56257c8529900cdd561d53",
        "defaultBot.hideHint": "c61ad28f869388417fc61d39a62540b41b45224212cc9df2250fe440fea40cf7",
        "defaultBot.hidden": "b873a11ac9d0c357d62cc79c739ad7458a72a8b3ef7680ba113f5a335ed724f5",
-@@ -172289,6 +172332,7 @@
+@@ -172404,6 +172429,7 @@
        "mascot.color.coral": "f39fd9073457c8ee45820dace49b45d4b9fab3456cacc18a2083df023a95b203",
        "mascot.color.silver": "78cde64c3e47f2cbfd9da721f54aacde33779916683c79de86962898feefac21",
        "mascot.color.chrome": "9390ef32addf32bfdea786bc1e20679592498068bcbfcd357ea10ab64ea35e47",
@@ -10495,7 +10890,23 @@ index df9118018b2ffefbc16a1799ae76acd7c1e405e7..0c14e73b406941a99fb00804de4dff1e
        "mascot.expression.idle": "4fb62348858c2f6fbd6db27fa4c11edd8559119869d1034e2bd3390fd92b1a04",
        "mascot.expression.happy": "489f719cadf919094ddb38e7654de153ac33c02febb5de91e5345cbe372cf4a0",
        "mascot.expression.curious": "a9e7a8af89a3e21f6b9ed2fc082a3bf5959de96015da2ab4d571b611398c0677",
-@@ -188869,6 +188913,7 @@
+@@ -174666,7 +174692,6 @@
+       "devicesPage.network.line.ready": "08c41905cd47e5bc650b932fe3c7b42cb5e31858c203e01cfb6b99dcb7ffaca2",
+       "devicesPage.network.line.notShared": "dd153d50b83fb2008f4abbc835fdb7e5e3ec5f63e6aefe9852a0d3e40a37bf8b",
+       "devicesPage.add.phone": "63dceb8800b2dd4af9567a1f54f03b7c3dbdc27fac4799091ebfcc4928899ee5",
+-      "devicesPage.add.phoneLine": "743bde01eea993951cafcaeef00a03ce0e2cd954d1dcb4547ab217c377f8673f",
+       "devicesPage.add.computer": "76ed42d22129dc354362704eb4b54208041b68736f976932aada43bc0035f7c0",
+       "devicesPage.add.computerLine": "7c3c38f14ce54e52a8b0172ffb48b70783097c2b386eb0855f8197471e679382",
+       "devicesPage.add.server": "89741c8ecce576bd5cf94b710e97654c44096d025205389fa5592bf20a395337",
+@@ -174699,7 +174724,6 @@
+       "devicesPage.add.serverTitle": "33f3b19e0eff883de433166ef72463c78d0644e9f9e814f01751a70f4995ef1f",
+       "devicesPage.add.cloudTitle": "0e9c864f0e74088aa3db16387f45314798910800fa879ff9ba581ab3e8f31163",
+       "devicesPage.addFlow.chooseLede": "d3721e7a4bbcbe882c14d25327e3109701435027c01e5791b0f940c5cc9fe41d",
+-      "devicesPage.addFlow.phoneLede": "4d53be72b8c7b09821f293a0864a299e767e81a04dd0bc3552dcb8bd4cb88cd3",
+       "devicesPage.addFlow.computerLede": "9839f0e993554cf80d55267c353e2c82b9281e8105357c84c647b14e70f0bef9",
+       "devicesPage.addFlow.serverLede": "a601a80ca7b043ee0acc8cf871ea42c77f240fb077c7bbd3f96e3223e6a8da3f",
+       "devicesPage.addFlow.cloudLede": "0afe9732f87f5d935103f7d2d830064257a0bdf6e982fa39e0a6a2e9ac377df5",
+@@ -188984,6 +189008,7 @@
        "mascotColor.coral": "56ac628a2f10b3b0ac611cc5adc8d9b497c78d6f771a343d1d6d5407bb1e92dd",
        "mascotColor.silver": "a0b43df06f52085e62ab592a6adc991e32fadfa13f51c7692ba1c1720b5663d2",
        "mascotColor.chrome": "c4ef2ec214f90032f39dddfbfe51add7ef2c79da14fb2ccf14cb4c9ad15e5c9a",
@@ -10503,7 +10914,7 @@ index df9118018b2ffefbc16a1799ae76acd7c1e405e7..0c14e73b406941a99fb00804de4dff1e
        "defaultBot.hide": "a96ec22ac9bff95bac64f1acdbd3ba23eda7a14a1f56257c8529900cdd561d53",
        "defaultBot.hideHint": "c61ad28f869388417fc61d39a62540b41b45224212cc9df2250fe440fea40cf7",
        "defaultBot.hidden": "b873a11ac9d0c357d62cc79c739ad7458a72a8b3ef7680ba113f5a335ed724f5",
-@@ -190223,6 +190268,7 @@
+@@ -190338,6 +190363,7 @@
        "mascot.color.coral": "f39fd9073457c8ee45820dace49b45d4b9fab3456cacc18a2083df023a95b203",
        "mascot.color.silver": "78cde64c3e47f2cbfd9da721f54aacde33779916683c79de86962898feefac21",
        "mascot.color.chrome": "9390ef32addf32bfdea786bc1e20679592498068bcbfcd357ea10ab64ea35e47",
@@ -10511,7 +10922,23 @@ index df9118018b2ffefbc16a1799ae76acd7c1e405e7..0c14e73b406941a99fb00804de4dff1e
        "mascot.expression.idle": "4fb62348858c2f6fbd6db27fa4c11edd8559119869d1034e2bd3390fd92b1a04",
        "mascot.expression.happy": "489f719cadf919094ddb38e7654de153ac33c02febb5de91e5345cbe372cf4a0",
        "mascot.expression.curious": "a9e7a8af89a3e21f6b9ed2fc082a3bf5959de96015da2ab4d571b611398c0677",
-@@ -196480,6 +196526,7 @@
+@@ -192693,7 +192719,6 @@
+       "devicesPage.network.line.ready": "08c41905cd47e5bc650b932fe3c7b42cb5e31858c203e01cfb6b99dcb7ffaca2",
+       "devicesPage.network.line.notShared": "dd153d50b83fb2008f4abbc835fdb7e5e3ec5f63e6aefe9852a0d3e40a37bf8b",
+       "devicesPage.add.phone": "63dceb8800b2dd4af9567a1f54f03b7c3dbdc27fac4799091ebfcc4928899ee5",
+-      "devicesPage.add.phoneLine": "743bde01eea993951cafcaeef00a03ce0e2cd954d1dcb4547ab217c377f8673f",
+       "devicesPage.add.computer": "76ed42d22129dc354362704eb4b54208041b68736f976932aada43bc0035f7c0",
+       "devicesPage.add.computerLine": "7c3c38f14ce54e52a8b0172ffb48b70783097c2b386eb0855f8197471e679382",
+       "devicesPage.add.server": "89741c8ecce576bd5cf94b710e97654c44096d025205389fa5592bf20a395337",
+@@ -192726,7 +192751,6 @@
+       "devicesPage.add.serverTitle": "33f3b19e0eff883de433166ef72463c78d0644e9f9e814f01751a70f4995ef1f",
+       "devicesPage.add.cloudTitle": "0e9c864f0e74088aa3db16387f45314798910800fa879ff9ba581ab3e8f31163",
+       "devicesPage.addFlow.chooseLede": "d3721e7a4bbcbe882c14d25327e3109701435027c01e5791b0f940c5cc9fe41d",
+-      "devicesPage.addFlow.phoneLede": "4d53be72b8c7b09821f293a0864a299e767e81a04dd0bc3552dcb8bd4cb88cd3",
+       "devicesPage.addFlow.computerLede": "9839f0e993554cf80d55267c353e2c82b9281e8105357c84c647b14e70f0bef9",
+       "devicesPage.addFlow.serverLede": "a601a80ca7b043ee0acc8cf871ea42c77f240fb077c7bbd3f96e3223e6a8da3f",
+       "devicesPage.addFlow.cloudLede": "0afe9732f87f5d935103f7d2d830064257a0bdf6e982fa39e0a6a2e9ac377df5",
+@@ -196595,6 +196619,7 @@
        "server.teammates.sameRequest": "1c5a24753f0f3f5a46ba02392f1fabed7ab8d069dd5db9bc69ad685154bf2a97",
        "server.mausbot.downloadStopped": "6e3e424bac3b41d6854bcf01d546f7086b739e098a5e7abaa084df3d18322e58",
        "server.reports.sent": "d2bc93e22b2df9a799cc6d1f19bfce1701d807a56097363238b5746af01d679d",
@@ -10519,7 +10946,7 @@ index df9118018b2ffefbc16a1799ae76acd7c1e405e7..0c14e73b406941a99fb00804de4dff1e
        "server.reports.sentReply": "8986f50b3e13d944005cb80d16124cf3df4fcd47761ad8da4f3f1d0ee9c7ed28",
        "server.reports.sentLater": "d9a55be697f19c54812405865adfb7b1750c689ae9b2b952f32a2e3ef34e10ea",
        "server.reports.sentLaterReply": "54c11552a0af38ca0f31a20292879fe3bfc3ecd520cec7f26adbca1dd01ddf30",
-@@ -204873,6 +204920,7 @@
+@@ -204988,6 +205013,7 @@
        "mascotColor.coral": "56ac628a2f10b3b0ac611cc5adc8d9b497c78d6f771a343d1d6d5407bb1e92dd",
        "mascotColor.silver": "a0b43df06f52085e62ab592a6adc991e32fadfa13f51c7692ba1c1720b5663d2",
        "mascotColor.chrome": "c4ef2ec214f90032f39dddfbfe51add7ef2c79da14fb2ccf14cb4c9ad15e5c9a",
@@ -10527,7 +10954,7 @@ index df9118018b2ffefbc16a1799ae76acd7c1e405e7..0c14e73b406941a99fb00804de4dff1e
        "defaultBot.hide": "a96ec22ac9bff95bac64f1acdbd3ba23eda7a14a1f56257c8529900cdd561d53",
        "defaultBot.hideHint": "c61ad28f869388417fc61d39a62540b41b45224212cc9df2250fe440fea40cf7",
        "defaultBot.hidden": "b873a11ac9d0c357d62cc79c739ad7458a72a8b3ef7680ba113f5a335ed724f5",
-@@ -206273,6 +206321,7 @@
+@@ -206388,6 +206414,7 @@
        "mascot.color.coral": "f39fd9073457c8ee45820dace49b45d4b9fab3456cacc18a2083df023a95b203",
        "mascot.color.silver": "78cde64c3e47f2cbfd9da721f54aacde33779916683c79de86962898feefac21",
        "mascot.color.chrome": "9390ef32addf32bfdea786bc1e20679592498068bcbfcd357ea10ab64ea35e47",
@@ -10535,7 +10962,23 @@ index df9118018b2ffefbc16a1799ae76acd7c1e405e7..0c14e73b406941a99fb00804de4dff1e
        "mascot.expression.idle": "4fb62348858c2f6fbd6db27fa4c11edd8559119869d1034e2bd3390fd92b1a04",
        "mascot.expression.happy": "489f719cadf919094ddb38e7654de153ac33c02febb5de91e5345cbe372cf4a0",
        "mascot.expression.curious": "a9e7a8af89a3e21f6b9ed2fc082a3bf5959de96015da2ab4d571b611398c0677",
-@@ -209848,6 +209897,7 @@
+@@ -208936,7 +208963,6 @@
+       "devicesPage.network.line.ready": "08c41905cd47e5bc650b932fe3c7b42cb5e31858c203e01cfb6b99dcb7ffaca2",
+       "devicesPage.network.line.notShared": "dd153d50b83fb2008f4abbc835fdb7e5e3ec5f63e6aefe9852a0d3e40a37bf8b",
+       "devicesPage.add.phone": "63dceb8800b2dd4af9567a1f54f03b7c3dbdc27fac4799091ebfcc4928899ee5",
+-      "devicesPage.add.phoneLine": "743bde01eea993951cafcaeef00a03ce0e2cd954d1dcb4547ab217c377f8673f",
+       "devicesPage.add.computer": "76ed42d22129dc354362704eb4b54208041b68736f976932aada43bc0035f7c0",
+       "devicesPage.add.computerLine": "7c3c38f14ce54e52a8b0172ffb48b70783097c2b386eb0855f8197471e679382",
+       "devicesPage.add.server": "89741c8ecce576bd5cf94b710e97654c44096d025205389fa5592bf20a395337",
+@@ -208969,7 +208995,6 @@
+       "devicesPage.add.serverTitle": "33f3b19e0eff883de433166ef72463c78d0644e9f9e814f01751a70f4995ef1f",
+       "devicesPage.add.cloudTitle": "0e9c864f0e74088aa3db16387f45314798910800fa879ff9ba581ab3e8f31163",
+       "devicesPage.addFlow.chooseLede": "d3721e7a4bbcbe882c14d25327e3109701435027c01e5791b0f940c5cc9fe41d",
+-      "devicesPage.addFlow.phoneLede": "4d53be72b8c7b09821f293a0864a299e767e81a04dd0bc3552dcb8bd4cb88cd3",
+       "devicesPage.addFlow.computerLede": "9839f0e993554cf80d55267c353e2c82b9281e8105357c84c647b14e70f0bef9",
+       "devicesPage.addFlow.serverLede": "a601a80ca7b043ee0acc8cf871ea42c77f240fb077c7bbd3f96e3223e6a8da3f",
+       "devicesPage.addFlow.cloudLede": "0afe9732f87f5d935103f7d2d830064257a0bdf6e982fa39e0a6a2e9ac377df5",
+@@ -209963,6 +209988,7 @@
        "browser.point.area": "024dc204d7ba77a8ff9ba36a886c96335a5b4a0d2f9af2130d04bc5b39a1a764",
        "browser.point.drawing": "39de4731eedc9da7be9ee003807736c6866f5de81efb741c117ffa63f197f293",
        "settings.features.promotions": "4442b333060cfdb667250469a499c3033465728013972ebe75e6af78865bf592",
@@ -10543,7 +10986,7 @@ index df9118018b2ffefbc16a1799ae76acd7c1e405e7..0c14e73b406941a99fb00804de4dff1e
        "settings.features.promotionsLine": "3efdf0d1357babe06107bb6668cc420fbd1549755780497a879fa806c4c5bcc3",
        "settings.features.suggestedReplies": "ad9bf4351095386d5bac872bb520ff9168787e3cb055f3b054c8e0b2b5f30120",
        "settings.features.suggestedRepliesLine": "e7617f08b418ada91e6ad48ed1e07ce796dc576ce7410af5e85b618cd7fe0816",
-@@ -210505,6 +210555,7 @@
+@@ -210620,6 +210646,7 @@
        "settings.privacy.offTheGrid.held": "a7294087d8ae51ab2323faafda8b906bcd148531e3c2cc4c5a4b1b915c7e7f07",
        "settings.privacy.offTheGrid.forced": "e2fd7e90b346b24d98b970864196271cb733fec2f5c58085a2fd1cf1e6fa4bae",
        "settings.privacy.offTheGrid.managed": "69eaf7d403d08218ba6772a67e7e0ca743a28edc12a05ec4357e0a7da6c92380",
@@ -10551,7 +10994,7 @@ index df9118018b2ffefbc16a1799ae76acd7c1e405e7..0c14e73b406941a99fb00804de4dff1e
        "server.reports.offTheGrid": "08daba266706a113dcf07ca746c4832f7c67d518ed417a7064c06a692e37099f",
        "server.skillReview.started": "08d95371b4b85d58b3df01d71df65d747148c1bbf1632af4e81e24917619077b",
        "server.skillReview.nothing": "612338d7e25a3bfd0932a7a6fc0db600dfbf8d3222c1e108186498510420e54e",
-@@ -211553,6 +211604,7 @@
+@@ -211668,6 +211695,7 @@
        "server.teammates.sameRequest": "1c5a24753f0f3f5a46ba02392f1fabed7ab8d069dd5db9bc69ad685154bf2a97",
        "server.mausbot.downloadStopped": "6e3e424bac3b41d6854bcf01d546f7086b739e098a5e7abaa084df3d18322e58",
        "server.reports.sent": "d2bc93e22b2df9a799cc6d1f19bfce1701d807a56097363238b5746af01d679d",
@@ -10559,7 +11002,7 @@ index df9118018b2ffefbc16a1799ae76acd7c1e405e7..0c14e73b406941a99fb00804de4dff1e
        "server.reports.sentReply": "8986f50b3e13d944005cb80d16124cf3df4fcd47761ad8da4f3f1d0ee9c7ed28",
        "server.reports.sentLater": "d9a55be697f19c54812405865adfb7b1750c689ae9b2b952f32a2e3ef34e10ea",
        "server.reports.sentLaterReply": "54c11552a0af38ca0f31a20292879fe3bfc3ecd520cec7f26adbca1dd01ddf30",
-@@ -219958,6 +220010,7 @@
+@@ -220073,6 +220101,7 @@
        "mascotColor.coral": "56ac628a2f10b3b0ac611cc5adc8d9b497c78d6f771a343d1d6d5407bb1e92dd",
        "mascotColor.silver": "a0b43df06f52085e62ab592a6adc991e32fadfa13f51c7692ba1c1720b5663d2",
        "mascotColor.chrome": "c4ef2ec214f90032f39dddfbfe51add7ef2c79da14fb2ccf14cb4c9ad15e5c9a",
@@ -10567,7 +11010,7 @@ index df9118018b2ffefbc16a1799ae76acd7c1e405e7..0c14e73b406941a99fb00804de4dff1e
        "defaultBot.hide": "a96ec22ac9bff95bac64f1acdbd3ba23eda7a14a1f56257c8529900cdd561d53",
        "defaultBot.hideHint": "c61ad28f869388417fc61d39a62540b41b45224212cc9df2250fe440fea40cf7",
        "defaultBot.hidden": "b873a11ac9d0c357d62cc79c739ad7458a72a8b3ef7680ba113f5a335ed724f5",
-@@ -221358,6 +221411,7 @@
+@@ -221473,6 +221502,7 @@
        "mascot.color.coral": "f39fd9073457c8ee45820dace49b45d4b9fab3456cacc18a2083df023a95b203",
        "mascot.color.silver": "78cde64c3e47f2cbfd9da721f54aacde33779916683c79de86962898feefac21",
        "mascot.color.chrome": "9390ef32addf32bfdea786bc1e20679592498068bcbfcd357ea10ab64ea35e47",
@@ -10575,7 +11018,23 @@ index df9118018b2ffefbc16a1799ae76acd7c1e405e7..0c14e73b406941a99fb00804de4dff1e
        "mascot.expression.idle": "4fb62348858c2f6fbd6db27fa4c11edd8559119869d1034e2bd3390fd92b1a04",
        "mascot.expression.happy": "489f719cadf919094ddb38e7654de153ac33c02febb5de91e5345cbe372cf4a0",
        "mascot.expression.curious": "a9e7a8af89a3e21f6b9ed2fc082a3bf5959de96015da2ab4d571b611398c0677",
-@@ -224933,6 +224987,7 @@
+@@ -224021,7 +224051,6 @@
+       "devicesPage.network.line.ready": "08c41905cd47e5bc650b932fe3c7b42cb5e31858c203e01cfb6b99dcb7ffaca2",
+       "devicesPage.network.line.notShared": "dd153d50b83fb2008f4abbc835fdb7e5e3ec5f63e6aefe9852a0d3e40a37bf8b",
+       "devicesPage.add.phone": "63dceb8800b2dd4af9567a1f54f03b7c3dbdc27fac4799091ebfcc4928899ee5",
+-      "devicesPage.add.phoneLine": "743bde01eea993951cafcaeef00a03ce0e2cd954d1dcb4547ab217c377f8673f",
+       "devicesPage.add.computer": "76ed42d22129dc354362704eb4b54208041b68736f976932aada43bc0035f7c0",
+       "devicesPage.add.computerLine": "7c3c38f14ce54e52a8b0172ffb48b70783097c2b386eb0855f8197471e679382",
+       "devicesPage.add.server": "89741c8ecce576bd5cf94b710e97654c44096d025205389fa5592bf20a395337",
+@@ -224054,7 +224083,6 @@
+       "devicesPage.add.serverTitle": "33f3b19e0eff883de433166ef72463c78d0644e9f9e814f01751a70f4995ef1f",
+       "devicesPage.add.cloudTitle": "0e9c864f0e74088aa3db16387f45314798910800fa879ff9ba581ab3e8f31163",
+       "devicesPage.addFlow.chooseLede": "d3721e7a4bbcbe882c14d25327e3109701435027c01e5791b0f940c5cc9fe41d",
+-      "devicesPage.addFlow.phoneLede": "4d53be72b8c7b09821f293a0864a299e767e81a04dd0bc3552dcb8bd4cb88cd3",
+       "devicesPage.addFlow.computerLede": "9839f0e993554cf80d55267c353e2c82b9281e8105357c84c647b14e70f0bef9",
+       "devicesPage.addFlow.serverLede": "a601a80ca7b043ee0acc8cf871ea42c77f240fb077c7bbd3f96e3223e6a8da3f",
+       "devicesPage.addFlow.cloudLede": "0afe9732f87f5d935103f7d2d830064257a0bdf6e982fa39e0a6a2e9ac377df5",
+@@ -225048,6 +225076,7 @@
        "browser.point.area": "024dc204d7ba77a8ff9ba36a886c96335a5b4a0d2f9af2130d04bc5b39a1a764",
        "browser.point.drawing": "39de4731eedc9da7be9ee003807736c6866f5de81efb741c117ffa63f197f293",
        "settings.features.promotions": "4442b333060cfdb667250469a499c3033465728013972ebe75e6af78865bf592",
@@ -10583,7 +11042,7 @@ index df9118018b2ffefbc16a1799ae76acd7c1e405e7..0c14e73b406941a99fb00804de4dff1e
        "settings.features.promotionsLine": "3efdf0d1357babe06107bb6668cc420fbd1549755780497a879fa806c4c5bcc3",
        "settings.features.suggestedReplies": "ad9bf4351095386d5bac872bb520ff9168787e3cb055f3b054c8e0b2b5f30120",
        "settings.features.suggestedRepliesLine": "e7617f08b418ada91e6ad48ed1e07ce796dc576ce7410af5e85b618cd7fe0816",
-@@ -225595,6 +225650,7 @@
+@@ -225710,6 +225739,7 @@
        "settings.privacy.offTheGrid.held": "a7294087d8ae51ab2323faafda8b906bcd148531e3c2cc4c5a4b1b915c7e7f07",
        "settings.privacy.offTheGrid.forced": "e2fd7e90b346b24d98b970864196271cb733fec2f5c58085a2fd1cf1e6fa4bae",
        "settings.privacy.offTheGrid.managed": "69eaf7d403d08218ba6772a67e7e0ca743a28edc12a05ec4357e0a7da6c92380",
@@ -10592,7 +11051,7 @@ index df9118018b2ffefbc16a1799ae76acd7c1e405e7..0c14e73b406941a99fb00804de4dff1e
        "server.skillReview.started": "08d95371b4b85d58b3df01d71df65d747148c1bbf1632af4e81e24917619077b",
        "server.skillReview.nothing": "612338d7e25a3bfd0932a7a6fc0db600dfbf8d3222c1e108186498510420e54e",
 diff --git a/src/locales/th.json b/src/locales/th.json
-index 26c3724e5ef38ebb8e2c1af7dbb97d1709a77592..b0596be2fa808674e52d50dc49d41f7f77e3b303 100644
+index 26c3724e5ef38ebb8e2c1af7dbb97d1709a77592..64692b36a2e1e2b41aea4d96f8f75f16e1b9bb6c 100644
 --- a/src/locales/th.json
 +++ b/src/locales/th.json
 @@ -8109,6 +8109,7 @@
@@ -10611,7 +11070,23 @@ index 26c3724e5ef38ebb8e2c1af7dbb97d1709a77592..b0596be2fa808674e52d50dc49d41f7f
    "mascot.expression.idle": "ปกติ",
    "mascot.expression.happy": "มีความสุข",
    "mascot.expression.curious": "สงสัย",
-@@ -13031,6 +13033,7 @@
+@@ -12085,7 +12087,6 @@
+   "devicesPage.network.line.ready": "เชื่อมต่อในชื่อ {name} คอมพิวเตอร์เครื่องอื่นของคุณบน Tailscale เชื่อมต่อที่นี่ได้",
+   "devicesPage.network.line.notShared": "เชื่อมต่อในชื่อ {name} อนุญาตให้คอมพิวเตอร์เครื่องอื่นบน Tailscale เชื่อมต่อที่นี่",
+   "devicesPage.add.phone": "โทรศัพท์",
+-  "devicesPage.add.phoneLine": "สแกนโค้ดด้วยแอป {app}",
+   "devicesPage.add.computer": "คอมพิวเตอร์",
+   "devicesPage.add.computerLine": "แล็ปท็อป เดสก์ท็อป หรือ Mac mini ที่ติดตั้งแอป",
+   "devicesPage.add.server": "เซิร์ฟเวอร์ของคุณเอง",
+@@ -12118,7 +12119,6 @@
+   "devicesPage.add.serverTitle": "เพิ่มเซิร์ฟเวอร์ของคุณเอง",
+   "devicesPage.add.cloudTitle": "รับ Cloud",
+   "devicesPage.addFlow.chooseLede": "ต้องการเพิ่มอะไร",
+-  "devicesPage.addFlow.phoneLede": "โทรศัพท์ของคุณจะใช้แอป {app} เพื่อติดต่อกับบอทที่นี่",
+   "devicesPage.addFlow.computerLede": "คอมพิวเตอร์อีกเครื่องที่มีแอป {app} จะเปิดคอมพิวเตอร์เครื่องนี้และบอทของคุณ",
+   "devicesPage.addFlow.serverLede": "เครื่องที่คุณเช่าหรือเปิดทิ้งไว้ที่บ้าน พร้อมบอทของตัวเอง",
+   "devicesPage.addFlow.cloudLede": "Cloud จะรันบอทให้คุณตลอดเวลา แม้คอมพิวเตอร์เครื่องนี้ปิดอยู่",
+@@ -13031,6 +13031,7 @@
    "browser.point.drawing": "ภาพวาด",
    "settings.features.promotions": "ข้อความโปรโมชัน",
    "settings.features.promotionsLine": "แสดงข้อเสนออัปเกรดและข้อความที่ได้รับการสนับสนุน",
@@ -10619,7 +11094,7 @@ index 26c3724e5ef38ebb8e2c1af7dbb97d1709a77592..b0596be2fa808674e52d50dc49d41f7f
    "settings.features.suggestedReplies": "คำตอบแนะนำ",
    "settings.features.suggestedRepliesLine": "หลังบอทตอบกลับ ให้แนะนำสิ่งที่คุณอาจพูดต่อ AI ของบอทจะเขียนคำแนะนำด้วยโมเดลที่เล็กที่สุด ซึ่งใช้สิทธิ์ในแพ็กเกจหรือเครดิต API เล็กน้อย",
    "settings.features.skillsLibrary": "คลัง skill",
-@@ -13626,7 +13629,9 @@
+@@ -13626,7 +13627,9 @@
    "settings.privacy.offTheGrid.held": "ออฟกริดเปิดอยู่",
    "settings.privacy.offTheGrid.forced": "เปิดสำหรับเซิร์ฟเวอร์นี้โดย {variable} ในสภาพแวดล้อมของเซิร์ฟเวอร์",
    "settings.privacy.offTheGrid.managed": "เฉพาะผู้ดูแลเซิร์ฟเวอร์นี้เท่านั้นที่เปลี่ยนได้",
@@ -10630,7 +11105,7 @@ index 26c3724e5ef38ebb8e2c1af7dbb97d1709a77592..b0596be2fa808674e52d50dc49d41f7f
    "settings.vault.connect.check": "ตรวจสอบคีย์",
    "settings.vault.connect.onePassword.readOnly": "บอทอ่านได้อย่างเดียว ไม่มีอะไรใน 1Password ถูกเปลี่ยน",
 diff --git a/src/locales/tr.json b/src/locales/tr.json
-index d106d4c7101bfc58c30abdd3e13489c4d162b81a..3da5a7767b59ec2538d00db277393961f169dd2d 100644
+index d106d4c7101bfc58c30abdd3e13489c4d162b81a..bfe3973723eeff566ef202b746e586a99d5f3334 100644
 --- a/src/locales/tr.json
 +++ b/src/locales/tr.json
 @@ -7241,6 +7241,7 @@
@@ -10641,7 +11116,15 @@ index d106d4c7101bfc58c30abdd3e13489c4d162b81a..3da5a7767b59ec2538d00db277393961
    "defaultBot.hide": "Kenar çubuğundan gizle",
    "defaultBot.hideHint": "Çalışmaya devam eder. Ayarlar (Kenar çubuğunda)'den yeniden gösterebilirsin.",
    "defaultBot.hidden": "{name} kenar çubuğundan gizlendi. Ayarlar (Kenar çubuğunda)'den yeniden gösterebilirsin.",
-@@ -12358,6 +12359,7 @@
+@@ -10173,7 +10174,6 @@
+   "devicesPage.network.line.ready": "{name} adıyla bağlı. Tailscale'deki diğer bilgisayarlarınız buraya bağlanabilir.",
+   "devicesPage.network.line.notShared": "{name} adıyla bağlı. Tailscale'deki diğer bilgisayarlarınızın buraya bağlanmasına izin verin.",
+   "devicesPage.add.phone": "Telefon",
+-  "devicesPage.add.phoneLine": "{app} uygulamasıyla bir kod tarayın",
+   "devicesPage.add.computer": "Bilgisayar",
+   "devicesPage.add.computerLine": "Uygulamanın yüklü olduğu bir dizüstü, masaüstü veya Mac mini",
+   "devicesPage.add.server": "Kendi sunucunuz",
+@@ -12358,6 +12358,7 @@
    "browser.point.drawing": "Çizim",
    "settings.features.promotions": "Tanıtım mesajları",
    "settings.features.promotionsLine": "Plan yükseltme tekliflerini ve sponsorlu mesajları göster.",
@@ -10649,7 +11132,15 @@ index d106d4c7101bfc58c30abdd3e13489c4d162b81a..3da5a7767b59ec2538d00db277393961
    "settings.features.suggestedReplies": "Önerilen yanıtlar",
    "settings.features.suggestedRepliesLine": "Bir bot yanıt verdikten sonra sıradaki mesajınızı önerir. Botun kendi yapay zekâsı bunu en küçük modeliyle yazar; bu, planınızdan veya API kredinizden biraz kullanır.",
    "settings.features.skillsLibrary": "Beceri kütüphanesi",
-@@ -14211,11 +14213,13 @@
+@@ -12474,7 +12475,6 @@
+   "devicesPage.add.serverTitle": "Kendi sunucunuzu ekleyin",
+   "devicesPage.add.cloudTitle": "Bir Bulut Alın",
+   "devicesPage.addFlow.chooseLede": "Ne eklemek istersiniz?",
+-  "devicesPage.addFlow.phoneLede": "Telefonunuz {app} uygulamasını alır ve buradaki botlarla konuşur.",
+   "devicesPage.addFlow.computerLede": "{app} uygulamasına sahip başka bir bilgisayar bunu ve botlarını açar.",
+   "devicesPage.addFlow.serverLede": "Kiraladığınız bir makine veya kendi botlarıyla evde çalışan bir makine.",
+   "devicesPage.addFlow.cloudLede": "Bulut, bu bilgisayar kapalıyken bile botlarınızı sizin için her zaman açık olarak çalıştırır.",
+@@ -14211,11 +14211,13 @@
    "settings.privacy.offTheGrid.held": "Şebeke dışı açık.",
    "settings.privacy.offTheGrid.forced": "Bu sunucu için ortamındaki {variable} tarafından açıldı.",
    "settings.privacy.offTheGrid.managed": "Bunu yalnızca bu sunucuyu yöneten biri değiştirebilir.",
@@ -10664,7 +11155,7 @@ index d106d4c7101bfc58c30abdd3e13489c4d162b81a..3da5a7767b59ec2538d00db277393961
    "settings.vault.connect.check": "Anahtarı kontrol et",
    "settings.vault.connect.onePassword.readOnly": "Botlar yalnızca okur. 1Password'de hiçbir şey değiştirilmez.",
 diff --git a/src/locales/uk.json b/src/locales/uk.json
-index 04b6d4fd3f1b01dc9f7d335909e0779196666faa..1bc40a304add61b3e79a8aab1f51d47b68eed5f0 100644
+index 04b6d4fd3f1b01dc9f7d335909e0779196666faa..4624578608aa58e49efd46cbf68641751b35769b 100644
 --- a/src/locales/uk.json
 +++ b/src/locales/uk.json
 @@ -3396,6 +3396,7 @@
@@ -10675,7 +11166,15 @@ index 04b6d4fd3f1b01dc9f7d335909e0779196666faa..1bc40a304add61b3e79a8aab1f51d47b
    "defaultBot.hide": "Сховати з бічної панелі",
    "defaultBot.hideHint": "Він і далі працює. Покажіть його знову в Налаштування (На бічній панелі).",
    "defaultBot.hidden": "{name} більше немає на бічній панелі. Покажіть його знову в Налаштування (На бічній панелі).",
-@@ -5350,6 +5351,7 @@
+@@ -4682,7 +4683,6 @@
+   "devicesPage.network.line.ready": "Під'єднано як {name}. Інші ваші комп’ютери в Tailscale можуть під'єднуватися сюди.",
+   "devicesPage.network.line.notShared": "Під'єднано як {name}. Дозвольте іншим вашим комп’ютерам у Tailscale під'єднуватися сюди.",
+   "devicesPage.add.phone": "Телефон",
+-  "devicesPage.add.phoneLine": "Відскануйте код у застосунку {app}",
+   "devicesPage.add.computer": "Комп’ютер",
+   "devicesPage.add.computerLine": "Ноутбук, настільний комп’ютер або Mac mini із застосунком",
+   "devicesPage.add.server": "Власний сервер",
+@@ -5350,6 +5350,7 @@
    "browser.point.drawing": "Малюнок",
    "settings.features.promotions": "Рекламні повідомлення",
    "settings.features.promotionsLine": "Показувати пропозиції перейти на вищий тариф і спонсорські повідомлення.",
@@ -10683,7 +11182,7 @@ index 04b6d4fd3f1b01dc9f7d335909e0779196666faa..1bc40a304add61b3e79a8aab1f51d47b
    "settings.features.suggestedReplies": "Запропоновані відповіді",
    "settings.features.suggestedRepliesLine": "Після відповіді бота пропонує, що ви можете написати далі. Її пише ШІ самого бота найменшою моделлю, це трохи витрачає ваш тариф або кредит API.",
    "composer.placeholder.approvalFirst": "Спершу дайте відповідь на запит",
-@@ -5974,7 +5976,9 @@
+@@ -5974,7 +5975,9 @@
    "settings.privacy.offTheGrid.held": "Режим «Поза мережею» увімкнено.",
    "settings.privacy.offTheGrid.forced": "Увімкнено для цього сервера змінною {variable} у його оточенні.",
    "settings.privacy.offTheGrid.managed": "Змінити це може лише той, хто керує цим сервером.",
@@ -10694,7 +11193,7 @@ index 04b6d4fd3f1b01dc9f7d335909e0779196666faa..1bc40a304add61b3e79a8aab1f51d47b
    "settings.vault.connect.check": "Перевірити ключ",
    "settings.vault.connect.onePassword.readOnly": "Боти лише читають. У 1Password нічого не змінюється.",
 diff --git a/src/locales/vi.json b/src/locales/vi.json
-index b9e043b91a3a5d5d17967dc98b59ffa232ae04f4..b664852d03064127b7e5dce323a954df214e417b 100644
+index b9e043b91a3a5d5d17967dc98b59ffa232ae04f4..9dc8f831afc29f05d9de8d590888e7ca73f99fd6 100644
 --- a/src/locales/vi.json
 +++ b/src/locales/vi.json
 @@ -5182,6 +5182,7 @@
@@ -10705,7 +11204,15 @@ index b9e043b91a3a5d5d17967dc98b59ffa232ae04f4..b664852d03064127b7e5dce323a954df
    "defaultBot.hide": "Ẩn khỏi thanh bên",
    "defaultBot.hideHint": "Nó vẫn tiếp tục hoạt động. Hiện lại trong Cài đặt (Trên thanh bên).",
    "defaultBot.hidden": "{name} đã được ẩn khỏi thanh bên. Hiện lại trong Cài đặt (Trên thanh bên).",
-@@ -7037,6 +7038,7 @@
+@@ -6432,7 +6433,6 @@
+   "devicesPage.network.line.ready": "Đã tham gia với tên {name}. Các máy tính khác của bạn trên Tailscale có thể kết nối tới đây.",
+   "devicesPage.network.line.notShared": "Đã tham gia với tên {name}. Hãy cho phép các máy tính khác của bạn trên Tailscale kết nối tới đây.",
+   "devicesPage.add.phone": "Điện thoại",
+-  "devicesPage.add.phoneLine": "Quét mã bằng ứng dụng {app}",
+   "devicesPage.add.computer": "Máy tính",
+   "devicesPage.add.computerLine": "Laptop, máy để bàn hoặc Mac mini có cài ứng dụng",
+   "devicesPage.add.server": "Máy chủ của riêng bạn",
+@@ -7037,6 +7037,7 @@
    "browser.point.drawing": "Hình vẽ",
    "settings.features.promotions": "Thông báo quảng bá",
    "settings.features.promotionsLine": "Hiển thị ưu đãi nâng cấp và thông báo được tài trợ.",
@@ -10713,7 +11220,7 @@ index b9e043b91a3a5d5d17967dc98b59ffa232ae04f4..b664852d03064127b7e5dce323a954df
    "settings.features.suggestedReplies": "Câu trả lời gợi ý",
    "settings.features.suggestedRepliesLine": "Sau khi bot trả lời, gợi ý điều bạn có thể nói tiếp. AI của chính bot viết nó bằng mô hình nhỏ nhất, dùng một ít gói hoặc tín dụng API của bạn.",
    "composer.placeholder.approvalFirst": "Trả lời yêu cầu phê duyệt trước",
-@@ -7848,7 +7850,9 @@
+@@ -7848,7 +7849,9 @@
    "settings.privacy.offTheGrid.held": "Ngoài vùng phủ sóng đang bật.",
    "settings.privacy.offTheGrid.forced": "Đã được bật cho máy chủ này bởi {variable} trong môi trường của nó.",
    "settings.privacy.offTheGrid.managed": "Chỉ người quản lý máy chủ này mới thay đổi được.",
@@ -10724,10 +11231,10 @@ index b9e043b91a3a5d5d17967dc98b59ffa232ae04f4..b664852d03064127b7e5dce323a954df
    "settings.vault.connect.check": "Kiểm tra khóa",
    "settings.vault.connect.onePassword.readOnly": "Bot chỉ đọc. Không có gì trong 1Password bị thay đổi.",
 diff --git a/src/locales/zh-tw.json b/src/locales/zh-tw.json
-index 3a5a073b9cff604d9563be0f3fdc4e32211c0756..99504439601a54f4cd989de3cc793d8e58e70754 100644
+index 0a523e6837447bc113c1327228958663a4d4a98d..1ebd9174037e6dcb785e8db92630f9d438617de0 100644
 --- a/src/locales/zh-tw.json
 +++ b/src/locales/zh-tw.json
-@@ -7229,6 +7229,7 @@
+@@ -7234,6 +7234,7 @@
    "mascotColor.coral": "珊瑚色",
    "mascotColor.silver": "銀色",
    "mascotColor.chrome": "鉻色",
@@ -10735,7 +11242,7 @@ index 3a5a073b9cff604d9563be0f3fdc4e32211c0756..99504439601a54f4cd989de3cc793d8e
    "defaultBot.hide": "從側邊欄隱藏",
    "defaultBot.hideHint": "它會繼續運作。可在 設定 (在側邊欄中) 中重新顯示。",
    "defaultBot.hidden": "{name} 已從側邊欄隱藏。可在 設定 (在側邊欄中) 中重新顯示。",
-@@ -8453,6 +8454,16 @@
+@@ -8458,6 +8459,16 @@
    "mascot.body.mummy": "木乃伊",
    "mascot.body.vampire": "吸血鬼",
    "mascot.body.spider": "蜘蛛",
@@ -10752,7 +11259,7 @@ index 3a5a073b9cff604d9563be0f3fdc4e32211c0756..99504439601a54f4cd989de3cc793d8e
    "mascot.color.green": "綠色",
    "mascot.color.blue": "藍色",
    "mascot.color.red": "紅色",
-@@ -8465,7 +8476,8 @@
+@@ -8470,7 +8481,8 @@
    "mascot.color.coral": "珊瑚色",
    "mascot.color.silver": "銀色",
    "mascot.color.chrome": "鉻色",
@@ -10762,7 +11269,7 @@ index 3a5a073b9cff604d9563be0f3fdc4e32211c0756..99504439601a54f4cd989de3cc793d8e
    "mascot.expression.happy": "開心",
    "mascot.expression.curious": "好奇",
    "mascot.expression.drowsy": "睏倦",
-@@ -8474,7 +8486,7 @@
+@@ -8479,7 +8491,7 @@
    "mascot.expression.listening": "聆聽中",
    "mascot.expression.sleeping": "睡覺中",
    "mascot.expression.suspicious": "懷疑",
@@ -10771,7 +11278,7 @@ index 3a5a073b9cff604d9563be0f3fdc4e32211c0756..99504439601a54f4cd989de3cc793d8e
    "mascot.useExpression": "使用「{expression}」表情",
    "mascot.useColor": "使用{color}吉祥物顏色",
    "mascot.useBody": "使用「{name}」身體",
-@@ -9602,6 +9614,7 @@
+@@ -9607,6 +9619,7 @@
    "chat.notice.exportedGoal.failed": "{before}[目標：失敗]{content}",
    "activity.tool.team.decide": "決定",
    "activity.tool.team.extract": "擷取",
@@ -10779,7 +11286,16 @@ index 3a5a073b9cff604d9563be0f3fdc4e32211c0756..99504439601a54f4cd989de3cc793d8e
    "serverError.voice.utteranceTooLong": "語音內容最多 500 個字元",
    "browser.panel.restore": "還原大小",
    "browser.panel.maximize": "最大化",
-@@ -11233,6 +11246,7 @@
+@@ -10715,7 +10728,7 @@
+   "devicesPage.network.line.ready": "已以 {name} 加入。你在 Tailscale 上的其他電腦可以連線到這裡。",
+   "devicesPage.network.line.notShared": "已以 {name} 加入。允許你在 Tailscale 上的其他電腦連線到這裡。",
+   "devicesPage.add.phone": "手機",
+-  "devicesPage.add.phoneLine": "用 {app} 應用程式掃描 QR 碼",
++  "devicesPage.add.phoneLine": "用 {app} 手機 App 掃描 QR 碼",
+   "devicesPage.add.computer": "電腦",
+   "devicesPage.add.computerLine": "裝有此應用程式的筆電、桌機或 Mac mini",
+   "devicesPage.add.server": "你自己的伺服器",
+@@ -11238,6 +11251,7 @@
    "browser.point.drawing": "繪圖",
    "settings.features.promotions": "促銷訊息",
    "settings.features.promotionsLine": "顯示升級優惠與贊助訊息。",
@@ -10787,7 +11303,16 @@ index 3a5a073b9cff604d9563be0f3fdc4e32211c0756..99504439601a54f4cd989de3cc793d8e
    "settings.features.suggestedReplies": "建議回覆",
    "settings.features.suggestedRepliesLine": "機器人回覆後，建議你接下來可能要說的話。由機器人自己的 AI 用其最小的模型撰寫，會用掉少量方案或 API 額度。",
    "settings.features.error": "無法儲存。請檢查連線後再試一次。",
-@@ -13785,7 +13799,9 @@
+@@ -11444,7 +11458,7 @@
+   "devicesPage.add.serverTitle": "新增自己的伺服器",
+   "devicesPage.add.cloudTitle": "取得雲端",
+   "devicesPage.addFlow.chooseLede": "你想新增什麼？",
+-  "devicesPage.addFlow.phoneLede": "你的手機安裝 {app} 後，即可與這裡的機器人對話。",
++  "devicesPage.addFlow.phoneLede": "你的手機安裝 {app} App（由上游開源專案提供）後，即可與這裡的機器人對話。",
+   "devicesPage.addFlow.computerLede": "另一台安裝 {app} 的電腦可以開啟這台電腦及其機器人。",
+   "devicesPage.addFlow.serverLede": "你租用的機器或家中持續開機的電腦，上面有它自己的機器人。",
+   "devicesPage.addFlow.cloudLede": "雲端會持續執行你的機器人，即使這台電腦關機也不受影響。",
+@@ -13900,7 +13914,9 @@
    "settings.privacy.offTheGrid.held": "離線模式已開啟。",
    "settings.privacy.offTheGrid.forced": "此伺服器已由其環境中的 {variable} 開啟。",
    "settings.privacy.offTheGrid.managed": "只有此伺服器的管理者可以變更。",
@@ -10798,7 +11323,7 @@ index 3a5a073b9cff604d9563be0f3fdc4e32211c0756..99504439601a54f4cd989de3cc793d8e
    "server.skillReview.nothing": "技能檢視：沒有需要變更的項目。",
    "server.skillReview.queued": "技能檢視：會在我完成目前工作後開始。",
 diff --git a/src/locales/zh.json b/src/locales/zh.json
-index 67246f4980c23ff2363330d7a3c06bcecbb8a767..020245483600a5ab4e48c7b8e46fd369df8daade 100644
+index 67246f4980c23ff2363330d7a3c06bcecbb8a767..ca559231fff0193ac7bf344d57be6af1175052f3 100644
 --- a/src/locales/zh.json
 +++ b/src/locales/zh.json
 @@ -8250,6 +8250,7 @@
@@ -10842,6 +11367,24 @@ index 67246f4980c23ff2363330d7a3c06bcecbb8a767..020245483600a5ab4e48c7b8e46fd369
    "activity.tool.team.whatChanged": "更改了什么",
    "serverError.voice.utteranceTooLong": "语音内容最多 500 个字符",
    "browser.panel.restore": "恢复大小",
+@@ -11990,7 +12003,7 @@
+   "devicesPage.network.line.ready": "已以 {name} 加入。你在 Tailscale 上的其他电脑可以连接到这里。",
+   "devicesPage.network.line.notShared": "已以 {name} 加入。允许你在 Tailscale 上的其他电脑连接到这里。",
+   "devicesPage.add.phone": "手机",
+-  "devicesPage.add.phoneLine": "用 {app} 应用扫描二维码",
++  "devicesPage.add.phoneLine": "用 {app} 手机应用扫描二维码",
+   "devicesPage.add.computer": "电脑",
+   "devicesPage.add.computerLine": "装有此应用的笔记本、台式机或 Mac mini",
+   "devicesPage.add.server": "你自己的服务器",
+@@ -12023,7 +12036,7 @@
+   "devicesPage.add.serverTitle": "添加你自己的服务器",
+   "devicesPage.add.cloudTitle": "获取一个 Cloud",
+   "devicesPage.addFlow.chooseLede": "你想添加什么？",
+-  "devicesPage.addFlow.phoneLede": "你的手机安装 {app} 应用，与这里的机器人通信。",
++  "devicesPage.addFlow.phoneLede": "你的手机安装 {app} 应用（由上游开源项目提供），与这里的机器人通信。",
+   "devicesPage.addFlow.computerLede": "装有 {app} 应用的另一台电脑可以打开这一台及其机器人。",
+   "devicesPage.addFlow.serverLede": "你租用的一台机器，或家里一直开着的机器，有自己的机器人。",
+   "devicesPage.addFlow.cloudLede": "Cloud 替你运行机器人，始终在线，即使这台电脑关机也一样。",
 @@ -12972,6 +12985,7 @@
    "browser.point.drawing": "绘图",
    "settings.features.promotions": "促销消息",
@@ -10860,6 +11403,23 @@ index 67246f4980c23ff2363330d7a3c06bcecbb8a767..020245483600a5ab4e48c7b8e46fd369
    "settings.vault.connect.howItWorks": "工作原理",
    "settings.vault.connect.check": "检查密钥",
    "settings.vault.connect.onePassword.readOnly": "机器人只读取，不会更改 1Password 中的任何内容。",
+diff --git a/src/pair/PairPage.tsx b/src/pair/PairPage.tsx
+index e0470498958fb92e7c98d4ed4e515efab8ca7f0e..612b35452ee2401db3b2f861f44ea42e5c44fa56 100644
+--- a/src/pair/PairPage.tsx
++++ b/src/pair/PairPage.tsx
+@@ -49,7 +49,11 @@ export function codeReady(code: string): boolean {
+   return kind === "code" || kind === "credential";
+ }
+ 
+-/** The phone app opens this server with the code already filled in. */
++/** The phone app opens this server with the code already filled in.
++ * woowtechbot: this stays upstream's openmausbot:// scheme. Only a phone or tablet browser is offered the link
++ * (phoneBrowser), and the app that opens it there is upstream's MausBot phone app, which registers openmausbot:// only;
++ * the rebrand names it MausBot (pair.openInApp is an UPSTREAM_APP_KEYS sentence). No desktop app opens a pair link
++ * from the system; the desktop app reads a pasted one (electron/server-address.mjs). */
+ export function openInAppLink(origin: string, code: string): string {
+   const read = readPairingInput(code);
+   const filled = read.kind === "code" ? `&code=${encodeURIComponent(formatPairingCode(read.code))}` : "";
 diff --git a/src/state/fork-panel.ts b/src/state/fork-panel.ts
 index 9bd9e6a7ed036dcfb3121a512cf5ff60e6deeec5..5d71b1ed6d4c54aefd0bc1c3ff1ed4a75feb9420 100644
 --- a/src/state/fork-panel.ts

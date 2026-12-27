@@ -19,10 +19,10 @@ ROOT = Path(__file__).resolve().parents[1]
 # series:begin
 SERIES = (
     ("0006-brand-code.patch", "b33d3e0d6657745e82256a2ab8e728539704829a288007d0a4e0af82d6d0026e"),
-    ("0007-about-attribution.patch", "d926e7f69a40acaa9db5949f723d6c4872ec3579d4bb82fa1292174242dd961c"),
-    ("0020-zh-tw-translations.patch", "ade5e853ae3182f582d11460c50ebc57704d736575f7e98478822967865708d8"),
-    ("0021-219-integration.patch", "63e3cf1fb364be5da533cbea4a1950213017971036ac4765ddf22498191e8764"),
-    ("0032-rich-file-generation-and-previews.patch", "f2fd23aaef6cbe195b228b37d9fea4ea62112ae525c3e339950387880eb3f2de"),
+    ("0007-about-attribution.patch", "b1cfc28b17e81923d51749fd3cdd8a54d22ed58de3eb9cccd72794aef7759e3c"),
+    ("0020-zh-tw-translations.patch", "54b0a29efb2ced187c755a1480d7f6fdd9514e1a78ac68b84d9c8e5527486a5f"),
+    ("0021-219-integration.patch", "6d352fcf8ec10a3a975dcc588c5baebbd1453d17a36476939dfa5443daaaa3e7"),
+    ("0032-rich-file-generation-and-previews.patch", "05be775c8eae6649c3885a6e470a65187d6948f4a2c3594676ab834fde6d1dcc"),
     ("0037-workspace-cli-temp.patch", "67407d3e84adf4c084ed7e5ca73045df201cd8cf49c0f18a0f004ca79df26995"),
     ("0038-message-download-sandbox.patch", "6a33b88fa89b0758569d2653e1042cb55ae24a6f77543a358e1087b860453d93"),
 )

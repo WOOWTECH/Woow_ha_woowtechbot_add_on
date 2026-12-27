@@ -909,6 +909,28 @@ index 3129f32b3584a1c60b17befd160e8f84b08364db..134f4ea838ad1975c7487d120005f200
    what_changed: "activity.tool.team.whatChanged",
    fill_login: "activity.tool.team.fillLogin",
    find_tool: "activity.tool.team.findTool",
+diff --git a/server/agents-turn.ts b/server/agents-turn.ts
+index 781a301b3a6ba2d56117843a8add7cf181ad7022..390363e29108fd5e36fb57c4d096c72bc6f088d9 100644
+--- a/server/agents-turn.ts
++++ b/server/agents-turn.ts
+@@ -22,7 +22,7 @@ export interface AgentsConversation {
+   /** `x`: a research credential is held (a treg key or a plan's); `research`: research works for it too; `appHosting`:
+    * the plan's included app hosting reaches this server; `teammateSkills`: the server's setting, "off" leaving the
+    * Chief's teammates action out. */
+-  host: { skillAuthoring: boolean; skillBurger?: boolean; sharedComputers: boolean; cloudHome: boolean; team: boolean; voiceNotes: boolean; speech?: boolean; x: boolean; research: boolean; imageGeneration: boolean; videoGeneration?: boolean; hindsight?: boolean; meetings?: boolean; appHosting?: boolean; localVm: boolean; board?: boolean; teammateSkills?: TeammateSkillsMode };
++  host: { skillAuthoring: boolean; skillBurger?: boolean; sharedComputers: boolean; cloudHome: boolean; team: boolean; voiceNotes: boolean; speech?: boolean; x: boolean; research: boolean; imageGeneration: boolean; videoGeneration?: boolean; hindsight?: boolean; meetings?: boolean; appHosting?: boolean; localVm: boolean; fileGeneration?: boolean; board?: boolean; teammateSkills?: TeammateSkillsMode };
+ }
+ 
+ /** What one turn may do. Its bearer carries this to the harness, which checks it on every call. */
+@@ -64,6 +64,8 @@ export function agentsServerEnv(conversation: AgentsConversation, turn: AgentsTu
+     OMB_APP_HOSTING: flag(host.appHosting === true),
+     OMB_COMPUTER_SELECTION: flag(!conversation.room && bot.computer !== "off" && !conversation.teamComputer && !conversation.botDriven),
+     OMB_LOCAL_VM: flag(host.localVm),
++    // woowtechbot: "0" where this host has no document/video renderer (file-generation.ts), so generate_file is not listed.
++    OMB_FILE_GENERATION: flag(host.fileGeneration !== false),
+     [TOOLS_OFF_ENV]: (bot.toolsOff ?? []).join(","),
+   };
+ }
 diff --git a/server/attach-file-hint.test.ts b/server/attach-file-hint.test.ts
 index 69de81b9e152ecd7b444a27791971d35e8e6f033..854d870fe9f17101ca0b5a22aabfbf15ec2d4682 100644
 --- a/server/attach-file-hint.test.ts
@@ -1753,6 +1775,19 @@ index c201e75b9f49bad1ec5b22b5d089ba5995deca7e..05fe68ebef169cbc5ecde7a93bdcd919
        });
        const shown = code ? sanitizeSharedFileName(isCodeName(name) ? name : `${name}.${codeExtensionOf(file.name)}`, "") : saved.name;
        return { attachment: { kind: "file", path: saved.path, mime: saved.mime, name: shown, source: file.path }, bytes: saved.bytes, ...content };
+diff --git a/server/bot-box/env.ts b/server/bot-box/env.ts
+index 09fee38d7f0137ad950bf76077a3220a6a925e61..fd792c805024935ff0ce969b4af5a2cd1040989f 100644
+--- a/server/bot-box/env.ts
++++ b/server/bot-box/env.ts
+@@ -28,7 +28,7 @@ export const BOX_ENV_OMB_NAMES: ReadonlySet<string> = new Set([
+   "OMB_HARNESS_URL", "OMB_BOT_ID", "OMB_THREAD_ID", "OMB_COMMS_TOKEN", "OMB_EXTERNAL_RUNTIME",
+   "OMB_CHIEF_OF_STAFF", "OMB_MAUSBOT", "OMB_SKILL_AUTHORING_ENABLED", "OMB_SKILL_BURGER", "OMB_MEMORY_ENABLED", "OMB_SHARED_COMPUTERS_ENABLED",
+   "OMB_VOICE_NOTES", "OMB_SPEECH", "OMB_X_RESEARCH", "OMB_RESEARCH", "OMB_TEAM_PEOPLE", "OMB_TEAM_BOARD", "OMB_COMPUTER_SELECTION", "OMB_ROOM", "OMB_ROOM_MEETING",
+-  "OMB_IMAGE_GENERATION", "OMB_VIDEO_GENERATION", "OMB_HINDSIGHT", "OMB_MEETINGS", "OMB_APP_HOSTING", "OMB_TOOLS_OFF", "OMB_LOCAL_VM", "OMB_TEAMMATE_SKILLS", "OMB_AGENTS_TOOL_BRIDGE", "OMB_AGENTS_DEFER_TOOLS", "OMB_TOOL_LIMIT", "OMB_TOOL_SCHEMA_PROFILE",
++  "OMB_IMAGE_GENERATION", "OMB_VIDEO_GENERATION", "OMB_HINDSIGHT", "OMB_MEETINGS", "OMB_APP_HOSTING", "OMB_TOOLS_OFF", "OMB_LOCAL_VM", "OMB_FILE_GENERATION", "OMB_TEAMMATE_SKILLS", "OMB_AGENTS_TOOL_BRIDGE", "OMB_AGENTS_DEFER_TOOLS", "OMB_TOOL_LIMIT", "OMB_TOOL_SCHEMA_PROFILE",
+   "OMB_TOOL_LIST_SHARE", "OMB_TOOL_LIST_RECORD", "OMB_MCP_TEXT_ONLY", "OMB_MCP_CLOCK_DIR",
+   "OMB_MCP_CONFIG", "OMB_MCP_RESTART", "OMB_MCP_RESULT_BUDGET",
+   "OMB_HOOK_URL", "OMB_HOOK_TOKEN_FILE", "OMB_HOOK_TIMEOUT_MS", "OMB_PERMISSION_TOOL_SCOPE",
 diff --git a/server/cloud-team-profile.e2e.test.ts b/server/cloud-team-profile.e2e.test.ts
 index 209a2f785185fea142f86fac34d9d9c357ab8de4..66a1bd757506163acc1d127113afd80fad9dd9a1 100644
 --- a/server/cloud-team-profile.e2e.test.ts
@@ -4292,6 +4327,28 @@ index df9fbd1ece520d8434377e1994fd03bc22f3e65c..2984367142b1871209fed37f46244417
        "document_read",
        "decide",
        "extract",
+diff --git a/server/drivers/agents-catalog-profile.ts b/server/drivers/agents-catalog-profile.ts
+index 06f3fb4d1bbed08eec7ac01440ee42e3ca750bfc..78f66ae68013acc3645e711018af93845d4bddf2 100644
+--- a/server/drivers/agents-catalog-profile.ts
++++ b/server/drivers/agents-catalog-profile.ts
+@@ -38,6 +38,9 @@ export interface CatalogProfile {
+   /** This server can give a bot a Local VM: a supported container runtime is installed on the host.
+    * Absent means it can. */
+   localVm?: boolean;
++  /** woowtechbot: this host can render documents and videos (file-generation.ts fileGenerationAvailable): generate_file is
++   * mounted. Absent means it can. */
++  fileGeneration?: boolean;
+   /** A room's thread: the wait tools are not mounted, since a room holds no wait. */
+   room?: boolean;
+   /** A room thread a meeting was held in: meeting_work is mounted. */
+@@ -76,6 +79,7 @@ export function catalogProfileFromEnv(env: NodeJS.ProcessEnv): CatalogProfile {
+     mausbot: env.OMB_MAUSBOT === "1",
+     computerSelection: env.OMB_COMPUTER_SELECTION === "1",
+     localVm: env.OMB_LOCAL_VM !== "0",
++    fileGeneration: env.OMB_FILE_GENERATION !== "0",
+     room: env.OMB_ROOM === "1",
+     roomMeeting: env.OMB_ROOM_MEETING === "1",
+     imageGeneration: env.OMB_IMAGE_GENERATION === "1",
 diff --git a/server/drivers/agents-catalog-wire.test.ts b/server/drivers/agents-catalog-wire.test.ts
 index 5a929e1bf0a872a88f03dfaa0a7eee1deb78a675..0b03178feccd88f080e5d1549666ad874a5e9a26 100644
 --- a/server/drivers/agents-catalog-wire.test.ts
@@ -4380,7 +4437,7 @@ index 5a929e1bf0a872a88f03dfaa0a7eee1deb78a675..0b03178feccd88f080e5d1549666ad87
  
  const RPC_PREFIX = '{"jsonrpc":"2.0","id":1,"result":';
 diff --git a/server/drivers/agents-catalog.ts b/server/drivers/agents-catalog.ts
-index 7ebf81abbbe98b965c504bac8c84584d4f998e7b..e0ebf10c23e4b5d4a9c92570e25ac2afe5a5d72e 100644
+index 7ebf81abbbe98b965c504bac8c84584d4f998e7b..0e3a36b3f97b339864d514fe7f4eca3d4aaa6306 100644
 --- a/server/drivers/agents-catalog.ts
 +++ b/server/drivers/agents-catalog.ts
 @@ -341,7 +341,7 @@ const TOOL_DEFINITIONS = [
@@ -4401,6 +4458,14 @@ index 7ebf81abbbe98b965c504bac8c84584d4f998e7b..e0ebf10c23e4b5d4a9c92570e25ac2af
      inputSchema: {
        type: "object",
        additionalProperties: false,
+@@ -944,6 +944,7 @@ function catalogTools(profile: CatalogProfile) {
+     (profile.room !== true || !ROOM_REFUSED_TOOL_NAMES.has(tool.name)) && (profile.room === true || !ROOM_PLAN_TOOL_NAMES.has(tool.name)) && (profile.roomMeeting === true || !MEETING_WORK_TOOL_NAMES.has(tool.name)) && (profile.board === true || !BOARD_TOOL_NAMES.has(tool.name)) &&
+     (profile.imageGeneration === true || !IMAGE_TOOL_NAMES.has(tool.name)) && (profile.videoGeneration === true || !VIDEO_TOOL_NAMES.has(tool.name)) && (profile.appHosting === true || !HOSTING_TOOL_NAMES.has(tool.name)) &&
+     (profile.hindsight === true || !HINDSIGHT_TOOL_NAMES.has(tool.name)) &&
++    (profile.fileGeneration !== false || tool.name !== "generate_file") &&
+     (profile.meetings === true || (!MEETING_TOOL_NAMES.has(tool.name) && tool.name !== "reset_cloud_computer")) &&
+     (profile.skillBurger !== false || !WORKFLOW_TOOL_NAMES.has(tool.name)));
+   const AUTHORING_TOOLS = profile.skillAuthoring
 diff --git a/server/drivers/agents-claude-defer.test.ts b/server/drivers/agents-claude-defer.test.ts
 index c3c2db9935a1e21f740953d3ef93343987ccfdd9..56e72478e64a78a535f94205f0a84f4c8839a9e7 100644
 --- a/server/drivers/agents-claude-defer.test.ts
@@ -4475,6 +4540,19 @@ index 27df0f1171e9301b63e86875cd836d109ae1b1de..31f46f6688c8ebfa16da015b8e57a64f
    {
      name: "document_read",
      description: "Extract text from a PDF, XLSX, CSV, TSV, TXT, MD or JSON attachment.",
+diff --git a/server/drivers/agents-mcp-env.ts b/server/drivers/agents-mcp-env.ts
+index 37419b3f001c7498792b3558559d11578a2cedad..5d36dede4662b39c6d8c50f588116969fd813031 100644
+--- a/server/drivers/agents-mcp-env.ts
++++ b/server/drivers/agents-mcp-env.ts
+@@ -6,7 +6,7 @@ import { DEFER_TOOLS_ENV } from "./agents-claude-defer.ts";
+ /** The settings the harness gives the agents MCP server, and the only ones a request may carry over HTTP. */
+ export const AGENTS_MCP_ENV = ["OMB_BOT_ID", "OMB_THREAD_ID", "OMB_EXTERNAL_RUNTIME", "OMB_CHIEF_OF_STAFF",
+   "OMB_SKILL_AUTHORING_ENABLED", "OMB_SKILL_BURGER", "OMB_MEMORY_ENABLED", "OMB_SHARED_COMPUTERS_ENABLED", "OMB_CLOUD_HOME", "OMB_VOICE_NOTES", "OMB_SPEECH",
+-  "OMB_X_RESEARCH", "OMB_RESEARCH", "OMB_TEAM_PEOPLE", "OMB_TEAM_BOARD", "OMB_MAUSBOT", "OMB_COMPUTER_SELECTION", "OMB_ROOM", "OMB_ROOM_MEETING", "OMB_IMAGE_GENERATION", "OMB_VIDEO_GENERATION", "OMB_HINDSIGHT", "OMB_MEETINGS", "OMB_APP_HOSTING", "OMB_TOOLS_OFF", "OMB_LOCAL_VM", "OMB_TEAMMATE_SKILLS", TOOL_BRIDGE_ENV, TOOL_LIMIT_ENV,
++  "OMB_X_RESEARCH", "OMB_RESEARCH", "OMB_TEAM_PEOPLE", "OMB_TEAM_BOARD", "OMB_MAUSBOT", "OMB_COMPUTER_SELECTION", "OMB_ROOM", "OMB_ROOM_MEETING", "OMB_IMAGE_GENERATION", "OMB_VIDEO_GENERATION", "OMB_HINDSIGHT", "OMB_MEETINGS", "OMB_APP_HOSTING", "OMB_TOOLS_OFF", "OMB_LOCAL_VM", "OMB_FILE_GENERATION", "OMB_TEAMMATE_SKILLS", TOOL_BRIDGE_ENV, TOOL_LIMIT_ENV,
+   // The engine's schema profile: the URL form carries it as the stdio proxy's environment does.
+   TOOL_SCHEMA_PROFILE_ENV,
+   // Claude's deferred catalog: the URL form carries it as the stdio proxy's environment does.
 diff --git a/server/drivers/agents-mcp.ts b/server/drivers/agents-mcp.ts
 index 5cf9be818964d3521956dc823df6092e883e5e7e..44c1f1fcdb6593ee426cccffd81376eba5255cee 100644
 --- a/server/drivers/agents-mcp.ts
@@ -4948,6 +5026,76 @@ index 0000000000000000000000000000000000000000..df5b24e1f6fc76b89932a8704cc668cf
 +    active--; pending.delete(key);
 +  }
 +}
+diff --git a/server/file-generation-catalog.test.ts b/server/file-generation-catalog.test.ts
+new file mode 100644
+index 0000000000000000000000000000000000000000..f91068deea81b19f6c8c60f61865bc92e3e55b56
+--- /dev/null
++++ b/server/file-generation-catalog.test.ts
+@@ -0,0 +1,64 @@
++// woowtechbot: a host without the document/video renderer (the desktop app's bundled server) is not shown generate_file,
++// and its reply habits do not name it; every server image, which has the renderer, keeps both as before.
++import { afterEach, describe, expect, it } from "vitest";
++
++import { agentsServerEnv, type AgentsConversation } from "./agents-turn.ts";
++import { availableTools, catalogProfileFromEnv } from "./drivers/agents-catalog.ts";
++import { agentsMcp } from "./drivers/agents-mcp.ts";
++import { fileGenerationAvailable, fileRendererPython } from "./file-generation.ts";
++import { FILE_GENERATION_HABITS, REPLY_HABITS_PROMPT, replyHabitsPrompt } from "./reply-habits.ts";
++import { buildSystemPrompt } from "./system-prompt.ts";
++
++const HOST: AgentsConversation["host"] = { skillAuthoring: true, sharedComputers: false, cloudHome: false, team: false, voiceNotes: false, x: false, research: false, imageGeneration: false, localVm: true };
++const CHAT: AgentsConversation = { threadId: "thread-1", bot: { id: "bot-1" }, room: false, teamComputer: false, host: HOST };
++const TURN = { generation: "person", depth: 0, skillAuthoring: true };
++const env = (conversation: AgentsConversation) => agentsServerEnv(conversation, TURN, () => "bearer", "http://127.0.0.1:9");
++
++async function listed(conversation: AgentsConversation): Promise<string[]> {
++  const answer = await agentsMcp(env(conversation))({ jsonrpc: "2.0", id: 1, method: "tools/list" }) as { result: { tools: Array<{ name: string }> } };
++  return answer.result.tools.map((tool) => tool.name);
++}
++
++const platform = Object.getOwnPropertyDescriptor(process, "platform")!;
++afterEach(() => { Object.defineProperty(process, "platform", platform); });
++
++describe("woowtechbot: generate_file only where the renderer is", () => {
++  it("tells the agents server, and an absent switch means the renderer is there", () => {
++    expect(env(CHAT).OMB_FILE_GENERATION).toBe("1");
++    expect(env({ ...CHAT, host: { ...HOST, fileGeneration: true } }).OMB_FILE_GENERATION).toBe("1");
++    expect(env({ ...CHAT, host: { ...HOST, fileGeneration: false } }).OMB_FILE_GENERATION).toBe("0");
++    expect(catalogProfileFromEnv({}).fileGeneration).toBe(true);
++  });
++
++  it("lists generate_file in a chat and a room with the renderer, and in neither without it", async () => {
++    for (const room of [false, true]) {
++      const conversation = { ...CHAT, room };
++      expect(await listed(conversation)).toContain("generate_file");
++      const without = await listed({ ...conversation, host: { ...HOST, fileGeneration: false } });
++      expect(without).not.toContain("generate_file");
++      expect(without).toEqual(expect.arrayContaining(["attach_file", "document_read"]));
++    }
++    expect(availableTools(catalogProfileFromEnv({ OMB_FILE_GENERATION: "0" })).map((tool) => tool.name)).not.toContain("generate_file");
++  });
++
++  it("finds no renderer off Linux, which is where the desktop app's bundled server runs on a Mac", () => {
++    Object.defineProperty(process, "platform", { ...platform, value: "darwin" });
++    expect(fileRendererPython()).toBeUndefined();
++    expect(fileGenerationAvailable()).toBe(false);
++  });
++
++  it("leaves the generate_file sentences out of the reply habits only where the tool is not listed", () => {
++    for (const publish of [false, true]) {
++      const off = replyHabitsPrompt(publish, false);
++      expect(off).not.toContain("generate_file");
++      expect(off).toContain("call attach_file for each deliverable");
++      expect(replyHabitsPrompt(publish)).toBe(replyHabitsPrompt(publish, true));
++      expect(replyHabitsPrompt(publish)).toContain("use generate_file");
++    }
++    for (const sentence of FILE_GENERATION_HABITS) expect(REPLY_HABITS_PROMPT).toContain(sentence);
++    expect(replyHabitsPrompt(false, false).length).toBe(REPLY_HABITS_PROMPT.length - FILE_GENERATION_HABITS.join("").length);
++    const habits = (on: string) => buildSystemPrompt("You are Kiwi.", "", [], { env: { OMB_FILE_GENERATION: on } }).sections.find((section) => section.id === "reply-habits")!.text;
++    expect(habits("0")).not.toContain("generate_file");
++    expect(habits("1")).toContain("use generate_file");
++  });
++});
 diff --git a/server/file-generation-rich.ts b/server/file-generation-rich.ts
 new file mode 100644
 index 0000000000000000000000000000000000000000..75e51554ceb7dcd65e96265300f69ca8a48b6fbc
@@ -5150,10 +5298,10 @@ index 0000000000000000000000000000000000000000..af84b4a8470f0763b91b1e5315e2d239
 +});
 diff --git a/server/file-generation.ts b/server/file-generation.ts
 new file mode 100644
-index 0000000000000000000000000000000000000000..e665922458e49b6c4e16165bdc16c8ec0ad58619
+index 0000000000000000000000000000000000000000..5076163f57a815f5dee7d8338b6e01160553e04b
 --- /dev/null
 +++ b/server/file-generation.ts
-@@ -0,0 +1,110 @@
+@@ -0,0 +1,124 @@
 +import { spawn } from "node:child_process";
 +import { createHash } from "node:crypto";
 +import { existsSync } from "node:fs";
@@ -5198,6 +5346,20 @@ index 0000000000000000000000000000000000000000..e665922458e49b6c4e16165bdc16c8ec
 +const MAX_OUTPUT = 32 * 1024 * 1024;
 +let active = 0;
 +const failure = (status: number, message: string) => Object.assign(new Error(message), { status });
++const RENDERER_PYTHONS = ["/opt/woowtechbot/conda/bin/python3", "/opt/omb-tools/bin/python3"];
++
++/** The Python the document/video renderer runs with, or undefined where this host cannot render (not Linux, no renderer
++ * Python, no prlimit to bound it): every server image has them; the desktop app's bundled server does not. */
++export function fileRendererPython(): string | undefined {
++  if (process.platform !== "linux" || !existsSync("/usr/bin/prlimit")) return undefined;
++  return RENDERER_PYTHONS.find(existsSync);
++}
++
++/** woowtechbot: whether generate_file can work on this host. Where it cannot, the agents catalog leaves the tool out
++ * (OMB_FILE_GENERATION=0, agents-turn.ts) instead of listing a tool that only refuses; the route still refuses. */
++export function fileGenerationAvailable(): boolean {
++  return fileRendererPython() !== undefined;
++}
 +
 +function render(python: string, input: string, output: string, cwd: string, signal: AbortSignal): Promise<void> {
 +  return new Promise((resolve, reject) => {
@@ -5236,8 +5398,8 @@ index 0000000000000000000000000000000000000000..e665922458e49b6c4e16165bdc16c8ec
 +  if (!parsed.success) throw failure(400, parsed.error.issues.map((issue) => issue.message).join(" "));
 +  if (signal.aborted) throw failure(409, "File generation was cancelled.");
 +  if (active >= 2) throw failure(429, "File generators are busy. Retry after the current generation completes.");
-+  const python = ["/opt/woowtechbot/conda/bin/python3", "/opt/omb-tools/bin/python3"].find(existsSync);
-+  if (process.platform !== "linux" || !python || !existsSync("/usr/bin/prlimit")) throw failure(503, "This server does not have the document/video renderer installed.");
++  const python = fileRendererPython();
++  if (!python) throw failure(503, "This server does not have the document/video renderer installed.");
 +  active += 1;
 +  let root: string | undefined;
 +  let saved: { value: T } | undefined;
@@ -9765,7 +9927,7 @@ index 225ad20648e1a63795de891bcfb06cb701d31182..5c4a28604889cbc6b3d94cff87252950
        const workspace = workspaceOf(bot.id);
        mkdirSync(workspace, { recursive: true });
 diff --git a/server/index.ts b/server/index.ts
-index 811e467557a90d0a79c8e317f3222ffa0588ca4a..cbc1115904e72762cf0184175a513719448ee962 100644
+index 811e467557a90d0a79c8e317f3222ffa0588ca4a..dc59ebfcc604b4b3b4ad3282a9eb51b872350573 100644
 --- a/server/index.ts
 +++ b/server/index.ts
 @@ -66,7 +66,7 @@ import { commandReceipt } from "./commands.ts"; import { moveSavedGrants } from
@@ -9777,7 +9939,7 @@ index 811e467557a90d0a79c8e317f3222ffa0588ca4a..cbc1115904e72762cf0184175a513719
  import {
    messageAttachmentName,
    messageFileRoots,
-@@ -153,7 +153,9 @@ import {
+@@ -153,7 +153,10 @@ import {
    type Runtime,
  } from "./container-computer.ts";
  import { containerComputerMcp } from "./local-vm-box.ts";
@@ -9785,10 +9947,11 @@ index 811e467557a90d0a79c8e317f3222ffa0588ca4a..cbc1115904e72762cf0184175a513719
 +import { outsideReachGate, scheduledHostAttachment, readBotFile, saveBotAttachment } from "./bot-attachment.ts"; import { createMediaCards } from "./host/media-cards.ts"; import { createClipCostNotice } from "./host/clip-cost-notice.ts"; import { cacheKeepWarmUnavailableReason } from "./claude-endpoints.ts";
 +import type { InternalCapability } from "./host/internal-capability.ts";
 +import { createInternalFileRoutes } from "./routes/internal-files.ts";
++import { fileGenerationAvailable } from "./file-generation.ts";
  import {
    cacheUntilConfigChanges,
    ensureDirs,
-@@ -278,6 +280,7 @@ import { hostedModelPolicy, HOSTED_MODEL_POLICY_HEADER } from "./hosted-models.t
+@@ -278,6 +281,7 @@ import { hostedModelPolicy, HOSTED_MODEL_POLICY_HEADER } from "./hosted-models.t
  import { CLOUD_HOME_SECRET_KEYS, CLOUD_IGNORED_KEYS, cloudHomeConfiguration, cloudHomeOffersPlace, cloudHomePlaceRefusal, firstCloudTurnPatch } from "./cloud-home.ts";
  import { botBox, startBotBoxAtBoot } from "./bot-box/boot.ts"; import { botSandboxField } from "../shared/bot-sandbox.ts"; import { attachmentsForBox } from "./box-attachments.ts"; import { withAttachmentContents } from "./attachment-contents.ts"; import { brokerPath } from "./bot-box/broker-probe.ts";
  import { createCloudSignedHost } from "./host/cloud-signed-host.ts"; import { knownThreads, startThreadLogSweep } from "./host/thread-log-sweep.ts"; import { createDeleteLeftovers, engineSessionFolders, instanceEnvironment } from "./host/delete-leftovers.ts"; import { createConversationFolderCleanup, deleteTimeCleanup, linuxProcessPaths } from "./host/conversation-folder-cleanup.ts"; import { threadsMentioning, transcriptThreads } from "./host/transcript-mentions.ts"; import { orphanSweepMode, startOrphanSweep } from "./host/orphan-sweep.ts"; import { idleReclaimMode, idleReclaimNote, startIdleReclaim } from "./host/idle-reclaim.ts"; import { createBotNameClash } from "./host/bot-name-clash.ts"; import { hiddenThreadRefusal, hideOthersSyncFolders } from "./host/team-private.ts"; import { createTeamMemberLeft, memoryLayerRecords } from "./host/team-member-left.ts"; import { createUploadOwners, createUploadSenders, uploadsFor } from "./host/member-uploads.ts"; import { createMemberOwnBot } from "./host/member-own-bot.ts"; import { createVisibilityHost } from "./host/visibility-host.ts"; import { createBotAccessHost, refusalFor, relayedSendRefusal } from "./host/bot-access-gate.ts"; import { createBotAccessRoutes, writeAccess } from "./routes/bot-access.ts"; import { createAccessRequests } from "./host/access-requests.ts";
@@ -9796,7 +9959,7 @@ index 811e467557a90d0a79c8e317f3222ffa0588ca4a..cbc1115904e72762cf0184175a513719
  import { createBotAccessBulkRoutes } from "./routes/bot-access-bulk.ts";
  import { cloudPowerNow, createCloudPower, registerCloudPower, wokeFromSleep, type CloudPower } from "./cloud-power.ts"; import { createWokeNotifier } from "./cloud-woke.ts"; import { botsWorking, tellWorkChanges, type WorkChanged } from "./bots-working.ts"; import { createSharedComputerRoutes } from "./routes/shared-computers.ts";
  import { lentCopies, noteSyncBotTurn } from "./routes/cloud-sync.ts"; import { mcpReconnectLine, retryBrokeredMcp } from "./bot-box/broker-mcp.ts"; import { createSetupRecovery } from "./host/setup-recovered.ts";
-@@ -1585,37 +1588,6 @@ utilityParentPort?.on("message", event => {
+@@ -1585,37 +1589,6 @@ utilityParentPort?.on("message", event => {
    });
  });
  
@@ -9834,7 +9997,16 @@ index 811e467557a90d0a79c8e317f3222ffa0588ca4a..cbc1115904e72762cf0184175a513719
  const MAX_ROOM_POSTS_PER_TURN = 3;
  const MAX_CREATED_BOTS_PER_TURN = 4;
  const MAX_CREATED_BOT_INSTRUCTIONS = 4_000;
-@@ -3449,8 +3421,10 @@ function handleDesktopTrustedApprovalMessage(raw: unknown): boolean {
+@@ -1815,7 +1788,7 @@ function agentsIntegration(
+   const bot = store.bot(botId), speaking = botForThread(botId, threadId) ?? bot;
+   // Only advertises the tools; the routes behind them refuse regardless.
+   const host = { skillAuthoring: skillAuthoringEnabled(cfg), skillBurger: skillBurgerEnabled(cfg), sharedComputers: botLending(), cloudHome: Boolean(CLOUD_HOME), team: Boolean(CLOUD_TEAM), board: Boolean(CLOUD_TEAM),
+-    voiceNotes: tts.voiceReady(cfg, speaking?.voice) && speaking?.voiceNotes !== false, speech: tts.speechReady(cfg, speaking?.voice), x: Boolean(researchCredential(cfg.treg?.key)), research: researchAvailability.available(), imageGeneration: true, videoGeneration: true, hindsight: Boolean(bot) && bot!.memoryEnabled !== false && hindsightUseHere(threadId) !== null, meetings: boat.boatConfigured(cfg), appHosting: hostingCredential() !== null, localVm: localVmAvailability.available(), teammateSkills: liveTeammateSkillsMode() };
++    voiceNotes: tts.voiceReady(cfg, speaking?.voice) && speaking?.voiceNotes !== false, speech: tts.speechReady(cfg, speaking?.voice), x: Boolean(researchCredential(cfg.treg?.key)), research: researchAvailability.available(), imageGeneration: true, videoGeneration: true, hindsight: Boolean(bot) && bot!.memoryEnabled !== false && hindsightUseHere(threadId) !== null, meetings: boat.boatConfigured(cfg), appHosting: hostingCredential() !== null, localVm: localVmAvailability.available(), fileGeneration: fileGenerationAvailable(), teammateSkills: liveTeammateSkillsMode() };
+   return { ...agentsProxyLaunch(), env: agentsServerEnv({ threadId, bot: bot ? { ...bot, memoryEnabled: builtInMemoryOn(bot, threadId) } : { id: botId }, room: Boolean(store.groupByThread(threadId)), meeting: meetingHost.askOnly(threadId), teamComputer: Boolean(bot && inheritedTeamComputer(bot)), botDriven: automated || botDrivenConversation(store.taskByThread(botId, threadId)), host },
+     { generation, depth, skillAuthoring, roomHandoffId, ...(hostFiles && !CLOUD_HOME && !HOSTED_WORKSPACE ? { deliversSavedFiles: true } : {}) },
+     (turn) => mintInternalCapability({ botId, threadId, kind: "agents", createdBots: 0, openedThreads: 0, ...turn }), `http://127.0.0.1:${PORT}`) };
+@@ -3449,8 +3422,10 @@ function handleDesktopTrustedApprovalMessage(raw: unknown): boolean {
    return true;
  }
  
@@ -9847,7 +10019,7 @@ index 811e467557a90d0a79c8e317f3222ffa0588ca4a..cbc1115904e72762cf0184175a513719
  
  const publicBot = (bot: NonNullable<ReturnType<typeof store.bot>>) => {
    const wired = wireBot(bot), tasks = store.tasks(bot.id);
-@@ -3840,7 +3814,7 @@ const questionRouting = createQuestionRouting({ store, handedInUnproven, active:
+@@ -3840,7 +3815,7 @@ const questionRouting = createQuestionRouting({ store, handedInUnproven, active:
    steer: async (threadId, text) => canSteerThread(threadId) ? steerThread(threadId, text) : "refused", mayReach: outsideLineage.mayReach, answeredByBot: (id) => coordinator.answeredByBot(id), wentToPerson: (id) => coordinator.wentToPerson(id), recordBotAnswer: (id, botId) => coordinator.recordBotAnswer(id, botId), farSide: (threadId) => cloudGuestDriven(threadId) || botApiThread(threadId) || linkLimits.held(threadId) !== null, levelOf: (botId, threadId) => roomTurnLevels.forRequest(threadId, botId, () => sourceApprovalMode(botId, threadId)) });
  let apiWorkChanged: ((botId: string, threadId: string) => void) | undefined;
  const remoteTeammates = new RemoteTeammates(); const remoteHandoff = createRemoteHandoff({ teammates: remoteTeammates, coordinator: () => coordinator, localBots: () => store.bots, botName: (id) => store.bot(id)?.name, outside: (threadId) => (outsideLineage.handsNoLevel(threadId) ? OUTSIDE_STAYS_HERE : undefined), file: join(DATA_DIR, "remote-teammate-work.json"), log: (line) => console.error(line) }); const handoffFiles = createHandoffFiles({ dataDir: DATA_DIR, attachmentsDir: ATTACHMENTS_DIR, botName: (id) => store.bot(id)?.name, node: (id) => coordinator.node(id), children: (id) => coordinator.children(id), discard: deleteAttachment, threadsReferencing, changes: (listener) => store.onChange(listener), log: (line) => console.error(line),
@@ -9856,7 +10028,7 @@ index 811e467557a90d0a79c8e317f3222ffa0588ca4a..cbc1115904e72762cf0184175a513719
  const validateModelProposal = (selection: ModelSelection, current?: BotRecord): string | null => {
    const checked = checkedModelSelection(selection, undefined, true);
    if (!checked.ok) return checked.error; const unusable = registry.get(selection.instanceId)?.models.options.find((option) => option.id === selection.model && (option.orgBlocked || option.needsCliUpdate)); if (unusable) return unusable.orgBlocked ? "This account's organization turned that model off. Propose another one." : `That model needs version ${unusable.needsCliUpdate} of its engine's CLI. Update it, or propose another model.`;
-@@ -7574,11 +7548,14 @@ async function beginTurn(
+@@ -7574,11 +7549,14 @@ async function beginTurn(
        const skillCommandText = supportsWorkspaceFiles(instance.driverKind)
          ? skillsHost.expandSkillCommand(bot, threadId, providerText, instance, personLine ? activeMessages.filter((line) => skipTranscript.has(line.id)) : [], (personLine && !userMessage.relayed && !startedOutside(threadId)) || ["schedule", "manual", "startup"].includes(opts?.automationSource ?? ""), cloudGuestOpened(threadId) || botApiThread(threadId))
          : providerText;
@@ -9872,7 +10044,7 @@ index 811e467557a90d0a79c8e317f3222ffa0588ca4a..cbc1115904e72762cf0184175a513719
        const replay = usesNativeImageInput
          ? extractReplayImages(selection.inline, turnImages, {}, turnVideos)
          : { transcript: selection.inline, images: [] };
-@@ -11732,7 +11709,7 @@ const orgInstallStatuses = () => orgLibrary?.installStatuses() ?? new Map();
+@@ -11732,7 +11710,7 @@ const orgInstallStatuses = () => orgLibrary?.installStatuses() ?? new Map();
  ROUTES.push(createBotPresetRoutes({ presets: presetStore, orgStatuses: orgInstallStatuses })); ROUTES.push(createBotHoldRoutes({ holds: botHolds, named: (kind, id) => (kind === "bot" ? store.bot(id)?.name ?? null : store.sections.includes(id.trim()) ? id.trim() : null), stop: async (botIds) => { let stopped = 0; for (const botId of botIds) { for (const { threadId } of store.tasks(botId)) if (threadBusy(botId, threadId) || coordinator.activeDirect(threadId)) { await stopThreadForPerson(botId, threadId); stopped++; } for (const group of store.groups) if (roomThreadIds(group).some((threadId) => groupSpeakers.get(threadId)?.botId === botId)) { await interruptHeldMember(group.id, botId); stopped++; } } return stopped; }, audit: (entry, auth, req) => { if (!DESKTOP_MANAGED && adminActivityRecording()) appendAdminAction(DATA_DIR, { category: "bot", action: `${entry.kind}.${entry.paused ? "pause" : "resume"}`, target: { kind: entry.kind, id: entry.id, name: entry.name }, actor: adminActorFor(auth, req) }); }, bots: () => store.bots.map((bot) => bot.id) })); const cliLogin = createCliLogin({ sessions, refusal: () => (HOSTED_WORKSPACE ? "Sign in through the workspace portal." : null), loopbackRefusal: () => (LOOPBACK.trust === "service" ? "on this shared server a program here may not ask to sign in: run openmausbot login on your own computer" : null), environment: () => environmentDescriptor({ environmentId: ENVIRONMENT_ID, ...PLACE_NAME, desktopManaged: DESKTOP_MANAGED, emailSignIn: !CLOUD_HOME && emailSignIn.enabled(), sharedComputers: lendingEnabled(), cloudHome: Boolean(CLOUD_HOME), cloudTeam: CLOUD_TEAM !== null, ownHome: ownHome.takesMove(), cloudBotMove: cloudTakesMove(), botLink: botLink.accepts() }), changed: () => broadcast({ kind: "cli-login" }, { adminOnly: true }), ...(CLOUD_TEAM ? { opened: (session) => teamHost.met(session) } : {}) }); ROUTES.push(cliLogin.routes); const speechPortal = hostedWorkspaceConfiguration(); const speechRegistration = !DESKTOP_MANAGED && (CLOUD_HOME || SELF_HOSTED || speechPortal?.portalMembership) ? smtpSpeech({ record: id => sessions.record(id), allow: signInAllowList, ...(CLOUD_HOME ? { ...(CLOUD_TEAM ? { teamId: CLOUD_TEAM.id } : { personal: true }), origin: () => CLOUD_HOME.publicOrigin } : speechPortal ? { origin: () => speechPortal.tenant.origin, portalReady: () => Boolean(workspaceAccess) && entitled("admin") } : { origin: publicUrl }) }, DATA_DIR) : undefined; if (speechRegistration) ROUTES.push(speechRegistration.route); const ownCloudSpeech = createOwnCloudSpeech({ personalCloud: CLOUD_PERSONAL, hostedWorkspace: HOSTED_WORKSPACE, desktopManaged: DESKTOP_MANAGED, record: (id) => sessions.record(id) }); const extensionLogin = createExtensionLogin({ sessions, extensionOrigins: () => EXTENSION_ORIGINS, hosted: HOSTED_WORKSPACE, desktopManaged: DESKTOP_MANAGED, serviceLoopback: () => LOOPBACK.trust === "service", main: () => desktopParent ?? null, environment: () => environmentDescriptor({ environmentId: ENVIRONMENT_ID, ...PLACE_NAME, desktopManaged: DESKTOP_MANAGED, extensionLogin: DESKTOP_MANAGED && EXTENSION_ORIGINS.size > 0, extensionTrusted: EXTENSION_ORIGINS.size > 0, emailSignIn: !CLOUD_HOME && emailSignIn.enabled(), sharedComputers: lendingEnabled(), cloudHome: Boolean(CLOUD_HOME), cloudTeam: CLOUD_TEAM !== null, ownHome: ownHome.takesMove(), cloudBotMove: cloudTakesMove(), botLink: botLink.accepts() }), changed: () => broadcast({ kind: "extension-login" }, { adminOnly: true }) }); ROUTES.push(extensionLogin.routes); const extensionLink = chromeLink.routes(upgrades); ROUTES.push(extensionLink.routes); ROUTES.push(createWorkspaceBannerRoutes({ changed: () => broadcast({ kind: "config", ...configStatus() }) })); ROUTES.unshift(createUsageCapRoutes({ view: () => usageCapGate.view(), botExists: (botId) => Boolean(store.bot(botId)), save: (usageCaps) => { saveConfig({ usageCaps }); Object.assign(cfg, loadConfig()); broadcast({ kind: "config", ...configStatus() }); routines?.endWaits(); pokeBoard(); } })); const starterAwakeRoutes = createStarterAwakeRoutes({ awake: starterAwake }); ROUTES.push(starterAwakeRoutes);
  ROUTES.push(createSharedComputerRoutes({ enabled: (auth) => lendingEnabled() || (ownerLends() && ownHome.owner(auth)), computers: sharedComputers, sessionLive: (id) => sessions.isLive(id), endSession: (id) => { sessions.revoke(id); }, environmentId: ENVIRONMENT_ID,
    cloudHomeLender: CLOUD_HOME ? CLOUD_HOME_LENDER : null, principal: sessionLendingPrincipal, personKey: (session) => lendingPersonKey(session, ownHome.ownServer()), power: () => cloudPower, links: CLOUD_HOME ? deviceLinks : null, upgrades, asks: computerAsks?.asks ?? null, answerer: cardAnswererFor }));
@@ -9881,7 +10053,7 @@ index 811e467557a90d0a79c8e317f3222ffa0588ca4a..cbc1115904e72762cf0184175a513719
  // `routines` is assigned at boot, so it is read per request.
  ROUTES.push(createBotMessageRoutes({ admitSpeech: speechRegistration?.admitSpeech, ownCloudSpeech,
    ownsPointUpload: messageUploads.ownsPoint, pointEnabled: () => cfg.features?.pointAndAsk === true, speechAllowed: (auth, botId, threadId) => {
-@@ -11779,6 +11756,8 @@ ROUTES.push(createThreadRoutes({
+@@ -11779,6 +11757,8 @@ ROUTES.push(createThreadRoutes({
    pageSize, messagePage, messagePageBefore, messageWindow, publicBotQueuedMessages, publicGroupState, wireBot,
    botComputerControlSnapshot: sharedVm.botSnapshot, messageFileRootsForThread, viewerFor, visibleTo, coordinator, groupThreadIsWorking, stopRefusal: (auth, threadId) => runOwners.stopRefusal(threadId, runActor(auth)), streamCursor: () => `${STREAM_ID}:${lastSeq}`, memberDefaultBot: CLOUD_TEAM ? (email) => { const own = ensureDefaultBot(store, { dataDir: DATA_DIR, person: email, team: CLOUD_TEAM.name, opened: (made) => void mausbotOwnChat.claim(made) }); if (own) void mausbotOwnChat.claim(own); return own; } : undefined, ...(!CLOUD_HOME && !HOSTED_WORKSPACE ? { ownerOutsideFileRefuse: [DATA_DIR, ...(process.env.OMB_USER_DATA ? [process.env.OMB_USER_DATA] : [])] } : {}),
    uploads: messageUploads,
@@ -9890,7 +10062,7 @@ index 811e467557a90d0a79c8e317f3222ffa0588ca4a..cbc1115904e72762cf0184175a513719
    attachmentInUse: (name) => threadsReferencing(name).length > 0 || store.bots.some((bot) => bot.avatarUrl === `/api/attachments/${name}`) || teamHost.people.avatarUrls().includes(`/api/attachments/${name}`),
    keptAttachments: CLOUD_TEAM ? undefined : keptAttachments,
  })); offerAttachmentClear(!CLOUD_TEAM);
-@@ -11788,7 +11767,7 @@ ROUTES.push(createBotCreateRoutes({
+@@ -11788,7 +11768,7 @@ ROUTES.push(createBotCreateRoutes({
    maxWorkspaceBots: MAX_WORKSPACE_BOTS, botLimitRaisable: BOT_LIMIT_RAISABLE, paused: (botId) => starterAwake.isPaused(botId), cloudOwnerKey: CLOUD_OWNER_KEY,
    hostedModels, cloudRoutineAuthors,
    makeRefusal: (auth) => teamRules?.makeRefusal(auth) ?? null, routines: () => routines, movesIn: (auth) => Boolean(botMoves) && !teamMoveIn && Boolean(cloudSendOwner(auth)), arrivalRefusal: (teamId) => botMoves?.arrivalRefusal(teamId) ?? null,
@@ -9899,7 +10071,7 @@ index 811e467557a90d0a79c8e317f3222ffa0588ca4a..cbc1115904e72762cf0184175a513719
    personaliseSetupCard: (bot) => setupSuggestions.personalise(bot.id), chiefChanged: (changed) => chiefRooms.moved(changed), departmentDefaults: (section) => readDepartmentDefaults(section),
  }), createTeamOwnerRoutes({ team: CLOUD_TEAM, people: teamOwners.people, store, presence: teamPresence.of, record: (auth, row) => appendAdminAction(DATA_DIR, { ...row, actor: decisionActorFor(auth) }), sees: (auth, botId) => visibleTo(viewerFor(auth)).bot(botId), publicBot,
    profileOf: (email) => teamHost.people.profile(personKey({ id: "", email })) }));
-@@ -11796,7 +11775,7 @@ const modelSwitched: typeof noTerminal.modelSwitched = (...args) => { limitFailo
+@@ -11796,7 +11776,7 @@ const modelSwitched: typeof noTerminal.modelSwitched = (...args) => { limitFailo
  ROUTES.push(createBotSettingsRoutes({
    store, cfg, registry, commandAllowlist, commandAllowlistDrivers: COMMAND_ALLOWLIST_DRIVERS, modelSwitched,
    cloudHome: Boolean(CLOUD_HOME), cloudOwnerProfileFields: CLOUD_OWNER_PROFILE_FIELDS,
@@ -9908,7 +10080,7 @@ index 811e467557a90d0a79c8e317f3222ffa0588ca4a..cbc1115904e72762cf0184175a513719
    requestedTaskBot, threadBusy, activeGroupTurnForBot, checkedModelSelection, engineSwitchNeedsAsk, readCursor,
    pendingOutbound: (threadId) => personalAppScope(threadId) ? outboundRequests.pending(threadId) : [], canManageCommandAllowlist, commandAllowlistResponse, cardAnswerRefusal, threadRead: teamMessages.seen, levelOf, personMarkThread: personRooms.personMarkThread, personHeldUnread: personRooms.personHeldUnread,
  }));
-@@ -11805,7 +11784,7 @@ const botPatchRoutes = createBotPatchRoutes({ turnBots: directTurnBots, modelSwi
+@@ -11805,7 +11785,7 @@ const botPatchRoutes = createBotPatchRoutes({ turnBots: directTurnBots, modelSwi
    store, cfg, registry, sessions, browserRuntime, browserLive, memoryUpkeep, cacheKeepWarm, hostedModels, supportsApprovalMode,
    routines: () => routines, activeVpsThreads,
    hostedWorkspace: HOSTED_WORKSPACE, hostedFullAccessRefusal: HOSTED_FULL_ACCESS_REFUSAL, desktopManaged: DESKTOP_MANAGED,
@@ -9917,7 +10089,7 @@ index 811e467557a90d0a79c8e317f3222ffa0588ca4a..cbc1115904e72762cf0184175a513719
    checkedModelSelection, engineSwitchNeedsAsk, currentBrowserSession, interruptAllDirectThreads, cancelGroupTurnOperations,
    revokeInternalCapabilitiesForThread, runningTurnInstance, closeOpenApprovals, assertTeamComputerChangeIdle, forgetTemporaryBrowser, levelOf, team: Boolean(CLOUD_TEAM), mainThreadTasks, chiefChanged: (changed) => chiefRooms.moved(changed), ...(personRooms.personMarkThread ? { personMarkThread: personRooms.personMarkThread, shownThread: (auth: RequestAuth, bot: BotRecord) => memberBot(wireBot(bot), visibleTo(viewerFor(auth))).threadId } : {}),
  }); ROUTES.push(botPatchRoutes);
-@@ -11854,7 +11833,7 @@ ROUTES.push(createBotMemoryRoutes({
+@@ -11854,7 +11834,7 @@ ROUTES.push(createBotMemoryRoutes({
  if (CLOUD_TEAM && teamOwners.people) ROUTES.push(createDirectRoutes(DATA_DIR, teamOwners.people, (person) => broadcast({ kind: "team.direct" }, { person })));
  const teamMoveIn = CLOUD_TEAM ? createTeamMoveIn({ makeRefusal: (auth) => teamRules?.makeRefusal(auth) ?? null, team: CLOUD_TEAM, dataDir: DATA_DIR, sessions, store, routines: () => routines, library: () => readSkillLibraryIndex(), starters: threadStarters }) : null; const cloudSendOwner = (auth: RequestAuth) => teamMoveIn ? teamMoveIn.owner(auth) : (CLOUD_HOME && auth.kind === "session" && auth.scopes.includes("admin")) || ownHome.owner(auth) ? { person: actorKey(auth as RequestAuth & { kind: "session" }), name: cfg.profile?.name?.trim() || "User" } : desktopMainMover(auth, { desktopManaged: DESKTOP_MANAGED, managed: Boolean(CLOUD_HOME || HOSTED_WORKSPACE) }) ? thisComputerOwner(cfg.profile?.name) : null; const botMoves = CLOUD_PERSONAL || DESKTOP_MANAGED || (!CLOUD_HOME && !HOSTED_WORKSPACE) ? createBotMoves({ store, routines: () => routines, webhooks: () => webhooks, appEvents: () => appTriggers.manager, waits: () => botWaits, busy: (id) => botHasActiveTurn(id) || Boolean(routines?.activeRunForBot(id)), selfKind: CLOUD_HOME ? "cloud" : DESKTOP_MANAGED ? "computer" : "server", takesMove: CLOUD_PERSONAL ? cloudTakesMove : ownHome.takesMove, self: ENVIRONMENT_ID, mcp: (id) => mcpServersHere(cfg, id), arrivals: arrivalsFile(DATA_DIR), stays: (id) => staysOnCloud(store.bot(id), { logins: logins.changes().length, secrets: logins.listSecrets(TEAM_READER).length, onePassword: logins.onePasswordConnectedAt() !== null, mcpServers: Object.keys(cfg.mcpServers ?? {}) }), lapseCheckMs: 15_000, log: (line) => console.error(line) }) : null; ROUTES.push(createBotMoveRoutes({ moves: botMoves, enabled: Boolean(botMoves), owner: cloudSendOwner, dataDir: DATA_DIR, store })); if (teamMoveIn) { ROUTES.unshift(teamMoveIn.guard); ROUTES.push(teamMoveIn.routes); teamOwners.backfill(teamMoveIn.list()); } ROUTES.push(createDeciderRoutes({ decider, extractor, config: () => cfg }), createImageSettingsRoutes({ config: () => cfg }), createVideoSettingsRoutes({ config: () => cfg, providers: videoProviders }), createMediaModelRoutes({ config: () => cfg, providers: videoProviders }), createTtsRoutes({ config: () => cfg, canTranscribeMemo: phones.canTranscribeMemo }), createHelperSuggestionRoutes({ notNow: proactive.suggestionNotNow }), createSetupRequestRoutes({ store, language: personLanguages.forPlace, sendRefusal: cloudGuestSendRefusal, presser: (auth) => setupPresser(sharedMembership(), auth, messageSender(auth)), canSetUp: conversationTakesTools, send: (auth, botId, threadId, text) => acceptDirectSend({ botId, threadId, text, sender: messageSender(auth), trigger: usageTriggerFor(auth), personPresent: auth.kind === "session" || DESKTOP_MANAGED }) }), createNotificationRoutes(undefined, notificationListed), createUpdateCheckRoutes(updateRouteDeps({ desktopManaged: DESKTOP_MANAGED, managed: Boolean(CLOUD_HOME || HOSTED_WORKSPACE), dataDir: DATA_DIR, activeTurns: restartHold.busy, hold: restartHold, actor: adminActorFor, engines: { rows: (options) => engineUpdates.engines(options), running: () => engineUpdates.running(), update: () => void engineUpdates.check({ force: true }).catch((error: unknown) => console.warn(`Engine update: ${error instanceof Error ? error.message : String(error)}`)) }, clis: cliUpdatesFor({ drivers: BUILT_IN_DRIVERS, registry, busy: { store, threadBusy, botForThread, groupTurnsForBot, runningInstanceId: threadEngineId }, updated: () => { registry.forgetSnapshots(); broadcast({ kind: "config", ...configStatus() }); } }) })), createSeatsRoutes({ signInList: signInAllowList, sessions: () => sessions.list() }), createTimeZoneRoutes({ adopts: Boolean(CLOUD_HOME), dataDir: DATA_DIR, changed: () => routines?.rescheduleLocalTimes() }), createCloudSendRoutes({ appVersion: serverVersion(), ...(CLOUD_TEAM ? { refusal: personalMoveRefusal(CLOUD_TEAM), scope: (auth) => teamMoveIn?.scope(auth) ?? null } : {}), bots: () => store.bots, messagesTail: (threadId, limit) => store.messagesTail(threadId, limit), skills: (bot) => listSkills(bot.id), logins, config: () => cfg, lineLanguage: personLanguages.forLine, changes: { bots: () => store.bots, instances: () => cfg.instances ?? {}, mcpServers: () => cfg.mcpServers, skills: (bot) => listSkills(bot.id).map((skill) => ({ name: skill.name, enabled: skill.enabled, text: readSkillFile(bot.id, skill.name) })) }, chats: { store, dataDir: DATA_DIR, owner: cloudSendOwner, ...(CLOUD_OWNER_KEY ? { ownerKey: CLOUD_OWNER_KEY } : {}), stamped: (threadId) => ownerOnlyCache.delete(threadId), instanceExists: (id) => Boolean(registry.get(id)), approvalSupported: (selection, mode) => supportsApprovalMode(selection, mode) }, cloudHome: Boolean(CLOUD_HOME), ownHome: ownHome.owner, automations: { routines: () => routines, calls: () => calendarCalls, webhooks: () => webhooks, appEvents: () => appTriggers.manager, waits: () => botWaits }, connectionsMoved: (language) => cloudConnections.moved(language), connections: () => cloudConnections.connections(), connectionFingerprints: (nonce) => cloudConnections.fingerprints(nonce), move: { dataDir: DATA_DIR, store, routines: () => routines, calls: () => calendarCalls, webhooks: () => webhooks, appEvents: () => appTriggers.manager, claudeCodeSkills: () => (claudeUserSkillsEnabled(cfg) ? claudeCodeSkillInputs() : []), instanceExists: (id) => Boolean(registry.get(id)), owner: cloudSendOwner, ownRoutine: (routine, person) => { cloudRoutineAuthors?.record(routine.id, routine); cloudRoutineAuthors?.wrote(routine.id, person); }, arrived: () => ownerOnlyCache.clear(), teamMemory, aboutMe: () => cfg.profile?.aboutMe ?? "", saveAboutMe: (text) => { saveConfig({ profile: { ...cfg.profile, aboutMe: text } }); Object.assign(cfg, loadConfig()); broadcast({ kind: "config", ...configStatus() }); } } }), cloudConnections.routes, createTodayRoutes({ visibleFor: (auth) => visibleTo(viewerFor(auth)), ...(teamOwners.asks ? { asks: teamOwners.asks, messages: teamMessages.needsYou } : {}), sources: () => ({ bots: store.bots, groups: store.groups, routines, parked: coordinator.active(), webhooks, engines: registry.instances().map((instance) => ({ instanceId: instance.instanceId, snapshot: registry.lastSnapshot(instance.instanceId) })), activePathBackTo: (threadId, messageIds) => store.activePathBackTo(threadId, messageIds) }) }), createInboxRoutes(teamMessages)); const conversationSharing = createConversationSharing({ team: CLOUD_TEAM, store: () => store, shares: conversationShares, saves: createTeamMemorySaves({ dataDir: DATA_DIR }), starter: (threadId) => threadStarters.get(threadId), audienceOf: teamHost.audienceOf, sees: (auth, threadId) => visibleTo(viewerFor(auth)).thread(threadId), levelOf, levelFor: (person, botId) => visibleTo(person.role === "member" ? { kind: "member", email: person.email } : { kind: "all", email: person.email }).level(botId), people: () => teamOwners.people?.list() ?? [], nameOf: (email) => teamHost.personName(personKey({ id: "", email })) ?? email, language: (person) => personLanguages.forLine(person), busy: threadBusy, routinesIn: (threadId) => (routines?.listRoutines() ?? []).filter((routine) => routine.sourceThreadId === threadId || routine.resultsThreadId === threadId).length, outside: cloudGuestDriven, audienceChanged: (botId, threadId) => { store.patchTask(botId, threadId, { rewound: true, resumeCursors: {} }); }, changed: (botId) => { const bot = store.bot(botId); if (bot) broadcast({ kind: "bot", bot: wireBot(bot) }); }, inbox: () => teamMessages.inbox, looking: (email, threadId) => teamPresence.looking(email, threadId), notify, botOf: (threadId) => store.botByThread(threadId)?.id, handTo: (threadId, person) => threadStarters.handTo(threadId, person) }); ROUTES.push(conversationSharing.routes);
  if (CLOUD_TEAM) teamHost.adoptServerProfile(sessions.list().flatMap((session) => session.email ? [session.email] : []));
@@ -9926,7 +10098,7 @@ index 811e467557a90d0a79c8e317f3222ffa0588ca4a..cbc1115904e72762cf0184175a513719
    createTeamRulesRoutes({ rules: teamRules, record: (auth, row) => appendAdminAction(DATA_DIR, { ...row, actor: decisionActorFor(auth) }), changed: () => broadcast({ kind: "config", ...configStatus() }) }), createTeamConnectionRoutes({ brought: (slug) => connectionHealth.brought("app", slug), host: teamConnections, cfg: () => cfg, composio, policy: managedPolicy, publicOrigin: CLOUD_HOME?.publicOrigin ?? null, record: (auth, row) => appendAdminAction(DATA_DIR, { ...row, actor: decisionActorFor(auth) }) }), createSignInCardRoutes({ settle: signInSettle.settle, saveLogin: (botId, threadId, messageId, body, auth) => CLOUD_TEAM && !auth.scopes.includes("admin") ? Promise.resolve({ status: 403 as const, body: memberLoginRefusal(CLOUD_TEAM) }) : saveLoginFromCard(botId, threadId, messageId, body), saveTarget: signInSaveTarget, threadVisible: (auth, threadId) => visibleTo(viewerFor(auth)).thread(threadId), vault: createSignInVaultChoices({ logins, cardBots: (id) => botLogins.cardBots(id), settle: signInSettle.settle, openCard: (botId, threadId, messageId) => { const card = signInMessage(botId, threadId, messageId)?.signIn; return card && card.place === "browser" && !card.superseded && !card.answeredInChat && !card.stopped && !signInOutcome(card) ? card : null; } }) })); const appSuggestions = createAppSuggestions({ dataDir: DATA_DIR, store, configured: () => composio.configured(cfg), catalog: () => composio.listToolkits(cfg), services: async (live) => live ? composio.connectedServices(cfg) : (await composio.sharedConnectedInventory(cfg)).services, offerable: (slug) => !managedPolicy.appRefusal(slug) && !managedConnectorUnavailableReason(composio.connectionMode(cfg), slug) && !teamConnections.personApps().includes(slug), pickAvailable: () => appPickAvailable(cfg), decider }); ROUTES.push(createAppSuggestionRoutes(appSuggestions)); const settingsApps = createSettingsApps({ host: teamConnections, composio, policy: managedPolicy });
  composio.holdPersonalKeyWhile(() => composioProjectShared() || sessions.hasGuests()); ROUTES.push(createConnectorListingRoutes({ cfg: () => cfg, composio, managedHost: DESKTOP_MANAGED || CLOUD_HOME !== null, own: (auth, services) => settingsApps.status(auth, services, true) }), createComposioUserRoutes({ cfg: () => cfg, shared: composioProjectShared, mode: composio.connectionMode, state: composioUsersState, switchUser: (current, userId) => switchComposioUser(current, userId, { shared: composioProjectShared }), rediscover: (current) => rediscoverComposioUser(current, { shared: composioProjectShared }), organizations: personalComposioOrganizations, chooseOrganization: choosePersonalComposioOrganization, signIn: createComposioSignIn(), personalHeld: () => sessions.hasGuests(), switched: () => void routineHolds?.connections("added") })); composio.rememberCatalogIn(DATA_DIR); composio.onCatalogChange(() => broadcast({ kind: "apps-catalog" }, { adminOnly: true })); const githubSignIn = createGithubSignIn({ dataDir: DATA_DIR, team: Boolean(CLOUD_TEAM), vault: logins, tools: createGhTools({ dataDir: DATA_DIR, personalAllowed: () => !CLOUD_HOME && !HOSTED_WORKSPACE && !botBox.enabled() }), remember: (token) => heldSecrets.remember(token, "password") }); provideGithubSignIn(githubSignIn); ROUTES.push(createGithubSignInRoutes({ signIn: githubSignIn, team: Boolean(CLOUD_TEAM), addAppRefusal: teamRules?.addAppRefusal })); const githubSignInCards = createGithubSignInCards({ store, signIn: githubSignIn, team: Boolean(CLOUD_TEAM), turnPerson: (threadId, generation) => teamConnections.turnPerson(threadId, generation), language: threadLanguage, threadVisible: (auth, threadId) => visibleTo(viewerFor(auth)).thread(threadId), resume: (threadId, resumeKey) => void maybeResumeConnectors(threadId, resumeKey), release: (threadId, messageId) => releaseCardNode(threadId, messageId, "The connection request was dismissed") }); provideGithubSignInCards(githubSignInCards); ROUTES.push(createGitCredentialRoutes({ port: PORT, enabled: () => !CLOUD_HOME && !HOSTED_WORKSPACE && !CLOUD_TEAM && !botBox.enabled(), dir: join(DATA_DIR, "github", "git-credential") }));
  ROUTES.push(createRoomHoldRoutes({
-@@ -12052,7 +12031,7 @@ const postiz = createPostiz({ cfg: () => cfg, mcpOAuth, persistMcpServers: persi
+@@ -12052,7 +12032,7 @@ const postiz = createPostiz({ cfg: () => cfg, mcpOAuth, persistMcpServers: persi
    computerProviderConfigTransitions, managedBoatOwners, providerOperationConflict, perBotLocalVmCountForModeChange,
    checkedModelSelection, policyModelRefusal, browserSessionSpec, configStatus,
    configForAccess: (status, auth) => configForAccess(status as ReturnType<typeof configStatus>, auth.scopes.includes("admin"), auth.kind === "session" ? auth.session : null),
@@ -9935,7 +10107,7 @@ index 811e467557a90d0a79c8e317f3222ffa0588ca4a..cbc1115904e72762cf0184175a513719
    resyncOpenCodeProviderKeys, revokeEngineCapabilities, reloadProviders, broadcast, drainQueuedSends, postiz,
  }); const configReloadDeps = { cfg, file: join(DATA_DIR, "config.json"), load: loadConfig, engines: (config: typeof cfg) => engineLaunches(hostedModels ? hostedModels.configs() : instanceConfigs(config)), changed: () => { registry.forgetSnapshots(); desktopViewer.recheck(); broadcast({ kind: "config", ...configStatus() }); } }; ROUTES.push(createPostizRoutes({ postiz }), configRoutes, createConfigReloadRoutes({ ...configReloadDeps, allowed: (auth) => desktopMainMover(auth, { desktopManaged: DESKTOP_MANAGED, managed: Boolean(CLOUD_HOME || HOSTED_WORKSPACE) }) })); if (!CLOUD_HOME && !HOSTED_WORKSPACE) installConfigReloadSignal(configReloadDeps);
  const instanceRoutes = createInstanceRoutes({
-@@ -12492,7 +12471,7 @@ const handleRequest = async (req: IncomingMessage, res: ServerResponse) => {
+@@ -12492,7 +12472,7 @@ const handleRequest = async (req: IncomingMessage, res: ServerResponse) => {
      // A member reaches a restricted bot, its threads, rooms, routines and files exactly as an id that does not exist.
      const viewer = viewerFor(auth), visible = visibleTo(viewer);
      const subject = visible.everything ? null : pathSubject(path); const namesBuilt = subject?.kind === "attachment" && !visible.attachmentShownWithoutThreads(subject.name) ? attachmentNamesReady() : null; if (namesBuilt) { await namesBuilt; if (auth.kind === "session" && !sessions.isLive(auth.session.id)) return json(res, 401, userError("serverError.auth.sessionExpired")); }
@@ -9944,7 +10116,7 @@ index 811e467557a90d0a79c8e317f3222ffa0588ca4a..cbc1115904e72762cf0184175a513719
      if (hidden) return json(res, 404, { error: hidden }); const refused = groupMakers?.weighs(auth, method, path) ? null : botAccess.accessRefusal(req, auth, method, path, visible); if (refused) return json(res, 403, refused);
      // Every bot a member is sent (on a Team Cloud an admin's too) comes narrowed to what they may see once the request is done (memberBot).
      if (viewer.kind === "member" || visible.filtersThreads) onJsonBody(res, (body) => memberBody(body, visibleTo(viewer)));
-@@ -12887,45 +12866,18 @@ const handleRequest = async (req: IncomingMessage, res: ServerResponse) => {
+@@ -12887,45 +12867,18 @@ const handleRequest = async (req: IncomingMessage, res: ServerResponse) => {
          shown: (id) => turnSeesThread(internalCapability.threadId, !CLOUD_TEAM && cloudLendingView(internalCapability))(id), shownIn: () => turnSeesThread(internalCapability.threadId, !CLOUD_TEAM && cloudLendingView(internalCapability)),
          prepared: preparedThreads.hidden, threadBusy, queuedThreadPosition, queuedReason: queuedStatus, readBody: readInternalBody,
        }), createToolTimingRoute(usageTrace, internalCapability.threadId)], { req, res, url, path, method, auth, json, readBody })) return;
@@ -10256,7 +10428,7 @@ index 0000000000000000000000000000000000000000..c871b07da17c5c9fc02259370601c873
 +  }));
 +}
 diff --git a/server/reply-habits.ts b/server/reply-habits.ts
-index bac5b597954d91154b0771d995f4c3c0442b2c59..9048a5d64b69c072044abfc48bed6447a5a6833e 100644
+index bac5b597954d91154b0771d995f4c3c0442b2c59..b968a95e8be688dd0e572560e13ba3a5cd9029df 100644
 --- a/server/reply-habits.ts
 +++ b/server/reply-habits.ts
 @@ -3,6 +3,7 @@
@@ -10267,6 +10439,28 @@ index bac5b597954d91154b0771d995f4c3c0442b2c59..9048a5d64b69c072044abfc48bed6447
    "\n- Keep it short and easy to scan: most replies are a few lines, under about 120 words; no restating their question, no warm-up. Short paragraphs; bullets for several points or steps; a table only when comparing things; code always in a fenced block. Go longer only when they ask for detail or the task needs it." +
    "\n- Stop when done: no recap, no \"let me know if…\", no \"hope this helps\", no offers or questions out of habit; at most one concrete next step, only when it clearly helps. A learned skill's format for a task wins over this habit: keep every section it requires, its next steps, owners and due dates included." +
    "\n- When they list several steps or tests, do them all, in order, before you reply, and report each; the length guide above is for that one report, never a reason to stop and wait for \"next\". Only a step that cannot be undone, or that needs something only they have, waits for them." +
+@@ -15,10 +16,17 @@ export const REPLY_HABITS_PROMPT = "\n\nHow you talk with the person:" +
+ /** Joins the first habit only on a turn that has publish_page, so a bot without it is never told to publish. */
+ export const PUBLISH_HABIT = " Something for others to open (share, send to someone, post) is a page published to a link, unless they asked for a format: say anyone with the link can open it. Anything just for them is a file or a page here; when you cannot publish, give the file in one sentence, no retries.";
+ 
+-export function replyHabitsPrompt(publish: boolean): string {
+-  if (!publish) return REPLY_HABITS_PROMPT;
+-  const end = REPLY_HABITS_PROMPT.indexOf("\n- ", REPLY_HABITS_PROMPT.indexOf("\n- ") + 1);
+-  return REPLY_HABITS_PROMPT.slice(0, end) + PUBLISH_HABIT + REPLY_HABITS_PROMPT.slice(end);
++/** woowtechbot: the sentences that name generate_file, left out on a host without the renderer, whose catalog does not list it. */
++export const FILE_GENERATION_HABITS = [
++  " For PDF, Word (.docx), PowerPoint (.pptx), MP4, HTML, ZIP, Excel, CSV, PNG or SVG, use generate_file for a bounded document, slide deck, silent text-card video or archive; it creates and attaches the real file without shell access.",
++  " A successful generate_file already attaches the file, so do not attach it again.",
++] as const;
++
++export function replyHabitsPrompt(publish: boolean, fileGeneration = true): string {
++  const habits = fileGeneration ? REPLY_HABITS_PROMPT : FILE_GENERATION_HABITS.reduce((text, sentence) => text.replace(sentence, ""), REPLY_HABITS_PROMPT);
++  if (!publish) return habits;
++  const end = habits.indexOf("\n- ", habits.indexOf("\n- ") + 1);
++  return habits.slice(0, end) + PUBLISH_HABIT + habits.slice(end);
+ }
+ 
+ export const REFUSED_NEXT_STEP = " Tell the person in one line what you did not do, offer the simplest other way (for a file: drag it into the chat or paste its text), and say what you will deliver once you have it.";
 diff --git a/server/request-auth.ts b/server/request-auth.ts
 index 8357d82ece280a01d2c3b88cda5984f49dc69256..f75aedfd1fc80d2ad3d98081c5bccd7f98eaaab7 100644
 --- a/server/request-auth.ts
@@ -11236,6 +11430,20 @@ index 174b5146dc78b6203769b028dbfd3a992cc4a738..d49f3c65537e90a617052be00071d2bf
        return;
      }
  
+diff --git a/server/system-prompt.ts b/server/system-prompt.ts
+index aae604a148ca5bd98d8b04f39d5ca580a13eb8b9..f74ce9dd5ad939a5b7fb1a6950ded1743e3a08b1 100644
+--- a/server/system-prompt.ts
++++ b/server/system-prompt.ts
+@@ -117,7 +117,8 @@ export function buildSystemPrompt(
+     { id: "reply-style", label: "Reply style", text: replyStylePrompt(opts?.replyStyle) },
+     ...parts,
+     // Only a turn with the agents tools, Pages and apps on, has publish_page.
+-    { id: "reply-habits", label: "How to reply", text: replyHabitsPrompt(Boolean(agents) && opts?.pagesOff !== true) },
++    // woowtechbot: a host without the document/video renderer lists no generate_file, so its habits do not name it.
++    { id: "reply-habits", label: "How to reply", text: replyHabitsPrompt(Boolean(agents) && opts?.pagesOff !== true, agents?.env?.OMB_FILE_GENERATION !== "0") },
+   ];
+   const sections = ordered
+     .filter((part) => part.text.length > 0)
 diff --git a/server/test-fixtures/attachment-zip/.gitattributes b/server/test-fixtures/attachment-zip/.gitattributes
 new file mode 100644
 index 0000000000000000000000000000000000000000..cc37068030ba329f38df33ed5fb2ced51459bdd3
@@ -12703,7 +12911,7 @@ index 0000000000000000000000000000000000000000..96db0ee0016e40fe4cb256288d7f34ab
 +  return result;
 +}
 diff --git a/src/locales/en.json b/src/locales/en.json
-index 39a9127fa8d6b85534a8c8ca74cf56db86d14c30..e245511fac99be5c09d489c87fcba9eca052ea01 100644
+index 41cabcb837c45ebcbc2f9a8dc0db3f60a77ec09a..36172c7f5f4060e1365e17be3d795ec8116adacb 100644
 --- a/src/locales/en.json
 +++ b/src/locales/en.json
 @@ -15758,5 +15758,35 @@
@@ -12744,10 +12952,10 @@ index 39a9127fa8d6b85534a8c8ca74cf56db86d14c30..e245511fac99be5c09d489c87fcba9ec
 +  "activity.tool.team.generateFile": "Generate file"
  }
 diff --git a/src/locales/source-hashes.json b/src/locales/source-hashes.json
-index 0c14e73b406941a99fb00804de4dff1e8d28fd70..2d5bd775b35f5f466e8f3080d98e6c40986f5a90 100644
+index e7766bfdb45a5cb4fc451df44a17c621c163c74e..f371c547b3905ba709bc50d2f3a9e5c5b17e5e7c 100644
 --- a/src/locales/source-hashes.json
 +++ b/src/locales/source-hashes.json
-@@ -86044,7 +86044,37 @@
+@@ -86151,7 +86151,37 @@
        "teamAutomations.time": "33b93476cf597a3330653b66a658983d892ac264b5d6029a2dc642b9b1f30870",
        "teamAutomations.past": "578fb0a80f6fd2ad953e3893cb8ec95e18c86eecbd9120e19c6983f9c989db2b",
        "teamAutomations.stopRun": "d4af24be40496439408155cc8482db393e7b5814a8587503ad8fe2392ffb5996",
@@ -12787,10 +12995,10 @@ index 0c14e73b406941a99fb00804de4dff1e8d28fd70..2d5bd775b35f5f466e8f3080d98e6c40
      "uk": {
        "grokMove.connector.title": "af5ed108322636c217826664e1240a8e3d05c32a6be19d3ca7206493f6412217",
 diff --git a/src/locales/zh-tw.json b/src/locales/zh-tw.json
-index 99504439601a54f4cd989de3cc793d8e58e70754..9cd015f3758ad9b22af9da9491660741b5a56f75 100644
+index 1ebd9174037e6dcb785e8db92630f9d438617de0..19f1cd532992598bebae62e57270ba3145479afe 100644
 --- a/src/locales/zh-tw.json
 +++ b/src/locales/zh-tw.json
-@@ -15643,5 +15643,35 @@
+@@ -15758,5 +15758,35 @@
    "voice.microphone.lost": "你選的麥克風已中斷連接，所以通話聽不到你。請重新接上，或在設定中選擇其他麥克風，然後重新開始通話。",
    "backup.coreOnlyHint": "保留機器人、房間、聊天、技能、記憶和例行工作，但略過對話工作資料夾和私人桌面家目錄，以避免檔案數量過多的限制。",
    "backup.coreOnlyLabel": "只備份核心狀態（不含對話工作資料夾和私人桌面家目錄）",
