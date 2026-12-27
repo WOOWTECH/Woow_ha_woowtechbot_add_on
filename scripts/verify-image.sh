@@ -102,6 +102,9 @@ for (const server of managed.servers.filter(server=>expected.has(server.name))) 
 assert.equal(expected.size,0,'managed MCP entries were not installed');
 const edition=await (await fetch(base+'/api/edition')).json();
 assert.equal(edition.edition,'oss');
+// What's new, Send feedback and About's release notes open this add-on's repository (OMB_PRODUCT_REPOSITORY in the image).
+const brand=await (await fetch(base+'/api/brand')).json();
+assert.equal(brand.repository,'https://github.com/WOOWTECH/Woow_ha_woowtechbot_add_on','the server does not name the add-on repository');
 // The Claude engine's SDK is part of /app/duckdb. Grok Build's is Cursor's and proprietary: it is not in the image,
 // and the engine then says it is unavailable instead of failing.
 const claudeSdk='/app/duckdb/node_modules/@anthropic-ai/claude-agent-sdk/sdk.mjs';
@@ -126,7 +129,7 @@ for(const command of ['claude','codex']) {
   versions[command]=execFileSync(command,['--version'],{encoding:'utf8',timeout:15000}).trim();
   assert(versions[command].includes(expectedEngines[command]),`${command} is not the locked version ${expectedEngines[command]}`);
 }
-console.log(JSON.stringify({healthy,edition:edition.edition,unpaired:unpaired.status,forgedIngress:forged.status,engines:versions,grokBuild:grokBuild?.snapshot.state??'not listed'}));
+console.log(JSON.stringify({healthy,edition:edition.edition,repository:brand.repository,unpaired:unpaired.status,forgedIngress:forged.status,engines:versions,grokBuild:grokBuild?.snapshot.state??'not listed'}));
 NODE
 # Supervisor credentials are for the add-on's own (root) processes: nothing running as the app user (the upstream server and every
 # command the AI runs) may inherit them. Run as that user: it can read only its own processes' environment, which is the point.

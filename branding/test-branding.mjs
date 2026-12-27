@@ -23,7 +23,7 @@ const packages = process.env.OMB_TEST_NODE_MODULES ? resolve(process.env.OMB_TES
 const PAAS_FILES = {
   "branding/rebrand.sh": "c4659f447414827005f8e1d166976ab09ae65e93e46fa472e5ed127b94f60ebf",
   "branding/rebrand/rebrand.mjs": "19a71c5a6625a61e833910b2ff80c8365b1d0cf88a6b9ce99cdf2de0d720fef4",
-  "branding/rebrand/rules.mjs": "bb459191a5d873c4e3d983d476ec4e0e8b4fa774ff5a176a783974915a52d75b",
+  "branding/rebrand/rules.mjs": "3de6e8d68cdd3fefe04224525562bb6d3d1e964bc89554e2b353c8642201c485",
   "branding/rebrand/literals.mjs": "2b77e4c12e8ca01724916de5cd10a09ecb1911b7c235347e9286b96744051de3",
   "branding/scan-brand.mjs": "dc905b4a004243327b5be8c04162bf8905b9fd9f75389488965c2449bcd06f1d",
   "branding/assets/src/render-icons.sh": "dba6021d80126bdf33ee8fb19bb8ed810f0cbe0beeed9eb893cf6b7e7b296a58",
