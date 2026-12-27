@@ -82,7 +82,7 @@ const provider = createServer(async (req, res) => {
       }
       send({ content: 'Discovery finished.' }); return;
     }
-    if (phase === 'csv' && csv) {
+    if ((phase === 'csv' || phase === 'pdf') && csv) {
       const result = body.messages.findLast(m => m.role === 'tool');
       if (result) {
         assert.equal(result.tool_call_id, csv.callId);
@@ -99,7 +99,7 @@ const provider = createServer(async (req, res) => {
       csv.messageId = ids[0];
       csv.calls++;
       send({ tool_calls: [{ index: 0, id: csv.callId, type: 'function', function: {
-        name: tool, arguments: JSON.stringify({ message_id: ids[0], reference: 'proof.csv' }) } }] }, 'tool_calls');
+        name: tool, arguments: JSON.stringify({ message_id: ids[0], reference: csv.refName }) } }] }, 'tool_calls');
       return;
     }
     send({ content: `Tool list recorded (${tools.length} tools).` });
@@ -181,12 +181,37 @@ try {
     body: Buffer.from(csvText), signal: AbortSignal.timeout(15000) });
   assert.equal(upload.status, 201, 'CSV upload failed');
   const saved = await upload.json();
-  csv = { marker, values: ['23', '31', '713'], callId: 'arm64-read-csv', calls: 0, reference: saved.path };
+  csv = { marker, values: ['23', '31', '713'], callId: 'arm64-read-csv', calls: 0, reference: saved.path, refName: 'proof.csv' };
   const third = await turn('csv', reader, `Read this newly uploaded document using document_read.\n\n<attached-file path="${saved.path}" name="proof.csv" />`);
   const toolRow = third.messages.find(m => m.tool?.name === 'agents_document_read');
   report.documentReadCsv = { calls: csv.calls, toolOk: toolRow?.tool?.ok ?? null, parserResponse: csv.parserResponse === true,
     turnSucceeded: third.terminal.turnSucceeded === true, answerHasValues: [marker, ...csv.values].every(v => String(third.terminal.text ?? '').includes(v)),
     toolFailure: toolRow?.tool?.ok === false ? String(toolRow.tool.output).slice(0, 400) : undefined };
+
+  // 5. document_read on a PDF: the full image must read it; on Lite (no document tool layer) the outcome is recorded only.
+  stage = 'document-read-pdf';
+  {
+    const pdfMarker = `ARM64-PDF-${randomUUID()}`;
+    const stream = `BT /F1 12 Tf 50 750 Td (${pdfMarker} quantity 17 price 29 total 493) Tj ET`;
+    const objects = ['<< /Type /Catalog /Pages 2 0 R >>', '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+      '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>',
+      '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>', `<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`];
+    let doc = '%PDF-1.4\n'; const offsets = [];
+    for (const [i, object] of objects.entries()) { offsets.push(doc.length); doc += `${i + 1} 0 obj\n${object}\nendobj\n`; }
+    const start = doc.length;
+    doc += `xref\n0 6\n0000000000 65535 f \n${offsets.map(n => `${String(n).padStart(10, '0')} 00000 n \n`).join('')}trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n${start}\n%%EOF\n`;
+    const pdfUpload = await fetch(`${base}/api/files?name=proof.pdf`, { method: 'POST', headers: { origin: base, 'content-type': 'application/pdf' },
+      body: Buffer.from(doc), signal: AbortSignal.timeout(15000) });
+    assert.equal(pdfUpload.status, 201, 'PDF upload failed');
+    const pdfSaved = await pdfUpload.json();
+    const pdfReader = await makeBot('arm64 document_read pdf', { computer: 'off', browser: false, mcpServers: [], toolScope: { allow: ['mcp:agents:document_read'] } });
+    csv = { marker: pdfMarker, values: ['17', '29', '493'], callId: 'arm64-read-pdf', calls: 0, reference: pdfSaved.path, refName: pdfSaved.path };
+    const fourth = await turn('pdf', pdfReader, `Read this newly uploaded document using document_read.\n\n<attached-file path="${pdfSaved.path}" name="proof.pdf" />`);
+    const pdfRow = fourth.messages.find(m => m.tool?.name === 'agents_document_read');
+    report.documentReadPdf = { calls: csv.calls, toolOk: pdfRow?.tool?.ok ?? null, parserResponse: csv.parserResponse === true,
+      turnSucceeded: fourth.terminal.turnSucceeded === true, toolResult: csv.toolResult,
+      toolFailure: pdfRow?.tool?.ok === false ? String(pdfRow.tool.output).slice(0, 400) : undefined };
+  }
 
   // Results.
   const firstOf = (label) => (seen.get(label) ?? [])[0];
@@ -208,19 +233,25 @@ try {
   const mentions = (text, word) => String(text ?? '').includes(word);
   c.findToolRan = Boolean(findGenerate?.result && findDocument?.result);
   c.findToolFindsDocumentRead = mentions(findDocument?.result, 'document_read');
-  const useRow = found.messages.filter(m => m.tool?.name === 'agents_use_tool').at(-1);
-  report.discovery.useGenerateFile = { ok: useRow?.tool?.ok ?? null, result: String(useGenerate?.result ?? '').slice(0, 1500) };
+  // The tool result the model received (the stored rows name the inner tool, so read the envelope the model was sent).
+  let useEnvelope = null;
+  try { useEnvelope = JSON.parse(String(useGenerate?.result ?? '')); } catch {}
+  let useInner = null;
+  try { useInner = typeof useEnvelope?.result === 'string' ? JSON.parse(useEnvelope.result) : useEnvelope?.result; } catch {}
+  report.discovery.useGenerateFile = { ok: useEnvelope?.ok ?? null, attached: useInner?.attached ?? null, name: useInner?.name ?? null,
+    bytes: useInner?.bytes ?? null, result: String(useGenerate?.result ?? '').slice(0, 1500) };
   c.attachFileListed = exp.tools.includes('agents_attach_file');
   c.documentReadCsvWorks = report.documentReadCsv.calls === 1 && report.documentReadCsv.toolOk === true && report.documentReadCsv.parserResponse && report.documentReadCsv.turnSucceeded;
   if (variant === 'lite') {
     c.generateFileAbsentEverywhere = !anyGenerate;
     c.findToolDoesNotFindGenerateFile = !mentions(findGenerate?.result, 'generate_file');
-    c.useToolCannotRunGenerateFile = useRow?.tool?.ok !== true && !/"ok"\s*:\s*true/.test(String(useGenerate?.result ?? ''));
+    c.useToolCannotRunGenerateFile = Boolean(useGenerate?.result) && useEnvelope?.ok === false;
     c.systemPromptNeverMentionsGenerateFile = !anyPromptGenerate;
   } else {
     c.generateFileListedWhenAllowed = exp.tools.includes('agents_generate_file');
+    c.documentReadPdfWorks = report.documentReadPdf.toolOk === true && report.documentReadPdf.parserResponse;
     c.findToolFindsGenerateFile = mentions(findGenerate?.result, 'generate_file');
-    c.useToolRunsGenerateFile = useRow?.tool?.ok === true;
+    c.useToolRunsGenerateFile = useEnvelope?.ok === true && useInner?.attached === true && useInner?.bytes > 0;
   }
   report.providerProblems = problems;
   c.noProviderProblems = problems.length === 0;
