@@ -1966,7 +1966,7 @@ index 81bd180470d7dcd3284217a385a9a8c33e272cf6..0c23fc2decde3fe9b39725de81c133aa
  }
 diff --git a/server/document-read-formats.test.ts b/server/document-read-formats.test.ts
 new file mode 100644
-index 0000000000000000000000000000000000000000..7dd2413c64cec78af50cc2b3a33757ac1e976d10
+index 0000000000000000000000000000000000000000..e31e903b076c623929e49e8af180b1a4f90975d8
 --- /dev/null
 +++ b/server/document-read-formats.test.ts
 @@ -0,0 +1,149 @@
@@ -2051,13 +2051,13 @@ index 0000000000000000000000000000000000000000..7dd2413c64cec78af50cc2b3a33757ac
 +
 +describe("woowtechbot rev3: document_read's words", () => {
 +  it("with every reader, are rev2's, whether the switch is unset or lists every format", async () => {
-+    const helper = HELPER_TOOL_DEFINITIONS.find((tool) => tool.name === "document_read")!;
++    const helper = HELPER_TOOL_DEFINITIONS.find((tool) => tool.name === "document_read") as unknown as Tool;
 +    expect(helper.description).toBe(REV2_DESCRIPTION);
-+    expect(helper.inputSchema.properties.reference.description).toBe(REV2_REFERENCE);
++    expect(helper.inputSchema.properties.reference!.description).toBe(REV2_REFERENCE);
 +    expect(documentReadDescription(DOCUMENT_FORMATS)).toBe(REV2_DESCRIPTION);
 +    expect(documentReadReferenceDescription(DOCUMENT_FORMATS)).toBe(REV2_REFERENCE);
-+    const unset = documentRead(availableTools(catalogProfileFromEnv({})) as Tool[]);
-+    const every = documentRead(availableTools(catalogProfileFromEnv({ OMB_DOCUMENT_FORMATS: DOCUMENT_FORMATS.join(",") })) as Tool[]);
++    const unset = documentRead(availableTools(catalogProfileFromEnv({})) as unknown as Tool[]);
++    const every = documentRead(availableTools(catalogProfileFromEnv({ OMB_DOCUMENT_FORMATS: DOCUMENT_FORMATS.join(",") })) as unknown as Tool[]);
 +    expect(every).toEqual(unset);
 +    expect(unset.description).toBe(REV2_DESCRIPTION);
 +    expect(unset.inputSchema.properties.reference!.description).toBe(REV2_REFERENCE);
@@ -2074,7 +2074,7 @@ index 0000000000000000000000000000000000000000..7dd2413c64cec78af50cc2b3a33757ac
 +    expect(tool.inputSchema.properties.reference!.description).toBe("The exact attached-file path, or its unique displayed filename from the same source. UTF-8 or Big5 text file: about 96 KiB.");
 +    expect(tool.description).not.toMatch(/from a [^.]*PDF/);
 +
-+    const bridge = createToolBridge(availableTools(catalogProfileFromEnv(lite)) as Tool[]);
++    const bridge = createToolBridge(availableTools(catalogProfileFromEnv(lite)));
 +    for (const query of ["document_read", "extract PDF text from an attachment"]) {
 +      const found = JSON.parse((await bridge.find({ query })).text) as { matches: Tool[] };
 +      const match = found.matches.find((entry) => entry.name === "document_read");
@@ -2083,15 +2083,15 @@ index 0000000000000000000000000000000000000000..7dd2413c64cec78af50cc2b3a33757ac
 +      expect(match!.inputSchema.properties.reference!.description, query).not.toContain("PDF");
 +    }
 +
-+    const pdfOnly = documentRead(availableTools(catalogProfileFromEnv({ OMB_DOCUMENT_FORMATS: "pdf,csv,tsv,txt,md,json" })) as Tool[]);
++    const pdfOnly = documentRead(availableTools(catalogProfileFromEnv({ OMB_DOCUMENT_FORMATS: "pdf,csv,tsv,txt,md,json" })) as unknown as Tool[]);
 +    expect(pdfOnly.description).toBe("Extract text from a PDF, CSV, TSV, TXT, MD or JSON attachment. This server cannot read XLSX attachments (no reader installed).");
 +    expect(pdfOnly.inputSchema.properties.reference!.description).toContain("PDF: first 20 pages, no OCR.");
 +    expect(pdfOnly.inputSchema.properties.reference!.description).not.toContain("XLSX");
 +  });
 +
 +  it("leaves every other tool the catalog's own", () => {
-+    const full = availableTools(catalogProfileFromEnv({})) as Tool[];
-+    const lite = availableTools(catalogProfileFromEnv({ OMB_DOCUMENT_FORMATS: TEXT_ONLY.join(",") })) as Tool[];
++    const full = availableTools(catalogProfileFromEnv({})) as unknown as Tool[];
++    const lite = availableTools(catalogProfileFromEnv({ OMB_DOCUMENT_FORMATS: TEXT_ONLY.join(",") })) as unknown as Tool[];
 +    expect(lite.map((tool) => tool.name)).toEqual(full.map((tool) => tool.name));
 +    expect(lite.filter((tool) => tool.name !== "document_read")).toEqual(full.filter((tool) => tool.name !== "document_read"));
 +  });
