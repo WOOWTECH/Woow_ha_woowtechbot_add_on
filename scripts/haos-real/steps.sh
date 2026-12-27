@@ -18,13 +18,22 @@ install_current() {   # the 0.1.8 candidate as a local add-on pulled from the ru
   sup_ok POST /store/reload >/dev/null
 }
 
-check_image() {   # the image the add-on container runs is the candidate (same image id / config digest)
-  local name=$1 expected running
-  expected=$(docker image inspect -f '{{.Id}}' "$IMAGE")
-  running=$(hs "docker inspect -f '{{.Image}}' $CONTAINER")
-  jq -n --arg e "$expected" --arg r "$running" --arg tag "$(hs "docker inspect -f '{{.Config.Image}}' $CONTAINER")" \
-    '{candidate_image_id: $e, haos_container_image_id: $r, haos_container_image: $tag, same: ($e == $r)}' | tee "$OUT/$name.json"
-  [ "$expected" = "$running" ]
+check_image() {   # the add-on container runs the candidate: registry manifest config == candidate image id, HAOS image == that manifest
+  local name=$1 candidate manifest digest config haos_image repo_digests base=http://127.0.0.1:5000/v2/woowtech/$ADDON_ARCH-woowtechbot
+  local accept='application/vnd.docker.distribution.manifest.v2+json, application/vnd.oci.image.manifest.v1+json'
+  candidate=$(docker image inspect -f '{{.Id}}' "$IMAGE")
+  manifest=$(curl -fsS -H "Accept: $accept" "$base/manifests/$VERSION")
+  digest=$(curl -fsSI -H "Accept: $accept" "$base/manifests/$VERSION" | tr -d '\r' | awk 'tolower($1)=="docker-content-digest:"{print $2}')
+  config=$(jq -r .config.digest <<<"$manifest")
+  haos_image=$(hs "docker inspect -f '{{.Image}}' $CONTAINER")
+  repo_digests=$(hs "docker image inspect -f '{{json .RepoDigests}}' $haos_image")
+  jq -n --arg c "$candidate" --arg m "$digest" --arg cfg "$config" --arg h "$haos_image" --argjson rd "$repo_digests" \
+     --arg tag "$(hs "docker inspect -f '{{.Config.Image}}' $CONTAINER")" \
+    '{candidate_image_id: $c, registry_manifest_digest: $m, registry_manifest_config_digest: $cfg, haos_container_image: $tag,
+      haos_container_image_id: $h, haos_repo_digests: $rd,
+      note: "HAOS Docker uses the containerd image store, where an image id is its manifest digest",
+      same: ($cfg == $c and ($h == $m or $h == $c or ($rd | map(endswith($m)) | any)))}' | tee "$OUT/$name.json"
+  jq -e .same "$OUT/$name.json" >/dev/null
 }
 
 start_addon() {
