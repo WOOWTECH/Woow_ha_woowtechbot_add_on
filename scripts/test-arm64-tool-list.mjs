@@ -16,6 +16,7 @@ let stage = 'start';
 let phase = null;            // which bot's requests the provider is recording
 const seen = new Map();      // phase -> recorded requests that carried tools
 let csv = null;              // document_read state for the CSV turn
+const find = { steps: [], schemas: {} };   // find_tool / use_tool state for the discovery turn
 const problems = [];
 
 async function request(path, method = 'GET', body) {
@@ -49,6 +50,37 @@ const provider = createServer(async (req, res) => {
       seen.get(phase).push({ tools, systemChars: system.length, systemMentionsGenerateFile: /generate_file/.test(system),
         systemGenerateFileLines: system.split('\n').filter(l => /generate_file/.test(l)).map(l => l.slice(0, 240)),
         otherToolDescriptionsMentioningGenerateFile: describedBy });
+    }
+    if (phase === 'find') {
+      // The default list is short and the rest is found with find_tool and run with use_tool: ask for generate_file
+      // and document_read the way a model would, then try to run generate_file through use_tool.
+      for (const name of ['agents_find_tool', 'agents_use_tool']) {
+        const t = body.tools.find(x => x.function?.name === name);
+        if (t && !find.schemas[name]) find.schemas[name] = { description: String(t.function.description ?? '').slice(0, 1200), parameters: t.function.parameters };
+      }
+      const last = body.messages.findLast(m => m.role === 'tool');
+      const step = find.steps.length;
+      if (last && find.steps[step - 1] && last.tool_call_id === find.steps[step - 1].id) find.steps[step - 1].result = String(last.content).slice(0, 4000);
+      const props = (name) => Object.keys(find.schemas[name]?.parameters?.properties ?? {});
+      const stringProp = (name, re) => props(name).find(k => re.test(k)) ?? props(name)[0];
+      const plan = [
+        () => ({ name: 'agents_find_tool', args: { [stringProp('agents_find_tool', /query|q|search|text|need/i)]: 'generate_file: create and attach a PDF, DOCX, XLSX or CSV file' } }),
+        () => ({ name: 'agents_find_tool', args: { [stringProp('agents_find_tool', /query|q|search|text|need/i)]: 'document_read: read an uploaded PDF, spreadsheet or CSV document' } }),
+        () => {
+          const nameKey = props('agents_use_tool').find(k => /^(name|tool|tool_name|toolName|id)$/i.test(k)) ?? stringProp('agents_use_tool', /name|tool/i);
+          const argKey = props('agents_use_tool').find(k => /arg|input|param/i.test(k));
+          const args = { format: 'csv', name: 'arm64-probe.csv', title: 'arm64 probe', text: 'arm64 probe', rows: [['a', 'b'], ['1', '2']] };
+          return { name: 'agents_use_tool', args: { [nameKey]: 'generate_file', ...(argKey ? { [argKey]: args } : args) } };
+        },
+      ];
+      if (step < plan.length && body.tools.some(t => t.function?.name === 'agents_find_tool')) {
+        const next = plan[step]();
+        const id = `arm64-find-${step + 1}`;
+        find.steps.push({ id, tool: next.name, args: next.args });
+        send({ tool_calls: [{ index: 0, id, type: 'function', function: { name: next.name, arguments: JSON.stringify(next.args) } }] }, 'tool_calls');
+        return;
+      }
+      send({ content: 'Discovery finished.' }); return;
     }
     if (phase === 'csv' && csv) {
       const result = body.messages.findLast(m => m.role === 'tool');
@@ -132,7 +164,15 @@ try {
   const second = await turn('explicit', explicit, 'Answer briefly.');
   report.bots.explicit = { toolScope: explicit.toolScope, turnSucceeded: second.terminal.turnSucceeded === true };
 
-  // 3. document_read on an uploaded CSV through the real upload, tool call and parser.
+  // 3. Discovery: find_tool for generate_file and document_read, then use_tool generate_file (default scope).
+  stage = 'find-tool';
+  const finder = await makeBot('arm64 find_tool', { computer: 'off', browser: false, mcpServers: [] });
+  const found = await turn('find', finder, 'Find the tools you would need for files.');
+  report.discovery = { turnSucceeded: found.terminal.turnSucceeded === true, schemas: find.schemas,
+    steps: find.steps.map(s => ({ tool: s.tool, args: s.args, result: s.result })),
+    toolRows: found.messages.filter(m => m.tool).map(m => ({ name: m.tool.name, ok: m.tool.ok, output: String(m.tool.output ?? '').slice(0, 1500) })) };
+
+  // 4. document_read on an uploaded CSV through the real upload, tool call and parser.
   stage = 'document-read-csv';
   const reader = await makeBot('arm64 document_read', { computer: 'off', browser: false, mcpServers: [], toolScope: { allow: ['mcp:agents:document_read'] } });
   const marker = `ARM64-CSV-${randomUUID()}`;
@@ -163,15 +203,24 @@ try {
   const c = report.checks;
   c.defaultTurnSucceeded = report.bots.default.turnSucceeded;
   c.explicitTurnSucceeded = report.bots.explicit.turnSucceeded;
-  c.documentReadListed = def.tools.includes('agents_document_read') && exp.tools.includes('agents_document_read');
+  c.documentReadListedWhenAllowed = exp.tools.includes('agents_document_read');
+  const [findGenerate, findDocument, useGenerate] = find.steps;
+  const mentions = (text, word) => String(text ?? '').includes(word);
+  c.findToolRan = Boolean(findGenerate?.result && findDocument?.result);
+  c.findToolFindsDocumentRead = mentions(findDocument?.result, 'document_read');
+  const useRow = found.messages.filter(m => m.tool?.name === 'agents_use_tool').at(-1);
+  report.discovery.useGenerateFile = { ok: useRow?.tool?.ok ?? null, result: String(useGenerate?.result ?? '').slice(0, 1500) };
   c.attachFileListed = exp.tools.includes('agents_attach_file');
   c.documentReadCsvWorks = report.documentReadCsv.calls === 1 && report.documentReadCsv.toolOk === true && report.documentReadCsv.parserResponse && report.documentReadCsv.turnSucceeded;
   if (variant === 'lite') {
     c.generateFileAbsentEverywhere = !anyGenerate;
+    c.findToolDoesNotFindGenerateFile = !mentions(findGenerate?.result, 'generate_file');
+    c.useToolCannotRunGenerateFile = useRow?.tool?.ok !== true && !/"ok"\s*:\s*true/.test(String(useGenerate?.result ?? ''));
     c.systemPromptNeverMentionsGenerateFile = !anyPromptGenerate;
   } else {
-    c.generateFileListedDefault = def.tools.includes('agents_generate_file');
-    c.generateFileListedExplicit = exp.tools.includes('agents_generate_file');
+    c.generateFileListedWhenAllowed = exp.tools.includes('agents_generate_file');
+    c.findToolFindsGenerateFile = mentions(findGenerate?.result, 'generate_file');
+    c.useToolRunsGenerateFile = useRow?.tool?.ok === true;
   }
   report.providerProblems = problems;
   c.noProviderProblems = problems.length === 0;
