@@ -83,9 +83,12 @@ const provider = createServer(async (req, res) => {
       send({ content: 'Discovery finished.' }); return;
     }
     if ((phase === 'csv' || phase === 'pdf') && csv) {
-      const result = body.messages.findLast(m => m.role === 'tool');
+      // A failed turn makes the server send the Chief bot an incident report in another conversation; that request is
+      // not this turn's (it neither carries this turn's call nor offers document_read), so answer it and move on.
+      const result = body.messages.findLast(m => m.role === 'tool' && m.tool_call_id === csv.callId);
+      const own = result || (tools.includes('agents_document_read') && !body.messages.some(m => m.role === 'tool'));
+      if (!own) { csv.unrelated = (csv.unrelated ?? 0) + 1; send({ content: 'Noted.' }); return; }
       if (result) {
-        assert.equal(result.tool_call_id, csv.callId);
         const output = String(result.content);
         csv.toolResult = output.slice(0, 600);
         csv.parserResponse = output.includes(csv.marker) && csv.values.every(v => output.includes(v));
@@ -208,7 +211,7 @@ try {
     csv = { marker: pdfMarker, values: ['17', '29', '493'], callId: 'arm64-read-pdf', calls: 0, reference: pdfSaved.path, refName: pdfSaved.path };
     const fourth = await turn('pdf', pdfReader, `Read this newly uploaded document using document_read.\n\n<attached-file path="${pdfSaved.path}" name="proof.pdf" />`);
     const pdfRow = fourth.messages.find(m => m.tool?.name === 'agents_document_read');
-    report.documentReadPdf = { calls: csv.calls, toolOk: pdfRow?.tool?.ok ?? null, parserResponse: csv.parserResponse === true,
+    report.documentReadPdf = { unrelatedRequests: csv.unrelated ?? 0, calls: csv.calls, toolOk: pdfRow?.tool?.ok ?? null, parserResponse: csv.parserResponse === true,
       turnSucceeded: fourth.terminal.turnSucceeded === true, toolResult: csv.toolResult,
       toolFailure: pdfRow?.tool?.ok === false ? String(pdfRow.tool.output).slice(0, 400) : undefined };
   }
