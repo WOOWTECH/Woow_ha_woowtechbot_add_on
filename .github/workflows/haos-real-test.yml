@@ -14,8 +14,10 @@ on:
     branches:
       - 'test/haos-real-20261228'
   workflow_dispatch:
+# One group per commit, so a fix for one job does not cancel the other jobs still running on the previous commit.
+# A commit message with [lite-only] or [amd64-only] runs just that part.
 concurrency:
-  group: haos-real-${{ github.ref }}
+  group: haos-real-${{ github.sha }}
   cancel-in-progress: true
 permissions:
   contents: read
@@ -28,6 +30,7 @@ env:
 jobs:
   build-amd64:
     name: build amd64 candidate (9d741ca)
+    if: ${{ !contains(github.event.head_commit.message, '[lite-only]') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     steps:
@@ -201,6 +204,7 @@ jobs:
 
   lite-aarch64:
     name: HAOS generic-aarch64 Lite
+    if: ${{ !contains(github.event.head_commit.message, '[amd64-only]') }}
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 90
     env:
@@ -214,6 +218,9 @@ jobs:
       HAOS_NEED_CORE: '0'
       HAOS_WAIT_MIN: '55'
     steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
       - name: Runner and KVM
         run: |
           uname -a; nproc; free -g; df -h / /mnt | tail -n 2
@@ -230,9 +237,6 @@ jobs:
         run: |
           sudo mkdir -p /mnt/haos /mnt/image && sudo chown "$(id -u)" /mnt/haos /mnt/image
           df -h / /mnt | tail -n 2
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-        with:
-          persist-credentials: false
       - name: Tools
         run: |
           set -euo pipefail
@@ -241,7 +245,7 @@ jobs:
           qemu-system-aarch64 --version | head -n 1
           pip install -q --break-system-packages pyyaml
       - name: Download HAOS aarch64 and check its sha256
-        run: bash scripts/haos-real/vm.sh fetch && cp /mnt/haos/image.json "$OUT/haos-image.json"
+        run: mkdir -p "$OUT" && bash scripts/haos-real/vm.sh fetch && cp /mnt/haos/image.json "$OUT/haos-image.json"
       - name: Start HAOS
         run: bash scripts/haos-real/vm.sh start && cp /mnt/haos/accel "$OUT/accelerator.txt"
       - name: Download and load the Lite candidate of run ${{ env.LITE_RUN }}
