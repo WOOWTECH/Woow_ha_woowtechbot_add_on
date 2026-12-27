@@ -38,6 +38,14 @@ commit b832de78c43c8d76e92d6f50fb1a8d33be364480.
   toolchain/locks/sources.json and toolchain/aarch64/locks/sources.json) and the executable's (pinned in the audited
   manifest and SHA256SUMS, unchanged) are checked before the bundle is built, so the image carries the same
   executable as 0.1.7; the replaced GitHub file is not used.
+  The phone card of Add a device names upstream's phone app: "Scan a code with the MausBot phone app", made by the
+  upstream open-source project (never "the woowtechbot phone app"); the brand scan stops a build with another
+  such sentence that is not on the list of upstream app keys. These two sentences show in English in the 18
+  languages other than English, Simplified and Traditional Chinese for now. The remaining 143 Traditional Chinese
+  strings (devices, customers, skill scan warnings and a few more) are translated, so every interface string has
+  one. Where the host has no file renderer, generate_file is left out of the bots' tool list: both full images
+  have one and behave as before, while the aarch64 Lite image, which listed the tool and answered 503 to it, no
+  longer lists it.
   The file delivery smoke now recognises every incident report the server sends to the Chief bot after the expected
   missing-file refusal (from the harness itself or relayed by a bot), so it no longer depends on the Chief's turn
   stopping early for another reason; a self-test of that filter runs in scripts/check.sh.
