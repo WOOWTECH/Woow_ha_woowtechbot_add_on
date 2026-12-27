@@ -54,6 +54,16 @@ commit b832de78c43c8d76e92d6f50fb1a8d33be364480.
   The file delivery smoke now recognises every incident report the server sends to the Chief bot after the expected
   missing-file refusal (from the harness itself or relayed by a bot), so it no longer depends on the Chief's turn
   stopping early for another reason; a self-test of that filter runs in scripts/check.sh.
+  A slow start no longer stops the add-on (present since the protected Odoo connections were added, so also in
+  0.1.7). The launcher used to give the server 60 seconds to answer the protected Odoo MCP sync and then exit with
+  code 1, even with no Odoo connection turned on; on a slow machine (seen twice on an emulated aarch64 Home
+  Assistant OS, possible on a Raspberry Pi's first start) the Supervisor then marked the add-on as failed. Now, with
+  no connection turned on, startup does not wait at all (an entry left from an earlier setting is still removed in
+  the background); with connections turned on and the server not ready after 60 seconds, the launcher logs a warning,
+  keeps the MCP connections the server already has and retries in the background (5, 10, 20, 40 and 80 seconds, then
+  every 160 seconds, eight retries, about 15 minutes) before giving up until the next start, without stopping. A
+  real problem still stops the start as before: an invalid WOOWTECHBOT_MANAGED_MCP_JSON, a name conflict with an MCP
+  server the add-on does not manage, or a change the server refuses.
 
 - 0.1.7: the base moves from OpenMausBot v0.1.169 to v0.1.207, so everything upstream changed in between reaches the
   add-on. Update only after taking a Home Assistant backup: the first start of this version converts the data folder
