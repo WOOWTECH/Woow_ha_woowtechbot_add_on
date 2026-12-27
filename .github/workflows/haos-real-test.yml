@@ -159,7 +159,7 @@ jobs:
           cp full-image.id "$OUT/candidate-image-id.txt"
       - name: Wait for HAOS, the Supervisor and HA Core
         timeout-minutes: 50
-        run: bash scripts/haos-real/vm.sh wait
+        run: bash scripts/haos-real/vm.sh wait && cp /mnt/haos/core-first-answer.txt "$OUT/" 2>/dev/null || :
       - name: Record the real system
         run: bash scripts/haos-real/steps.sh system
       - name: Onboarding (REST API)

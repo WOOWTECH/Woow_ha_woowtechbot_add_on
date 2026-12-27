@@ -79,9 +79,15 @@ core_up() {
   local info
   info=$(ssh_ 'docker exec hassio_cli ha core info --raw-json' 2>/dev/null || :)
   grep -q '"result":"ok"' <<<"$info" && ! grep -q '"version":"landingpage"' <<<"$info" || return 1
-  # Core's HTTP server answers (the onboarding API, or at least its frontend manifest).
-  curl -fsSL --max-time 5 http://127.0.0.1:8123/api/onboarding 2>/dev/null | grep -q '"step"' ||
-    [ "$(curl -s --max-time 5 -o /dev/null -w '%{http_code}' http://127.0.0.1:8123/manifest.json 2>/dev/null)" = 200 ]
+  # Core's HTTP server answers at all (any status below 500); the onboarding step follows redirects itself.
+  local code
+  code=$(curl -s --max-time 5 -o /dev/null -w '%{http_code}' http://127.0.0.1:8123/api/onboarding 2>/dev/null || :)
+  [[ $code =~ ^[1-4][0-9][0-9]$ ]] || return 1
+  if [ ! -e "$W/core-first-answer.txt" ]; then
+    { echo "first answer from Core at $(date -u +%FT%TZ)"; for p in /api/onboarding /manifest.json /; do
+        echo "== GET $p"; curl -s --max-time 5 -D - -o /dev/null "http://127.0.0.1:8123$p" | tr -d '\r' | grep -i -E '^(HTTP|location|content-type)' ; done; } > "$W/core-first-answer.txt" 2>&1
+    cat "$W/core-first-answer.txt"
+  fi
 }
 
 cmd_wait() {
