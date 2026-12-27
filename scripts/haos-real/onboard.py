@@ -13,7 +13,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-ORIGIN = 'http://127.0.0.1:8123'
+ORIGIN = os.environ.get('HA_API_ORIGIN', 'http://127.0.0.1:8123')
 CLIENT_ID = ORIGIN + '/'
 creds_path, out_path = sys.argv[1], sys.argv[2]
 

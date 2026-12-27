@@ -90,7 +90,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        flow: [fresh, upgrade]
+        # [fresh-only] / [upgrade-only] in the commit message run one flow.
+        flow: ${{ fromJSON(contains(github.event.head_commit.message, '[fresh-only]') && '["fresh"]' || (contains(github.event.head_commit.message, '[upgrade-only]') && '["upgrade"]' || '["fresh","upgrade"]')) }}
     env:
       OUT: ${{ github.workspace }}/haos-real/${{ matrix.flow }}
       IMAGE: woowtechbot-candidate:0.1.8
@@ -161,13 +162,13 @@ jobs:
         timeout-minutes: 50
         run: |
           status=0; bash scripts/haos-real/vm.sh wait || status=$?
-          cp /mnt/haos/core-first-answer.txt "$OUT/" 2>/dev/null || :
+          cp /mnt/haos/core-first-answer.txt /mnt/haos/ha-origin "$OUT/" 2>/dev/null || :
           exit $status
       - name: Record the real system
         run: bash scripts/haos-real/steps.sh system
       - name: Onboarding (REST API)
         if: matrix.flow == 'fresh'
-        run: python3 -I scripts/haos-real/onboard.py "$HA_CREDS" "$OUT/onboarding.json"
+        run: bash scripts/haos-real/steps.sh onboard
       - name: Install 0.1.8 through the Supervisor
         if: matrix.flow == 'fresh'
         timeout-minutes: 30

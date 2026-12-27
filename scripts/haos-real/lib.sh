@@ -11,7 +11,10 @@ SLUG=local_woowtechbot
 HDIR=/mnt/data/haos-real
 # The origin the browser uses and the add-on reaches HA Core at (it checks HA tokens at <ingress_origin>/api/websocket).
 # Inside HAOS, 'homeassistant' resolves to Core; on the runner Chromium maps it to the forwarded 127.0.0.1:8123.
-ORIGIN=http://homeassistant:8123
+# The port is the one Core really answers on (vm.sh wait records it; Core 2026.12 redirects 8123 to 80).
+HA_PORT=$(python3 -c 'import sys, urllib.parse as u; print(u.urlsplit(open(sys.argv[1]).read().strip()).port or "")' "${HAOS_WORK:-/mnt/haos}/ha-origin" 2>/dev/null || echo 8123)
+ORIGIN=http://homeassistant${HA_PORT:+:$HA_PORT}
+export HA_ORIGIN=$ORIGIN HA_API_ORIGIN=http://127.0.0.1${HA_PORT:+:$HA_PORT}
 log() { printf '[%(%H:%M:%S)T] %s\n' -1 "$*"; }
 hs() { bash "$VM" ssh "$@"; }
 # Supervisor 2026.12 renamed add-ons to apps: /data/apps/{local,data} and containers app_<slug> (older: addons, addon_<slug>).

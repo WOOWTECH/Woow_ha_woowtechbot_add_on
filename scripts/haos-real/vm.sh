@@ -64,10 +64,12 @@ cmd_start() {
     else qemu=(qemu-system-aarch64 -machine virt -accel tcg,thread=multi -cpu max,pauth-impdef=on); fi
     firmware=(-drive if=pflash,format=raw,readonly=on,file=/usr/share/AAVMF/AAVMF_CODE.fd -drive if=pflash,format=raw,file="$W/vars.fd")
   fi
+  # Core 2026.12 on HAOS answers port 8123 with a 307 to port 80, so the runner forwards 80 as well.
+  sudo sysctl -q -w net.ipv4.ip_unprivileged_port_start=80 || :
   "${qemu[@]}" -name haos -smp "$cpus" -m "$mem" "${firmware[@]}" \
     -drive file="$DISK",if=virtio,format="$FMT",cache=unsafe,discard=unmap \
     -device qemu-xhci -drive if=none,id=cfg,format=raw,file="$W/config.img" -device usb-storage,drive=cfg \
-    -netdev user,id=n0,hostfwd=tcp:127.0.0.1:8123-:8123,hostfwd=tcp:127.0.0.1:22222-:22222 -device virtio-net-pci,netdev=n0 \
+    -netdev user,id=n0,hostfwd=tcp:127.0.0.1:8123-:8123,hostfwd=tcp:127.0.0.1:80-:80,hostfwd=tcp:127.0.0.1:22222-:22222 -device virtio-net-pci,netdev=n0 \
     -device virtio-rng-pci \
     -chardev socket,id=s0,path="$W/serial.sock",server=on,wait=off,logfile="$W/serial.log" -serial chardev:s0 \
     -display none -daemonize -pidfile "$W/qemu.pid"
@@ -79,15 +81,19 @@ core_up() {
   local info
   info=$(ssh_ 'docker exec hassio_cli ha core info --raw-json' 2>/dev/null || :)
   grep -q '"result":"ok"' <<<"$info" && ! grep -q '"version":"landingpage"' <<<"$info" || return 1
-  # Core's HTTP server answers at all (any status below 500); the onboarding step follows redirects itself.
-  local code
-  code=$(curl -s --max-time 5 -o /dev/null -w '%{http_code}' http://127.0.0.1:8123/api/onboarding 2>/dev/null || :)
-  [[ $code =~ ^[1-4][0-9][0-9]$ ]] || return 1
-  if [ ! -e "$W/core-first-answer.txt" ]; then
-    { echo "first answer from Core at $(date -u +%FT%TZ)"; for p in /api/onboarding /manifest.json /; do
-        echo "== GET $p"; curl -s --max-time 5 -D - -o /dev/null "http://127.0.0.1:8123$p" | tr -d '\r' | grep -i -E '^(HTTP|location|content-type)' ; done; } > "$W/core-first-answer.txt" 2>&1
+  # Core's HTTP server answers the onboarding API (following redirects); the origin it ends at is kept in $W/ha-origin.
+  local answer code url
+  answer=$(curl -s -L --max-redirs 3 --max-time 8 -o /dev/null -w '%{http_code} %{url_effective}' http://127.0.0.1:8123/api/onboarding 2>/dev/null || :)
+  code=${answer%% *}; url=${answer#* }
+  if [ ! -e "$W/core-first-answer.txt" ] && [[ $code =~ ^[1-5][0-9][0-9]$ && $code != 000 ]]; then
+    { echo "first answer from Core at $(date -u +%FT%TZ): $code at $url"; for p in /api/onboarding /manifest.json /; do
+        echo "== GET :8123$p"; curl -s --max-time 5 -D - -o /dev/null "http://127.0.0.1:8123$p" | tr -d '\r' | grep -i -E '^(HTTP|location|content-type|server)' ; done
+      echo "== GET :80/api/onboarding"; curl -s --max-time 5 -D - -o /dev/null http://127.0.0.1/api/onboarding | tr -d '\r' | grep -i -E '^(HTTP|location|content-type|server)'; } > "$W/core-first-answer.txt" 2>&1
     cat "$W/core-first-answer.txt"
   fi
+  [ "$code" = 200 ] || return 1
+  python3 -c 'import sys, urllib.parse as u; p = u.urlsplit(sys.argv[1]); print(f"{p.scheme}://{p.netloc}")' "$url" > "$W/ha-origin"
+  log "Core answers the onboarding API at $(cat "$W/ha-origin")"
 }
 
 cmd_wait() {

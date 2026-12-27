@@ -64,6 +64,10 @@ case $step in
     jq -c '{os: .os.version, board: .os.board, supervisor: .supervisor.version, core: .core.version, docker: .info.docker}' "$OUT/system.json"
     ;;
 
+  onboard)
+    python3 -I "$HERE/onboard.py" "$HA_CREDS" "$OUT/onboarding.json"
+    ;;
+
   install)
     install_current
     sup_ok GET /store/addons/$SLUG | jq '.data | {slug, version, installed, available, arch, repository, stage}' | tee "$OUT/store-addon.json"
