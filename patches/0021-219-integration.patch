@@ -882,7 +882,7 @@ index 99b7c861f370c6626322172f3bfec5fee965edb1..d2d4af313e231d7e27bc416badeead3b
  
  /** `none`: answer as if no Range header (absent, malformed, non-bytes, multi-range); `unsatisfiable`: a start at or past EOF, answered 416. */
 diff --git a/server/bot-box/env.test.ts b/server/bot-box/env.test.ts
-index 635100317b4231f913b709ac654f717bf6365aa3..9f9ad0d3d2e5e711920848793129932153acf112 100644
+index 3d4e4ec39740992ef3d1988ce3068b10356e3fe1..2e8565aaa2f1b7bc07170abc8b16855c70ccdc2a 100644
 --- a/server/bot-box/env.test.ts
 +++ b/server/bot-box/env.test.ts
 @@ -58,13 +58,14 @@ const SERVER_ONLY_OMB: ReadonlySet<string> = new Set([
@@ -4259,7 +4259,7 @@ index 0000000000000000000000000000000000000000..886fe32235a37c6f5bef4f2934e9eb1b
 +  });
 +});
 diff --git a/server/routes/update-check.ts b/server/routes/update-check.ts
-index 9f6d3a1c4eae3dea9b899f0c83381b2b033b05ea..9da846822ea2d6336f2d208f6c34778d044e943a 100644
+index 9f6d3a1c4eae3dea9b899f0c83381b2b033b05ea..95b2e8f392f72830e1e0345a53ae9e3c112fde72 100644
 --- a/server/routes/update-check.ts
 +++ b/server/routes/update-check.ts
 @@ -9,6 +9,7 @@ import type { IncomingMessage } from "node:http";
@@ -4270,6 +4270,15 @@ index 9f6d3a1c4eae3dea9b899f0c83381b2b033b05ea..9da846822ea2d6336f2d208f6c34778d
  import { SERVER_ROOT } from "../proxy-paths.ts";
  import type { CliUpdatesAnswer } from "../../shared/cli-update.ts";
  import type { CliUpdates } from "../cli-updates.ts";
+@@ -16,7 +17,7 @@ import type { EngineUpdateRow } from "../engine-updates.ts";
+ import type { RequestAuth } from "../request-auth.ts";
+ import type { RestartBy, RestartHold } from "../restart-hold.ts";
+ import { createServerUpdater, SERVER_UPDATE_DIR, SERVER_UPDATE_DIR_ENV, type ServerUpdater } from "../server-update.ts";
+-import { createUpdateChecker, installKind, updateChannel, type UpdateCheck } from "../update-check.ts";
++import { createUpdateChecker, installKind, updateChannel, updateLookupOff, type UpdateCheck } from "../update-check.ts";
+ import { PASS, type RouteHandler } from "./table.ts";
+ 
+ export interface UpdateCheckRouteDeps {
 @@ -111,10 +112,16 @@ export function createUpdateCheckRoutes(deps: UpdateCheckRouteDeps): RouteHandle
    };
  }
@@ -4284,7 +4293,7 @@ index 9f6d3a1c4eae3dea9b899f0c83381b2b033b05ea..9da846822ea2d6336f2d208f6c34778d
  export function serverUpdateChecker(where: { desktopManaged: boolean; managed: boolean }): () => Promise<UpdateCheck> {
 -  const check = createUpdateChecker({ current: serverVersion(), install: installKind({ ...where, serverRoot: SERVER_ROOT }), serverRoot: SERVER_ROOT, channel: updateChannel() });
 +  const managed = where.managed || platformUpdated(where.desktopManaged);
-+  const check = createUpdateChecker({ current: serverVersion(), install: installKind({ ...where, managed, serverRoot: SERVER_ROOT }), serverRoot: SERVER_ROOT, channel: updateChannel() });
++  const check = createUpdateChecker({ current: serverVersion(), install: installKind({ ...where, managed, serverRoot: SERVER_ROOT }), serverRoot: SERVER_ROOT, channel: updateChannel(), off: updateLookupOff() });
    return () => check({ fresh: true });
  }
  
@@ -4296,7 +4305,8 @@ index 9f6d3a1c4eae3dea9b899f0c83381b2b033b05ea..9da846822ea2d6336f2d208f6c34778d
 +  const platform = platformUpdated(where.desktopManaged), managed = where.managed || platform;
 +  const install = installKind({ ...where, managed, serverRoot: SERVER_ROOT });
    const channel = updateChannel();
-   const check = createUpdateChecker({ current: serverVersion(), install, serverRoot: SERVER_ROOT, channel });
+-  const check = createUpdateChecker({ current: serverVersion(), install, serverRoot: SERVER_ROOT, channel });
++  const check = createUpdateChecker({ current: serverVersion(), install, serverRoot: SERVER_ROOT, channel, off: updateLookupOff() });
    const dir = process.env[SERVER_UPDATE_DIR_ENV]?.trim() || (install === "docker" ? SERVER_UPDATE_DIR : undefined);
    const server = createServerUpdater({ dir, dataDir: where.dataDir, install, serverRoot: SERVER_ROOT, version: serverVersion(), check, activeTurns: where.activeTurns, followsStable: channel === "stable" });
 -  const engines = where.engines ? { ...where.engines, activeTurns: where.activeTurns, desktopManaged: where.desktopManaged } : undefined;
@@ -5161,6 +5171,72 @@ index 3e49315df06d3e3d42d0f1aba5c1b4d9403d7597..356356bd0ec0c9aaa001be2cfb14a37c
      const flag = this.current();
      return flag.rowsOff.includes("*") || flag.rowsOff.includes(version);
    }
+diff --git a/server/update-check.test.ts b/server/update-check.test.ts
+index 27ddbd08a9945830959b3230baf1ba256a79648c..7c12cd60b2b656704a443d177642279ae84d597f 100644
+--- a/server/update-check.test.ts
++++ b/server/update-check.test.ts
+@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
+ import { join, sep } from "node:path";
+ import { describe, expect, it, vi } from "vitest";
+ 
+-import { createUpdateChecker, installKind, isNewerVersion, LATEST_RELEASE_URL, STABLE_CHANNEL_URL, updateChannel, updateCommand } from "./update-check.ts";
++import { createUpdateChecker, installKind, isNewerVersion, LATEST_RELEASE_URL, STABLE_CHANNEL_URL, updateChannel, updateCommand, updateLookupOff } from "./update-check.ts";
+ 
+ const release = (tag: string) =>
+   ({ ok: true, status: 200, json: async () => ({ tag_name: tag, html_url: `https://github.com/milind-soni/OpenMausBot/releases/tag/${tag}` }) }) as Response;
+@@ -138,6 +138,17 @@ describe("server update check", () => {
+     expect(updateChannel({ OMB_UPDATE_CHANNEL: "latest" })).toBe("stable");
+   });
+ 
++  it("asks neither upstream's channel nor its releases when OMB_UPDATE_CHANNEL is off, whatever the install", async () => {
++    for (const install of ["docker", "npm", "git", "podman", "unknown"] as const) {
++      const fetch = github("v0.1.95", "0.1.93");
++      expect(await createUpdateChecker({ current: "0.1.92", install, off: true, fetch })({ fresh: true })).toMatchObject({ current: "0.1.92", install, available: false });
++      expect(fetch).not.toHaveBeenCalled();
++    }
++    expect(updateLookupOff({ OMB_UPDATE_CHANNEL: " Off " })).toBe(true);
++    for (const value of [undefined, "", "stable", "newest", "0"]) expect(updateLookupOff({ OMB_UPDATE_CHANNEL: value })).toBe(false);
++    expect(updateChannel({ OMB_UPDATE_CHANNEL: "off" })).toBe("stable");
++  });
++
+   it("does not take a broken channel record for a version, or fall back past it", async () => {
+     const fetch = vi.fn(async () => ({ ok: true, status: 200, json: async () => ({ version: "0.1.93-rc.1" }) }) as Response);
+     await expect(createUpdateChecker({ current: "0.1.92", install: "docker", fetch })()).rejects.toThrow("The stable channel named no version");
+diff --git a/server/update-check.ts b/server/update-check.ts
+index 36f694ae69cc25b0b9f0037f20eb2c2b316d5e6e..d77e0ed22bea34ea0c5376c7cdb2b1b531d3479c 100644
+--- a/server/update-check.ts
++++ b/server/update-check.ts
+@@ -34,6 +34,12 @@ export function updateChannel(env: NodeJS.ProcessEnv = process.env): UpdateChann
+   return env.OMB_UPDATE_CHANNEL?.trim().toLowerCase() === "newest" ? "newest" : "stable";
+ }
+ 
++/** OMB_UPDATE_CHANNEL=off: an edition that ships its own updates (the woowtechbot desktop app follows its own repository)
++ * never asks upstream's channel or releases about a newer server, whatever the install looks like. */
++export function updateLookupOff(env: NodeJS.ProcessEnv = process.env): boolean {
++  return env.OMB_UPDATE_CHANNEL?.trim().toLowerCase() === "off";
++}
++
+ function npmInstallScope(serverRoot: string | undefined, platform: NodeJS.Platform = process.platform): string {
+   if (!serverRoot || (platform !== "linux" && platform !== "darwin")) return "-g";
+   const packageDir = dirname(serverRoot);
+@@ -181,6 +187,8 @@ export function createUpdateChecker(options: {
+   install: InstallKind;
+   serverRoot?: string;
+   channel?: UpdateChannel;
++  /** No lookup at all (updateLookupOff): the answer is always this install's own version, with nothing newer. */
++  off?: boolean;
+   fetch?: typeof fetch;
+   now?: () => number;
+ }) {
+@@ -239,7 +247,7 @@ export function createUpdateChecker(options: {
+ 
+   /** `fresh`: someone pressed Check for updates, so an answer from up to an hour ago is not good enough. */
+   return async function check({ fresh = false }: { fresh?: boolean } = {}): Promise<UpdateCheck> {
+-    if (options.install === "desktop" || options.install === "managed") return base();
++    if (options.install === "desktop" || options.install === "managed" || options.off) return base();
+     if (cached && now() - cached.at < (fresh ? FRESH_MS : CACHE_MS)) return cached.result;
+     if (fresh && failed && now() - failed.at < FRESH_MS) throw failed.error;
+     inflight ??= (async () => {
 diff --git a/server/woowtech-android-push.e2e.test.ts b/server/woowtech-android-push.e2e.test.ts
 new file mode 100644
 index 0000000000000000000000000000000000000000..06c574768c4d91a08a16174a227aa8a51b9a65ef
@@ -8425,11 +8501,11 @@ index 0000000000000000000000000000000000000000..c3c8e4c9470d38dadc8ea0afc3eb8ed9
 +  });
 +});
 diff --git a/src/components/RailFoot.tsx b/src/components/RailFoot.tsx
-index 9c21079421d1d5fd7860805204d3e22c03fe6573..e6a705e777cca146da48259068afe55614b6509c 100644
+index 9f17e35e6f1df474be7cc6cdbf931ce398e354af..61793a307b203159791f02eecb2918390bdcbba7 100644
 --- a/src/components/RailFoot.tsx
 +++ b/src/components/RailFoot.tsx
 @@ -4,6 +4,7 @@ import { CreditCard, LifeBuoy, Megaphone, UsersRound } from "lucide-react";
- import { FEEDBACK_URL, HELP_CENTER_URL, RELEASES_URL, openExternalLink } from "@/lib/app-links";
+ import { HELP_CENTER_URL, openExternalLink } from "@/lib/app-links";
  import { cn } from "@/lib/cn";
  import { t } from "@/lib/i18n";
 +import { promotionsOff } from "@/lib/promotions";
@@ -8587,18 +8663,18 @@ index 0000000000000000000000000000000000000000..510482c7c7cedb14f254ec4743b3c812
 +  });
 +});
 diff --git a/src/components/SidebarProfileMenu.tsx b/src/components/SidebarProfileMenu.tsx
-index c47c3145db3295fcbb23a736aad8fd18c35ed177..a9927ac64b905d2431d862ed852f05152da71577 100644
+index 52b0f23955eff238f561e4c79122b539676cc880..a8d647163ee6139e128d3096762261ed7f9b023b 100644
 --- a/src/components/SidebarProfileMenu.tsx
 +++ b/src/components/SidebarProfileMenu.tsx
 @@ -54,6 +54,7 @@ import { sameFields, useStoreDispatch, useStoreSelector } from "@/state/store-se
  import { serverCheckPhase, serverUpdateRow, type ServerUpdateCheck, type ServerUpdatePhase } from "@/lib/server-update";
  import { updaterMessage, useUpdaterState, type UpdaterState } from "@/lib/updater";
- import { productName } from "../lib/brand";
+ import { productLinks, productName } from "../lib/brand";
 +import { promotionsOff } from "@/lib/promotions";
  import { cloudColor } from "@/lib/cloud-look";
  import { cn } from "@/lib/cn";
  import { includedUsePercent } from "@/lib/usage-meter";
-@@ -675,7 +676,7 @@ export function SidebarProfileMenu({ iconOnly = false, rail = false, circle = fa
+@@ -684,7 +685,7 @@ export function SidebarProfileMenu({ iconOnly = false, rail = false, circle = fa
      } } : {}),
      onSettings: () => openSettings("overview"),
      ...help.actions,
@@ -10853,10 +10929,10 @@ index 9bd9e6a7ed036dcfb3121a512cf5ff60e6deeec5..5d71b1ed6d4c54aefd0bc1c3ff1ed4a7
  type ForkEffect = Extract<Action, { type: "forkMessage" | "openForkPanel" }>;
 diff --git a/src/state/leaf-follow.test.ts b/src/state/leaf-follow.test.ts
 new file mode 100644
-index 0000000000000000000000000000000000000000..866ac944448252bdf650cd062057f9810ed13219
+index 0000000000000000000000000000000000000000..e62fc30f50428586a6735a4b218ba13c29e2b3f0
 --- /dev/null
 +++ b/src/state/leaf-follow.test.ts
-@@ -0,0 +1,107 @@
+@@ -0,0 +1,121 @@
 +// @vitest-environment happy-dom
 +import { describe, expect, it } from "vitest";
 +import { answerOverHeldRows, followLeaf, framesOverAnswer, leafAfterRow } from "./leaf-follow";
@@ -10954,6 +11030,20 @@ index 0000000000000000000000000000000000000000..866ac944448252bdf650cd062057f981
 +    expect(framesOverAnswer(frames, bot([row("a", null, 1)]), undefined)).toEqual(frames);
 +  });
 +
++  it("keeps a thread frame that a repeat of an earlier row follows", () => {
++    const b = row("b", "a", 2), c = row("c", "b", 3);
++    const frames = [added(b), thread("b"), added(c), thread("a"), added(c)];
++    const answer = bot([row("a", null, 1), b, c]);
++    expect(framesOverAnswer(frames, answer, undefined)).toEqual([frames[0], frames[2], frames[3], frames[4]]);
++    expect(framesOverAnswer(frames.slice(0, 3), answer, undefined)).toEqual([frames[0], frames[2]]);
++  });
++
++  it("does not count a patch of a row as its arrival", () => {
++    const b = row("b", "a", 2);
++    const frames = [{ type: "messagePatched", threadId: "t", message: b } as const, thread("a"), added(b)];
++    expect(framesOverAnswer(frames, bot([row("a", null, 1), b]), undefined)).toEqual([frames[0], frames[2]]);
++  });
++
 +  it("leaves out every thread frame when the answer ends in a row the open conversation does not have yet", () => {
 +    const frames = [thread("a"), patched];
 +    const answer = bot([row("a", null, 1), row("b", "a", 2)]);
@@ -10966,10 +11056,10 @@ index 0000000000000000000000000000000000000000..866ac944448252bdf650cd062057f981
 +});
 diff --git a/src/state/leaf-follow.ts b/src/state/leaf-follow.ts
 new file mode 100644
-index 0000000000000000000000000000000000000000..4fa46806fd5336bdfdab6fdb9c391b6f3060d073
+index 0000000000000000000000000000000000000000..d2f622d28cf55c397a7bc9dfeaeef1d539c3800b
 --- /dev/null
 +++ b/src/state/leaf-follow.ts
-@@ -0,0 +1,78 @@
+@@ -0,0 +1,88 @@
 +import { leafAfterOptimisticRollback, optimisticMessageId } from "./optimistic-send";
 +import type { Action, AppState, Bot, Message } from "./store";
 +
@@ -11045,7 +11135,17 @@ index 0000000000000000000000000000000000000000..4fa46806fd5336bdfdab6fdb9c391b6f
 +  const ids = new Set(rows.map((message) => message.id));
 +  const newest = rows.at(-1)?.id;
 +  const ahead = newest !== undefined && held?.threadId === answer.threadId && !held.awaitingThreadSnapshot && !held.messages.some((message) => message.id === newest);
-+  const covered = ahead ? frames.length : frames.findLastIndex((frame) => frame.type === "messageAdded" && ids.has(frame.message.id));
++  // A row that arrives again after a thread frame (the server repeats it) is no newer than that frame: only the first
++  // arrival of a row the answer has says the frames before it are in the answer. A patch is no arrival.
++  let covered = ahead ? frames.length : -1;
++  if (!ahead) {
++    const arrived = new Set<string>();
++    frames.forEach((frame, index) => {
++      if (frame.type !== "messageAdded" || arrived.has(frame.message.id)) return;
++      arrived.add(frame.message.id);
++      if (ids.has(frame.message.id)) covered = index;
++    });
++  }
 +  return frames.filter((frame, index) => index > covered || frame.type !== "threadActive");
 +}
 diff --git a/src/state/live-transcript-ordering.test.ts b/src/state/live-transcript-ordering.test.ts

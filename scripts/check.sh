@@ -75,6 +75,7 @@ python3 -B scripts/test-commercial30-harness.py
 bash -n scripts/build.sh
 bash -n scripts/verify-image.sh
 node --check scripts/file-delivery-smoke.mjs
+FILE_DELIVERY_SELF_TEST=1 node --input-type=module < scripts/file-delivery-smoke.mjs
 python3 -m py_compile scripts/file-generation-smoke.py
 bash -n scripts/test-candidate-browser.sh
 bash -n scripts/test-candidate-lifecycle.sh

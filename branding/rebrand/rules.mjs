@@ -49,7 +49,7 @@ export const UPSTREAM_APP_KEYS = new Set([
   "phone.pair.needsSignIn", "phone.pair.needsSignInLine", "remote.diagnosis.step.account", "remote.diagnosis.account.unreachable",
   "remote.diagnosis.account.busy", "devices.route.httpsDetail", "devices.route.httpsAccount", "devices.reach.https",
   "remote.notice.https", "settings.account.mausbot", "settings.account.signInTitle", "settings.account.signOut",
-  "settings.scope.account", "settings.account.emails", "settings.account.getUpdates",
+  "settings.account.emails", "settings.account.getUpdates",
 ]);
 
 /** A catalog string that is only upstream's product name: no language translates it, so every language gets this text. */

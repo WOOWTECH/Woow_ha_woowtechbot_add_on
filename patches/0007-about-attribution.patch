@@ -33,11 +33,70 @@ index 0000000000000000000000000000000000000000..4feb5a685e800f72b1d322e3beadfcb1
 +  expect(f.APP_REPOSITORY).toBe("https://github.com/milind-soni/OpenMausBot");
 +  expect(f.LICENSE_URL).toBe("https://github.com/milind-soni/OpenMausBot/blob/main/LICENSE");
 +});
+diff --git a/src/components/AboutDialog.product-links.test.ts b/src/components/AboutDialog.product-links.test.ts
+new file mode 100644
+index 0000000000000000000000000000000000000000..b80f3a5946ae9dd4472d2c866f70f47c66363cce
+--- /dev/null
++++ b/src/components/AboutDialog.product-links.test.ts
+@@ -0,0 +1,31 @@
++import { createElement } from "react";
++import { renderToStaticMarkup } from "react-dom/server";
++import { afterEach, expect, it, vi } from "vitest";
++
++async function fixture() {
++  const location = { pathname: "/", origin: "https://bots.example.test", host: "bots.example.test", protocol: "https:" };
++  vi.stubGlobal("location", location);
++  vi.stubGlobal("window", { location });
++  const [{ applyBrand, DEFAULT_BRAND }, { setLocale }, { AboutDialog }] = await Promise.all([import("@/lib/brand"), import("@/lib/i18n"), import("./AboutDialog")]);
++  setLocale("zh-tw");
++  return { applyBrand, DEFAULT_BRAND, about: () => renderToStaticMarkup(createElement(AboutDialog, { open: true, onClose: () => {} })) };
++}
++
++afterEach(async () => {
++  const [{ applyBrand, DEFAULT_BRAND }, { setLocale }] = await Promise.all([import("@/lib/brand"), import("@/lib/i18n")]);
++  applyBrand({ brand: DEFAULT_BRAND, source: "default", file: "" });
++  setLocale("en");
++  vi.unstubAllGlobals();
++});
++
++it("offers the edition's own releases and feedback beside upstream's GitHub, docs and licence, and hides both without a repository", async () => {
++  const f = await fixture();
++  f.applyBrand({ brand: f.DEFAULT_BRAND, source: "default", file: "", repository: "https://github.com/WOOWTECH/Woow_desktop_woowtechbot" });
++  const linked = f.about();
++  for (const label of ["GitHub", "文件", "版本發布", "傳送意見回饋", "授權"]) expect(linked).toContain(`>${label}</button>`);
++  expect(linked).toContain("以 OpenMausBot 開放原始碼專案為基礎打造（Apache License 2.0）");
++  f.applyBrand({ brand: f.DEFAULT_BRAND, source: "default", file: "" });
++  const plain = f.about();
++  for (const label of ["GitHub", "文件", "授權"]) expect(plain).toContain(`>${label}</button>`);
++  for (const label of ["版本發布", "傳送意見回饋"]) expect(plain).not.toContain(`>${label}</button>`);
++});
 diff --git a/src/components/AboutDialog.tsx b/src/components/AboutDialog.tsx
-index 3a6c8cb6671d4de490002b5650ba68d883c7342c..07e6a4699f87ef507a705bf0237eb463d5f15d65 100644
+index 3a6c8cb6671d4de490002b5650ba68d883c7342c..4e57ff7df5cd212941436de42179fcffcedd6515 100644
 --- a/src/components/AboutDialog.tsx
 +++ b/src/components/AboutDialog.tsx
-@@ -66,7 +66,7 @@ export function AboutDialog({ open, onClose }: { open: boolean; onClose: () => v
+@@ -5,12 +5,11 @@ import {
+   APP_REPOSITORY,
+   DOCS_URL,
+   LICENSE_URL,
+-  RELEASES_URL,
+   appVersion,
+   openExternalLink,
+   platformLabel,
+ } from "@/lib/app-links";
+-import { productName } from "@/lib/brand";
++import { productLinks, productName } from "@/lib/brand";
+ import { t } from "@/lib/i18n";
+ import { useOtherServerName } from "@/lib/other-server";
+ 
+@@ -46,6 +45,7 @@ export function AboutDialog({ open, onClose }: { open: boolean; onClose: () => v
+ 
+   if (!open) return null;
+ 
++  const { releases, feedback } = productLinks();
+   const [version, connected] = aboutVersionLines({ app: window.ogb?.app, bundle: appVersion(), platform: platformLabel(window.ogb?.platform), server });
+ 
+   return (
+@@ -66,12 +66,13 @@ export function AboutDialog({ open, onClose }: { open: boolean; onClose: () => v
          <p className="mt-1 text-[13px] text-ink-secondary">{version}</p>
          {connected && <p className="mt-0.5 text-[13px] text-ink-secondary">{connected}</p>}
          <p className="mt-3 text-[13px] leading-relaxed text-ink-secondary">
@@ -46,6 +105,13 @@ index 3a6c8cb6671d4de490002b5650ba68d883c7342c..07e6a4699f87ef507a705bf0237eb463
          </p>
          <div className="mt-4 flex flex-wrap justify-center gap-x-4 gap-y-1.5 text-[13px]">
            <AboutLink href={APP_REPOSITORY} label="GitHub" />
+           <AboutLink href={DOCS_URL} label={t("about.docs")} />
+-          <AboutLink href={RELEASES_URL} label={t("about.releases")} />
++          {releases && <AboutLink href={releases} label={t("about.releases")} />}
++          {feedback && <AboutLink href={feedback} label={t("sidebar.menu.feedback")} />}
+           <AboutLink href={LICENSE_URL} label={t("about.license")} />
+         </div>
+         <button
 diff --git a/src/locales/en.json b/src/locales/en.json
 index 1a1344a0c5f72517c06a713138b5e90dbd0e5e52..041a97179950e1269c735a189dfd2104b06edae8 100644
 --- a/src/locales/en.json

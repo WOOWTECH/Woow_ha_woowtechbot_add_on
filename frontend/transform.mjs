@@ -57,12 +57,21 @@ for (const file of ["src/rail.tsx", "src/point.tsx"]) {
   ]);
 }
 // React can assign image.src directly, bypassing setAttribute in the adapter.
-for (const file of ["src/components/settings/SettingsNav.tsx", "src/components/AboutDialog.tsx"]) {
+// AboutDialog also imports productLinks (patch 0006: the edition's own releases and issues).
+for (const [file, brandImport] of [
+  ["src/components/settings/SettingsNav.tsx", 'import { productName } from "@/lib/brand";\n'],
+  ["src/components/AboutDialog.tsx", 'import { productLinks, productName } from "@/lib/brand";\n'],
+]) {
   await replace(file, [
-    ['import { productName } from "@/lib/brand";\n', 'import { productName } from "@/lib/brand";\nimport { appPath } from "@/lib/ingress-runtime";\n'],
+    [brandImport, `${brandImport}import { appPath } from "@/lib/ingress-runtime";\n`],
     ['src="/app-icon.svg"', 'src={appPath("/app-icon.svg")}'],
   ]);
 }
+// Patch 0006's test reads both files for the icon the rebrand replaces; behind Ingress the page asks for it through appPath
+// (version-brand-assets.mjs then adds the artwork's version to the address).
+await replace("src/lib/brand.test.ts", [
+  [`expect(source).toContain('src="/app-icon.svg"');`, `expect(source).toContain('src={appPath("/app-icon.svg');`],
+]);
 await replace("src/lib/brand.ts", [
   ['export interface Brand {', 'import { appUrl } from "./ingress-runtime";\n\nexport interface Brand {'],
   ['touch.href = favicon;', 'touch.href = String(appUrl(favicon));'],

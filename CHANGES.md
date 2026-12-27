@@ -15,15 +15,32 @@ commit b832de78c43c8d76e92d6f50fb1a8d33be364480.
   smoother typing and streaming in long chats; faster start with many conversations; replies kept across a
   reconnect; Claude Opus 5.6 and Sonnet 5.6 with a 1M context; a notice when a model is retired; automatic
   shortening for vLLM, OpenRouter and DeepSeek; a team inbox, team usage limits and a spending page, department
-  note review (the new team layout of 0.1.219 can be switched back in Settings); page-layout Word previews; an
-  attachment size limit of 4 GiB by default, adjustable; and several Antigravity fixes. Some of these only appear
-  in particular deployments. The seven patches of 0.1.7 were ported to this upstream version in the same order and
+  note review (the new team layout of 0.1.219 can be switched back in Settings); page-layout Word previews; a
+  larger attachment store: the total space all stored attachments may take on this installation (not the size of
+  one file) is 4 GB by default instead of 512 MB, and can be set in Settings (Data, Storage) from 256 MB to 1 TB;
+  at that ceiling a new upload is refused and nothing is deleted. The store lives in /data, so it is part of the
+  add-on's backup; and several Antigravity fixes. Some of these only appear in particular deployments. The seven patches of 0.1.7 were ported to this upstream version in the same order and
   are shared with the PaaS, Podman and desktop editions (core.lock.json). Clicking a Word file name opens upstream's
   page-layout preview; the plain-text preview stays as a second button. Behind Ingress, 0.1.219's new pairing
   destination (a signed-in browser changing customers goes to the customers page) stays below the Ingress path.
   Claude Code (2.1.337) and Codex (0.172.0) are unchanged. The candidate image verification also runs the
   document_read smoke (a PDF, an XLSX and a CSV through a real upload, tool call and parser, driven by a scripted
   loopback model) next to the file generation and file delivery smokes.
+  Branding: the account page's title is "Your woowtechbot account" (was "Your MausBot account"; signing in to
+  upstream's account service still names MausBot, whose service it is). "What's new", "Send feedback" and the
+  release notes in About open this add-on's repository (github.com/WOOWTECH/Woow_ha_woowtechbot_add_on: its
+  releases and its issues) instead of upstream's releases and Discord; About still links upstream's GitHub,
+  documentation and licence and keeps the attribution to OpenMausBot under the Apache License 2.0. The image sets
+  OMB_PRODUCT_REPOSITORY for this, and the candidate verification checks that the server reports it.
+  Supply chain: the file that the release of micromamba 2.10.0-0 on GitHub served was replaced with different bytes
+  on 2026-12-18, so the tool bundles (amd64 and aarch64) now take the same micromamba executable from conda-forge's
+  build of that version (micromamba-2.10.0-0.tar.bz2, member bin/micromamba). Both the archive's SHA-256 (pinned in
+  toolchain/locks/sources.json and toolchain/aarch64/locks/sources.json) and the executable's (pinned in the audited
+  manifest and SHA256SUMS, unchanged) are checked before the bundle is built, so the image carries the same
+  executable as 0.1.7; the replaced GitHub file is not used.
+  The file delivery smoke now recognises every incident report the server sends to the Chief bot after the expected
+  missing-file refusal (from the harness itself or relayed by a bot), so it no longer depends on the Chief's turn
+  stopping early for another reason; a self-test of that filter runs in scripts/check.sh.
 
 - 0.1.7: the base moves from OpenMausBot v0.1.169 to v0.1.207, so everything upstream changed in between reaches the
   add-on. Update only after taking a Home Assistant backup: the first start of this version converts the data folder
