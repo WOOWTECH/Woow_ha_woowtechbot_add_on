@@ -1,10 +1,11 @@
 name: arm64 runtime test (test branch only)
 # Test branch only (test/arm64-runtime-20261227), never merged. On GitHub's native arm64 runner it loads the two aarch64
-# images that run 52073160927 built and verified for PR #61 (head 5b09b50), starts each the way scripts/verify-image.sh
+# images that run SOURCE_RUN built and verified for PR #61 (core rev3, head 9d741ca), starts each the way scripts/verify-image.sh
 # and scripts/test-candidate-browser.sh do (no network for the tool checks; a simulated Supervisor on an internal
 # network for Ingress), and records the tool list a bot's model is really given: the full image must offer
 # generate_file and produce files with it, Lite must neither list it nor mention it in the system prompt, and
-# document_read must work in both. It also opens About through Ingress. Nothing is pushed or published.
+# document_read's description must match what each image really reads (Lite: CSV yes, PDF/XLSX refused as described).
+# It also opens About through Ingress (edition line and GitHub link). Nothing is pushed or published.
 on:
   push:
     branches:
@@ -17,8 +18,9 @@ permissions:
   contents: read
   actions: read
 env:
-  SOURCE_RUN: '52073160927'
+  SOURCE_RUN: '52124656216'
   VERSION: '0.1.8'
+  CORE_VERSION: '0.1.219'
 jobs:
   runtime:
     name: aarch64 ${{ matrix.variant }} runtime
@@ -106,7 +108,7 @@ jobs:
             -e SUPERVISOR_TOKEN=verify-placeholder -e HASSIO_TOKEN=verify-placeholder -e SUPERVISOR_SOCKET=/run/verify-placeholder.sock \
             "$IMAGE" >/dev/null
           status=0
-          timeout 400 docker exec -i --user 1001:1001 -e HOME=/data -e OMB_DATA_DIR=/data/.openmausbot -e "VARIANT=$VARIANT" tools \
+          timeout 600 docker exec -i --user 1001:1001 -e HOME=/data -e OMB_DATA_DIR=/data/.openmausbot -e "VARIANT=$VARIANT" tools \
             node --input-type=module < scripts/test-arm64-tool-list.mjs > "$out/tool-list.json" || status=$?
           cat "$out/tool-list.json"
           docker inspect --format 'state={{.State.Status}} oom={{.State.OOMKilled}}' tools | tee "$out/tool-list-container.txt"
@@ -200,7 +202,7 @@ jobs:
           NODE
             fi
             docker run --rm --name about-driver --network about-net --memory 2g --memory-swap 2g --cpus 1 \
-              -e "INGRESS_PREFIX=$prefix" -e "ABOUT_LOCALE=$locale" --tmpfs /data:size=128m \
+              -e "INGRESS_PREFIX=$prefix" -e "ABOUT_LOCALE=$locale" -e "EXPECTED_EDITION=$VERSION" -e "EXPECTED_CORE=$CORE_VERSION" --tmpfs /data:size=128m \
               --mount "type=bind,src=$GITHUB_WORKSPACE/scripts,dst=/test,readonly" \
               --mount "type=bind,src=$run/code,dst=/code,readonly" \
               --mount "type=bind,src=$out/about-$locale,dst=/results" --entrypoint node "$driver" /test/test-arm64-about.mjs \

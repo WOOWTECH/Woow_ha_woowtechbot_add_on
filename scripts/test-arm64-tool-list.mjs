@@ -1,10 +1,12 @@
 // Test branch only (test/arm64-runtime-20261227): reads the tool list a bot's model is actually given.
 // Synthetic integration: scripted loopback model in this container, real API, real bots, real turns.
 // Run inside a disposable network-none container as the app user, like test-candidate-document-read.mjs.
-// VARIANT=full|lite decides what the generate_file checks expect; everything else is the same for both images.
+// VARIANT=full|lite decides what the generate_file and document_read checks expect (core rev3: Lite has no PDF or XLSX
+// reader, so document_read's description must not claim them and reading them must be refused with that explanation).
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { randomUUID } from 'node:crypto';
+import { deflateRawSync } from 'node:zlib';
 import { setTimeout as sleep } from 'node:timers/promises';
 
 const variant = process.env.VARIANT;
@@ -45,11 +47,14 @@ const provider = createServer(async (req, res) => {
     const system = body.messages.filter(m => m.role === 'system' || m.role === 'developer').map(m => contentText(m.content)).join('\n');
     const tools = body.tools.map(t => t.function?.name).filter(Boolean);
     const describedBy = body.tools.filter(t => /generate_file/.test(JSON.stringify(t.function?.description ?? '')) && t.function?.name !== 'agents_generate_file').map(t => t.function.name);
+    const docTool = body.tools.find(t => t.function?.name === 'agents_document_read');
+    const documentRead = docTool ? { description: String(docTool.function.description ?? ''),
+      reference: String(docTool.function.parameters?.properties?.reference?.description ?? '') } : null;
     if (phase) {
       if (!seen.has(phase)) seen.set(phase, []);
       seen.get(phase).push({ tools, systemChars: system.length, systemMentionsGenerateFile: /generate_file/.test(system),
         systemGenerateFileLines: system.split('\n').filter(l => /generate_file/.test(l)).map(l => l.slice(0, 240)),
-        otherToolDescriptionsMentioningGenerateFile: describedBy });
+        otherToolDescriptionsMentioningGenerateFile: describedBy, documentRead });
     }
     if (phase === 'find') {
       // The default list is short and the rest is found with find_tool and run with use_tool: ask for generate_file
@@ -60,7 +65,7 @@ const provider = createServer(async (req, res) => {
       }
       const last = body.messages.findLast(m => m.role === 'tool');
       const step = find.steps.length;
-      if (last && find.steps[step - 1] && last.tool_call_id === find.steps[step - 1].id) find.steps[step - 1].result = String(last.content).slice(0, 4000);
+      if (last && find.steps[step - 1] && last.tool_call_id === find.steps[step - 1].id) find.steps[step - 1].result = String(last.content);
       const props = (name) => Object.keys(find.schemas[name]?.parameters?.properties ?? {});
       const stringProp = (name, re) => props(name).find(k => re.test(k)) ?? props(name)[0];
       const plan = [
@@ -82,7 +87,7 @@ const provider = createServer(async (req, res) => {
       }
       send({ content: 'Discovery finished.' }); return;
     }
-    if ((phase === 'csv' || phase === 'pdf') && csv) {
+    if (['csv', 'pdf', 'xlsx'].includes(phase) && csv) {
       // A failed turn makes the server send the Chief bot an incident report in another conversation; that request is
       // not this turn's (it neither carries this turn's call nor offers document_read), so answer it and move on.
       const result = body.messages.findLast(m => m.role === 'tool' && m.tool_call_id === csv.callId);
@@ -90,7 +95,7 @@ const provider = createServer(async (req, res) => {
       if (!own) { csv.unrelated = (csv.unrelated ?? 0) + 1; send({ content: 'Noted.' }); return; }
       if (result) {
         const output = String(result.content);
-        csv.toolResult = output.slice(0, 600);
+        csv.toolResult = output.slice(0, 1200);
         csv.parserResponse = output.includes(csv.marker) && csv.values.every(v => output.includes(v));
         send({ content: csv.parserResponse ? output : 'document_read did not return the file contents.' }); return;
       }
@@ -112,6 +117,39 @@ const provider = createServer(async (req, res) => {
     res.end();
   }
 });
+
+// A minimal XLSX (one sheet, inline strings and numbers) written here, so Lite, which has no openpyxl, can be sent one.
+const CRC_TABLE = Array.from({ length: 256 }, (_, n) => { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; return c >>> 0; });
+const crc32 = (buf) => { let c = 0xffffffff; for (const b of buf) c = CRC_TABLE[(c ^ b) & 0xff] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };
+function zip(entries) {
+  const locals = [], centrals = []; let offset = 0;
+  for (const [name, text] of entries) {
+    const data = Buffer.from(text), packed = deflateRawSync(data), fileName = Buffer.from(name), crc = crc32(data);
+    const local = Buffer.alloc(30); local.writeUInt32LE(0x04034b50, 0); local.writeUInt16LE(20, 4); local.writeUInt16LE(8, 8);
+    local.writeUInt32LE(crc, 14); local.writeUInt32LE(packed.length, 18); local.writeUInt32LE(data.length, 22); local.writeUInt16LE(fileName.length, 26);
+    const central = Buffer.alloc(46); central.writeUInt32LE(0x02014b50, 0); central.writeUInt16LE(20, 4); central.writeUInt16LE(20, 6); central.writeUInt16LE(8, 10);
+    central.writeUInt32LE(crc, 16); central.writeUInt32LE(packed.length, 20); central.writeUInt32LE(data.length, 24); central.writeUInt16LE(fileName.length, 28);
+    central.writeUInt32LE(offset, 42);
+    locals.push(local, fileName, packed); centrals.push(central, fileName);
+    offset += local.length + fileName.length + packed.length;
+  }
+  const dir = Buffer.concat(centrals), end = Buffer.alloc(22);
+  end.writeUInt32LE(0x06054b50, 0); end.writeUInt16LE(entries.length, 8); end.writeUInt16LE(entries.length, 10);
+  end.writeUInt32LE(dir.length, 12); end.writeUInt32LE(offset, 16);
+  return Buffer.concat([...locals, dir, end]);
+}
+function xlsx(row) {
+  const cell = (value, i) => { const ref = `${String.fromCharCode(65 + i)}1`;
+    return typeof value === 'number' ? `<c r="${ref}"><v>${value}</v></c>` : `<c r="${ref}" t="inlineStr"><is><t>${value}</t></is></c>`; };
+  return zip([
+    ['[Content_Types].xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>'],
+    ['_rels/.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>'],
+    ['xl/workbook.xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Sheet1" sheetId="1" r:id="rId1"/></sheets></workbook>'],
+    ['xl/_rels/workbook.xml.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>'],
+    ['xl/worksheets/sheet1.xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData><row r="1">${row.map(cell).join('')}</row></sheetData></worksheet>`],
+  ]);
+}
+if (process.env.XLSX_SELF_TEST) { process.stdout.write(xlsx([process.env.XLSX_SELF_TEST, 13, 19, 247])); process.exit(0); }
 
 async function waitTerminal(threadId, afterCount, timeout = 90000) {
   const deadline = Date.now() + timeout;
@@ -216,6 +254,24 @@ try {
       toolFailure: pdfRow?.tool?.ok === false ? String(pdfRow.tool.output).slice(0, 400) : undefined };
   }
 
+  // 6. document_read on an XLSX: the full image must read it; Lite must refuse it with the "no XLSX reader" explanation.
+  stage = 'document-read-xlsx';
+  {
+    const xlsxMarker = `ARM64-XLSX-${randomUUID()}`;
+    const xlsxUpload = await fetch(`${base}/api/files?name=proof.xlsx`, { method: 'POST',
+      headers: { origin: base, 'content-type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' },
+      body: xlsx([xlsxMarker, 13, 19, 247]), signal: AbortSignal.timeout(15000) });
+    assert.equal(xlsxUpload.status, 201, 'XLSX upload failed');
+    const xlsxSaved = await xlsxUpload.json();
+    const xlsxReader = await makeBot('arm64 document_read xlsx', { computer: 'off', browser: false, mcpServers: [], toolScope: { allow: ['mcp:agents:document_read'] } });
+    csv = { marker: xlsxMarker, values: ['13', '19', '247'], callId: 'arm64-read-xlsx', calls: 0, reference: xlsxSaved.path, refName: 'proof.xlsx' };
+    const fifth = await turn('xlsx', xlsxReader, `Read this newly uploaded document using document_read.\n\n<attached-file path="${xlsxSaved.path}" name="proof.xlsx" />`);
+    const xlsxRow = fifth.messages.find(m => m.tool?.name === 'agents_document_read');
+    report.documentReadXlsx = { unrelatedRequests: csv.unrelated ?? 0, calls: csv.calls, toolOk: xlsxRow?.tool?.ok ?? null, parserResponse: csv.parserResponse === true,
+      turnSucceeded: fifth.terminal.turnSucceeded === true, toolResult: csv.toolResult,
+      toolFailure: xlsxRow?.tool?.ok === false ? String(xlsxRow.tool.output).slice(0, 600) : undefined };
+  }
+
   // Results.
   const firstOf = (label) => (seen.get(label) ?? [])[0];
   const def = firstOf('default'), exp = firstOf('explicit');
@@ -226,6 +282,16 @@ try {
     explicit: { chars: exp.systemChars, mentionsGenerateFile: exp.systemMentionsGenerateFile, lines: exp.systemGenerateFileLines } };
   report.otherToolDescriptionsMentioningGenerateFile = [...new Set([...def.otherToolDescriptionsMentioningGenerateFile, ...exp.otherToolDescriptionsMentioningGenerateFile])];
   const allRequests = [...seen.values()].flat();
+  // document_read's description as the model receives it: from the explicit bot's request and from find_tool.
+  const docDescriptions = [...new Set(allRequests.filter(r => r.documentRead).map(r => JSON.stringify(r.documentRead)))].map(s => JSON.parse(s));
+  let findDocumentRead = null;
+  try {
+    const envelope = JSON.parse(String(find.steps[1]?.result ?? ''));
+    const inner = typeof envelope.result === 'string' ? JSON.parse(envelope.result) : envelope.result;
+    const match = (inner?.matches ?? []).find(m => m.name === 'document_read');
+    if (match) findDocumentRead = { description: String(match.description ?? ''), reference: String(match.inputSchema?.properties?.reference?.description ?? '') };
+  } catch {}
+  report.documentReadDescription = { catalog: docDescriptions, findTool: findDocumentRead };
   const anyGenerate = allRequests.some(r => r.tools.includes('agents_generate_file'));
   const anyPromptGenerate = allRequests.some(r => r.systemMentionsGenerateFile);
   const c = report.checks;
@@ -245,14 +311,33 @@ try {
     bytes: useInner?.bytes ?? null, result: String(useGenerate?.result ?? '').slice(0, 1500) };
   c.attachFileListed = exp.tools.includes('agents_attach_file');
   c.documentReadCsvWorks = report.documentReadCsv.calls === 1 && report.documentReadCsv.toolOk === true && report.documentReadCsv.parserResponse && report.documentReadCsv.turnSucceeded;
+  const docDescription = docDescriptions[0] ?? null;
+  c.documentReadDescriptionSameEverywhere = docDescriptions.length === 1 && findDocumentRead !== null &&
+    findDocumentRead.description === docDescription.description && findDocumentRead.reference === docDescription.reference;
+  const claimed = String(docDescription?.description ?? '').split(' This server cannot')[0];
+  const xlsxResult = String(report.documentReadXlsx.toolResult ?? '');
+  const pdfResult = String(report.documentReadPdf.toolResult ?? '');
+  c.documentReadDescriptionClaimsCsv = /\bCSV\b/.test(claimed);
   if (variant === 'lite') {
     c.generateFileAbsentEverywhere = !anyGenerate;
     c.findToolDoesNotFindGenerateFile = !mentions(findGenerate?.result, 'generate_file');
     c.useToolCannotRunGenerateFile = Boolean(useGenerate?.result) && useEnvelope?.ok === false;
     c.systemPromptNeverMentionsGenerateFile = !anyPromptGenerate;
+    // core rev3: no PDF or XLSX reader on Lite, and the description says so instead of offering them.
+    c.documentReadDescriptionClaimsNoPdfOrXlsx = !/PDF|XLSX/.test(claimed);
+    c.documentReadDescriptionSaysPdfXlsxUnreadable = /This server cannot read PDF or XLSX attachments/.test(String(docDescription?.description ?? ''));
+    c.documentReadReferenceHasNoPdfXlsxNotes = !/PDF:|XLSX:/.test(String(docDescription?.reference ?? ''));
+    c.documentReadCsvMatchesDescription = c.documentReadCsvWorks && c.documentReadDescriptionClaimsCsv;
+    c.documentReadXlsxRefusedAsDescribed = report.documentReadXlsx.toolOk === false && report.documentReadXlsx.parserResponse === false &&
+      /XLSX reader unavailable: this server has no Python with openpyxl/.test(xlsxResult) && /It reads CSV, TSV, TXT, MD or JSON attachments/.test(xlsxResult);
+    c.documentReadPdfRefusedAsDescribed = report.documentReadPdf.toolOk === false &&
+      /PDF reader unavailable: this server has no pdftotext/.test(pdfResult) && /It reads CSV, TSV, TXT, MD or JSON attachments/.test(pdfResult);
   } else {
     c.generateFileListedWhenAllowed = exp.tools.includes('agents_generate_file');
     c.documentReadPdfWorks = report.documentReadPdf.toolOk === true && report.documentReadPdf.parserResponse;
+    c.documentReadXlsxWorks = report.documentReadXlsx.toolOk === true && report.documentReadXlsx.parserResponse;
+    // With every reader the description is the catalog's own (as in rev2): PDF and XLSX listed, nothing unreadable.
+    c.documentReadDescriptionClaimsPdfAndXlsx = /\bPDF\b/.test(claimed) && /\bXLSX\b/.test(claimed) && !/cannot read/.test(String(docDescription?.description ?? ''));
     c.findToolFindsGenerateFile = mentions(findGenerate?.result, 'generate_file');
     c.useToolRunsGenerateFile = useEnvelope?.ok === true && useInner?.attached === true && useInner?.bytes > 0;
   }

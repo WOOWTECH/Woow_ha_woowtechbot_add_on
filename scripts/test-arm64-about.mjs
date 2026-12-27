@@ -1,6 +1,8 @@
 // Test branch only (test/arm64-runtime-20261227): opens the app through the simulated Supervisor's Ingress path in the
 // image's own headless Chromium, pairs this browser with a code made inside the app container (read from a file), opens
 // About from the account menu and saves its text, its links and a screenshot. Synthetic data; not a real Home Assistant.
+// EXPECTED_EDITION / EXPECTED_CORE: About's first line must read "woowtechbot <edition> (core OpenMausBot <core>)"
+// (zh-TW: "woowtechbot <edition>（核心 OpenMausBot <core>）"), and its GitHub link must open this add-on's repository.
 // Usage (driver container on the simulated Supervisor network): node test-arm64-about.mjs
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -135,8 +137,18 @@ try {
     report.linkTargets.push({ name, clicked, opened, dialogStillOpen: await evaluate(dialogOpen) });
   }
   step('links');
+  const edition = process.env.EXPECTED_EDITION, core = process.env.EXPECTED_CORE;
+  assert(edition && core, 'EXPECTED_EDITION and EXPECTED_CORE are required');
+  const expectedLine = locale.startsWith('zh') ? `woowtechbot ${edition}（核心 OpenMausBot ${core}）` : `woowtechbot ${edition} (core OpenMausBot ${core})`;
+  report.expectedEditionLine = expectedLine;
+  const target = (name) => report.linkTargets.find(l => l.name === name)?.opened ?? [];
+  const addonRepo = 'https://github.com/WOOWTECH/Woow_ha_woowtechbot_add_on';
   report.checks = {
-    coreVersion0_1_219: /0\.1\.219/.test(dialog.text),
+    editionLine: dialog.text.split('\n').some(line => line.trim() === expectedLine || line.trim().startsWith(`${expectedLine} · `)),
+    coreVersion0_1_219: dialog.text.includes(core),
+    githubLinkOpensAddonRepository: target('GitHub').length > 0 && target('GitHub').every(u => u.replace(/\/$/, '') === addonRepo),
+    openMausBotLinkOpensUpstream: target('OpenMausBot').length > 0 && target('OpenMausBot').every(u => /^https:\/\/github\.com\/milind-soni\/OpenMausBot\/?$/.test(u)),
+    builtOnOpenMausBotKept: /OpenMausBot/.test(dialog.text) && /Apache License 2\.0/.test(dialog.text),
     addonRepositoryLink: report.linkTargets.some(l => l.opened.some(u => u.startsWith('https://github.com/WOOWTECH/Woow_ha_woowtechbot_add_on'))),
     noRawGithubusercontent: !report.linkTargets.some(l => l.opened.some(u => /raw\.githubusercontent\.com/.test(u))),
   };
