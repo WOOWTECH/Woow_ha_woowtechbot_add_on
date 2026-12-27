@@ -156,6 +156,19 @@ with sync_playwright() as p:
         frame.locator('#browser-generate').click()
         expect(frame.locator('#browser-secret')).to_be_visible(timeout=30000)
         frame.locator('#browser-open').click()
+        # The app's pair form opens with the one-time code filled in from the link; the person presses Connect.
+        deadline = time.time() + 60
+        while time.time() < deadline:
+            frame = ingress_frame() or frame
+            try:
+                frame.locator('#pair-code').wait_for(state='visible', timeout=5000)
+                break
+            except Exception:
+                pass
+        expect(frame.locator('#pair-code')).not_to_have_value('', timeout=15000)
+        shot('pair-form.png')
+        frame.locator('#pair-code').press('Enter')
+        step('pair-form-submitted')
         deadline = time.time() + 120
         while time.time() < deadline:
             frame = ingress_frame() or frame
