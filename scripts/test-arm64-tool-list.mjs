@@ -1,0 +1,190 @@
+// Test branch only (test/arm64-runtime-20261227): reads the tool list a bot's model is actually given.
+// Synthetic integration: scripted loopback model in this container, real API, real bots, real turns.
+// Run inside a disposable network-none container as the app user, like test-candidate-document-read.mjs.
+// VARIANT=full|lite decides what the generate_file checks expect; everything else is the same for both images.
+import assert from 'node:assert/strict';
+import { createServer } from 'node:http';
+import { randomUUID } from 'node:crypto';
+import { setTimeout as sleep } from 'node:timers/promises';
+
+const variant = process.env.VARIANT;
+assert(['full', 'lite'].includes(variant), 'VARIANT must be full or lite');
+const base = 'http://127.0.0.1:8799';
+const model = 'tool-list-fixture';
+const report = { variant, scope: 'scripted loopback model; no live model, no network', checks: {}, bots: {} };
+let stage = 'start';
+let phase = null;            // which bot's requests the provider is recording
+const seen = new Map();      // phase -> recorded requests that carried tools
+let csv = null;              // document_read state for the CSV turn
+const problems = [];
+
+async function request(path, method = 'GET', body) {
+  return fetch(base + path, { method, redirect: 'error', signal: AbortSignal.timeout(15000),
+    headers: { origin: base, 'content-type': 'application/json' },
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
+}
+async function api(path, method = 'GET', body, status = 200) {
+  const res = await request(path, method, body);
+  const text = await res.text();
+  assert.equal(res.status, status, `${method} ${path} answered ${res.status}: ${text.slice(0, 300)}`);
+  return text ? JSON.parse(text) : {};
+}
+const contentText = (content) => typeof content === 'string' ? content : JSON.stringify(content ?? '');
+const frame = (delta, reason) => `data: ${JSON.stringify({ choices: [{ index: 0, delta, finish_reason: reason }] })}\n\n`;
+
+const provider = createServer(async (req, res) => {
+  try {
+    if (req.method === 'GET') { res.setHeader('content-type', 'application/json'); res.end(JSON.stringify({ data: [{ id: model }] })); return; }
+    let raw = '';
+    for await (const chunk of req) { raw += chunk; assert(raw.length < 4 * 1024 * 1024); }
+    const body = JSON.parse(raw);
+    res.writeHead(200, { 'content-type': 'text/event-stream' });
+    const send = (delta, reason = 'stop') => res.end(frame(delta, reason) + 'data: [DONE]\n\n');
+    if (!body.tools?.length) { send({ content: 'Synthetic auxiliary response.' }); return; }
+    const system = body.messages.filter(m => m.role === 'system' || m.role === 'developer').map(m => contentText(m.content)).join('\n');
+    const tools = body.tools.map(t => t.function?.name).filter(Boolean);
+    const describedBy = body.tools.filter(t => /generate_file/.test(JSON.stringify(t.function?.description ?? '')) && t.function?.name !== 'agents_generate_file').map(t => t.function.name);
+    if (phase) {
+      if (!seen.has(phase)) seen.set(phase, []);
+      seen.get(phase).push({ tools, systemChars: system.length, systemMentionsGenerateFile: /generate_file/.test(system),
+        systemGenerateFileLines: system.split('\n').filter(l => /generate_file/.test(l)).map(l => l.slice(0, 240)),
+        otherToolDescriptionsMentioningGenerateFile: describedBy });
+    }
+    if (phase === 'csv' && csv) {
+      const result = body.messages.findLast(m => m.role === 'tool');
+      if (result) {
+        assert.equal(result.tool_call_id, csv.callId);
+        const output = String(result.content);
+        csv.toolResult = output.slice(0, 600);
+        csv.parserResponse = output.includes(csv.marker) && csv.values.every(v => output.includes(v));
+        send({ content: csv.parserResponse ? output : 'document_read did not return the file contents.' }); return;
+      }
+      const prompt = body.messages.map(m => contentText(m.content)).join('\n');
+      const ids = [...prompt.matchAll(/Attachment source message_id: ([\w-]+)/g)].map(m => m[1]);
+      const tool = tools.find(name => name === 'agents_document_read');
+      assert(tool, 'document_read absent from the model catalog');
+      assert.equal(ids.length, 1, 'expected one attachment source message');
+      csv.messageId = ids[0];
+      csv.calls++;
+      send({ tool_calls: [{ index: 0, id: csv.callId, type: 'function', function: {
+        name: tool, arguments: JSON.stringify({ message_id: ids[0], reference: 'proof.csv' }) } }] }, 'tool_calls');
+      return;
+    }
+    send({ content: `Tool list recorded (${tools.length} tools).` });
+  } catch (error) {
+    problems.push(`provider: ${String(error?.message ?? error).slice(0, 300)}`);
+    if (!res.headersSent) res.writeHead(500);
+    res.end();
+  }
+});
+
+async function waitTerminal(threadId, afterCount, timeout = 90000) {
+  const deadline = Date.now() + timeout;
+  while (Date.now() < deadline) {
+    const { messages } = await api(`/api/threads/${threadId}/messages?limit=200`);
+    const terminal = messages.slice(afterCount).find(m => m.turnTerminal);
+    if (terminal) return { terminal, messages };
+    await sleep(300);
+  }
+  throw new Error('turn did not finish');
+}
+
+async function makeBot(name, settings) {
+  const { bot } = await api('/api/bots', 'POST', { name, modelSelection: { instanceId: 'openaiCompat', model }, requireAvailableModel: true }, 201);
+  const { bot: configured } = await api(`/api/bots/${bot.id}`, 'PATCH', settings);
+  assert(configured.threadId, 'bot has no thread');
+  return configured;
+}
+
+async function turn(label, bot, text) {
+  phase = label;
+  const before = (await api(`/api/threads/${bot.threadId}/messages?limit=200`)).messages.length;
+  await api(`/api/bots/${bot.id}/messages`, 'POST', { threadId: bot.threadId, text }, 202);
+  const { terminal, messages } = await waitTerminal(bot.threadId, before);
+  phase = null;
+  return { terminal, messages };
+}
+
+try {
+  assert.equal(process.env.HOME, '/data');
+  assert.notEqual(process.getuid(), 0);
+  stage = 'health';
+  let healthy = false;
+  for (let n = 0; n < 240 && !healthy; n++) { try { healthy = (await fetch(base + '/api/health')).ok; } catch {} if (!healthy) await sleep(250); }
+  assert(healthy, 'server did not become healthy');
+  await new Promise((resolve, reject) => { provider.once('error', reject); provider.listen(0, '127.0.0.1', resolve); });
+  stage = 'configure-loopback-provider';
+  await api('/api/config', 'PATCH', { openaiCompat: { key: 'synthetic-tool-list', url: `http://127.0.0.1:${provider.address().port}/v1`, model },
+    features: { agentsToolBridge: false, llmThreadTitles: false } });
+  await api('/api/instances/openaiCompat/refresh-models', 'POST', {});
+
+  // 1. A bot with the default tool scope (no computer, no browser, no MCP servers): what an ordinary bot is offered.
+  stage = 'default-scope-bot';
+  const plain = await makeBot('arm64 default tools', { computer: 'off', browser: false, mcpServers: [] });
+  report.bots.default = { toolScope: plain.toolScope ?? null };
+  const first = await turn('default', plain, 'List nothing, just answer briefly.');
+  report.bots.default.turnSucceeded = first.terminal.turnSucceeded === true;
+
+  // 2. A bot that explicitly allows generate_file, attach_file and document_read: Lite must still not offer generate_file.
+  stage = 'explicit-scope-bot';
+  const explicit = await makeBot('arm64 explicit file tools', { computer: 'off', browser: false, mcpServers: [],
+    toolScope: { allow: ['mcp:agents:generate_file', 'mcp:agents:attach_file', 'mcp:agents:document_read'] } });
+  const second = await turn('explicit', explicit, 'Answer briefly.');
+  report.bots.explicit = { toolScope: explicit.toolScope, turnSucceeded: second.terminal.turnSucceeded === true };
+
+  // 3. document_read on an uploaded CSV through the real upload, tool call and parser.
+  stage = 'document-read-csv';
+  const reader = await makeBot('arm64 document_read', { computer: 'off', browser: false, mcpServers: [], toolScope: { allow: ['mcp:agents:document_read'] } });
+  const marker = `ARM64-CSV-${randomUUID()}`;
+  const csvText = `marker,quantity,price,total\n${marker},23,31,713\n`;
+  const upload = await fetch(`${base}/api/files?name=proof.csv`, { method: 'POST', headers: { origin: base, 'content-type': 'text/csv' },
+    body: Buffer.from(csvText), signal: AbortSignal.timeout(15000) });
+  assert.equal(upload.status, 201, 'CSV upload failed');
+  const saved = await upload.json();
+  csv = { marker, values: ['23', '31', '713'], callId: 'arm64-read-csv', calls: 0, reference: saved.path };
+  const third = await turn('csv', reader, `Read this newly uploaded document using document_read.\n\n<attached-file path="${saved.path}" name="proof.csv" />`);
+  const toolRow = third.messages.find(m => m.tool?.name === 'agents_document_read');
+  report.documentReadCsv = { calls: csv.calls, toolOk: toolRow?.tool?.ok ?? null, parserResponse: csv.parserResponse === true,
+    turnSucceeded: third.terminal.turnSucceeded === true, answerHasValues: [marker, ...csv.values].every(v => String(third.terminal.text ?? '').includes(v)),
+    toolFailure: toolRow?.tool?.ok === false ? String(toolRow.tool.output).slice(0, 400) : undefined };
+
+  // Results.
+  const firstOf = (label) => (seen.get(label) ?? [])[0];
+  const def = firstOf('default'), exp = firstOf('explicit');
+  assert(def, 'no tool-carrying request reached the model for the default bot');
+  assert(exp, 'no tool-carrying request reached the model for the explicit bot');
+  report.toolList = { default: def.tools, explicit: exp.tools };
+  report.systemPrompt = { default: { chars: def.systemChars, mentionsGenerateFile: def.systemMentionsGenerateFile, lines: def.systemGenerateFileLines },
+    explicit: { chars: exp.systemChars, mentionsGenerateFile: exp.systemMentionsGenerateFile, lines: exp.systemGenerateFileLines } };
+  report.otherToolDescriptionsMentioningGenerateFile = [...new Set([...def.otherToolDescriptionsMentioningGenerateFile, ...exp.otherToolDescriptionsMentioningGenerateFile])];
+  const allRequests = [...seen.values()].flat();
+  const anyGenerate = allRequests.some(r => r.tools.includes('agents_generate_file'));
+  const anyPromptGenerate = allRequests.some(r => r.systemMentionsGenerateFile);
+  const c = report.checks;
+  c.defaultTurnSucceeded = report.bots.default.turnSucceeded;
+  c.explicitTurnSucceeded = report.bots.explicit.turnSucceeded;
+  c.documentReadListed = def.tools.includes('agents_document_read') && exp.tools.includes('agents_document_read');
+  c.attachFileListed = exp.tools.includes('agents_attach_file');
+  c.documentReadCsvWorks = report.documentReadCsv.calls === 1 && report.documentReadCsv.toolOk === true && report.documentReadCsv.parserResponse && report.documentReadCsv.turnSucceeded;
+  if (variant === 'lite') {
+    c.generateFileAbsentEverywhere = !anyGenerate;
+    c.systemPromptNeverMentionsGenerateFile = !anyPromptGenerate;
+  } else {
+    c.generateFileListedDefault = def.tools.includes('agents_generate_file');
+    c.generateFileListedExplicit = exp.tools.includes('agents_generate_file');
+  }
+  report.providerProblems = problems;
+  c.noProviderProblems = problems.length === 0;
+  report.result = Object.values(c).every(v => v === true) ? 'PASS' : 'FAIL';
+  if (report.result !== 'PASS') process.exitCode = 1;
+} catch (error) {
+  report.result = 'FAIL';
+  report.error = { stage, message: String(error?.message ?? error).slice(0, 600) };
+  report.providerProblems = problems;
+  report.recorded = Object.fromEntries([...seen.entries()].map(([k, v]) => [k, v.map(r => r.tools)]));
+  process.exitCode = 1;
+} finally {
+  provider.closeAllConnections?.();
+  if (provider.listening) await new Promise(resolve => provider.close(resolve));
+  console.log(JSON.stringify(report, null, 2));
+}

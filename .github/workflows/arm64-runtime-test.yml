@@ -1,0 +1,222 @@
+name: arm64 runtime test (test branch only)
+# Test branch only (test/arm64-runtime-20261227), never merged. On GitHub's native arm64 runner it loads the two aarch64
+# images that run 52073160927 built and verified for PR #61 (head 5b09b50), starts each the way scripts/verify-image.sh
+# and scripts/test-candidate-browser.sh do (no network for the tool checks; a simulated Supervisor on an internal
+# network for Ingress), and records the tool list a bot's model is really given: the full image must offer
+# generate_file and produce files with it, Lite must neither list it nor mention it in the system prompt, and
+# document_read must work in both. It also opens About through Ingress. Nothing is pushed or published.
+on:
+  push:
+    branches:
+      - 'test/arm64-runtime-20261227'
+  workflow_dispatch:
+concurrency:
+  group: arm64-runtime-${{ github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+  actions: read
+env:
+  SOURCE_RUN: '52073160927'
+  VERSION: '0.1.8'
+jobs:
+  runtime:
+    name: aarch64 ${{ matrix.variant }} runtime
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 100
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - variant: full
+            artifact: aarch64-full-image
+            file: full-image
+            tag: '0.1.8-aarch64'
+          - variant: lite
+            artifact: aarch64-lite-image
+            file: lite-image
+            tag: '0.1.8-aarch64-lite'
+    env:
+      VARIANT: ${{ matrix.variant }}
+      IMAGE: woowtechbot-candidate:${{ matrix.tag }}
+    steps:
+      - name: Runner
+        run: |
+          uname -m; nproc; free -g; df -h / | tail -n 1
+          docker info --format 'docker {{.ServerVersion}} arch={{.Architecture}}'
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/share/boost /usr/local/julia* \
+            /usr/local/.ghcup /opt/hostedtoolcache/CodeQL 2>/dev/null || true
+          df -h / | tail -n 1
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Download the verified image of run ${{ env.SOURCE_RUN }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/image"
+          gh run download "$SOURCE_RUN" -R "$GITHUB_REPOSITORY" -n "${{ matrix.artifact }}" -D "$RUNNER_TEMP/image"
+          cd "$RUNNER_TEMP/image"
+          ls -l
+          sha256sum -c "${{ matrix.file }}.tar.gz.sha256"
+      - name: Load the image and check it is the recorded one
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/image"
+          gunzip -c "${{ matrix.file }}.tar.gz" | docker load
+          rm -f "${{ matrix.file }}.tar.gz"
+          expected=$(cat "${{ matrix.file }}.id")
+          actual=$(docker image inspect --format '{{.Id}}' "$IMAGE")
+          echo "expected=$expected actual=$actual"
+          test "$expected" = "$actual"
+          mkdir -p "$GITHUB_WORKSPACE/arm64-runtime/$VARIANT"
+          out="$GITHUB_WORKSPACE/arm64-runtime/$VARIANT"
+          docker image inspect "$IMAGE" > "$RUNNER_TEMP/inspect.json"
+          python3 scripts/check-release-inputs.py --arch aarch64 --image-inspect "$RUNNER_TEMP/inspect.json" | tee "$out/release-inputs.txt"
+          docker image inspect --format '{{json .Config.Labels}}' "$IMAGE" > "$out/labels.json"
+          python3 - "$out/labels.json" "$actual" "$IMAGE" "$out/image.json" <<'PY'
+          import json, sys
+          labels = json.load(open(sys.argv[1]))
+          info = {"image": sys.argv[3], "id": sys.argv[2], "architecture": "arm64",
+                  "version": labels.get("org.opencontainers.image.version"), "hass_arch": labels.get("io.hass.arch"),
+                  "core_version": labels.get("io.woowtech.core.version"), "core_sha256": labels.get("io.woowtech.core.sha256")}
+          print(json.dumps(info, indent=1))
+          json.dump(info, open(sys.argv[4], "w"), indent=1)
+          PY
+          docker image inspect --format '{{.Architecture}}' "$IMAGE"
+          df -h / | tail -n 1
+      - name: Tool list a bot's model is given (no network)
+        run: |
+          set -euo pipefail
+          out="$GITHUB_WORKSPACE/arm64-runtime/$VARIANT"
+          run=$(mktemp -d)
+          # A fresh installation's settings, as verify-image.sh writes them (no Odoo MCP address).
+          docker run --rm --network none --entrypoint node "$IMAGE" -e '
+          const { DEFINITIONS: [first, second] } = require("/opt/omb-addon/odoo-mcp-settings.cjs");
+          console.log(JSON.stringify({ public_url: "", ingress_origin: "https://ha.example.invalid", llm_gw_enabled: false,
+            [first.option]: "", [second.option]: "" }));
+          ' > "$run/options.json"
+          docker run -d --name tools --network none --cpus 2 --memory 4g \
+            --tmpfs /data:uid=1001,gid=1001,mode=700,size=256m \
+            --mount "type=bind,src=$run/options.json,dst=/data/options.json,readonly" \
+            -e OMB_CONTROL_PLANE_URL= -e OMB_DISABLE_MODEL_MANIFEST_FETCH=1 -e OMB_DISABLE_MODEL_CATALOG_FETCH=1 \
+            -e SUPERVISOR_TOKEN=verify-placeholder -e HASSIO_TOKEN=verify-placeholder -e SUPERVISOR_SOCKET=/run/verify-placeholder.sock \
+            "$IMAGE" >/dev/null
+          status=0
+          timeout 400 docker exec -i --user 1001:1001 -e HOME=/data -e OMB_DATA_DIR=/data/.openmausbot -e "VARIANT=$VARIANT" tools \
+            node --input-type=module < scripts/test-arm64-tool-list.mjs > "$out/tool-list.json" || status=$?
+          cat "$out/tool-list.json"
+          docker inspect --format 'state={{.State.Status}} oom={{.State.OOMKilled}}' tools | tee "$out/tool-list-container.txt"
+          docker logs tools > "$RUNNER_TEMP/tools.log" 2>&1 || :
+          tail -n 60 "$RUNNER_TEMP/tools.log" > "$out/tool-list-app-log-tail.txt" || :
+          docker rm -f tools >/dev/null
+          exit "$status"
+      - name: generate_file and file generation smokes (full image)
+        if: ${{ matrix.variant == 'full' && always() }}
+        run: |
+          set -euo pipefail
+          out="$GITHUB_WORKSPACE/arm64-runtime/$VARIANT"
+          run=$(mktemp -d)
+          docker run --rm --network none --entrypoint node "$IMAGE" -e '
+          const { DEFINITIONS: [first, second] } = require("/opt/omb-addon/odoo-mcp-settings.cjs");
+          console.log(JSON.stringify({ public_url: "", ingress_origin: "https://ha.example.invalid", llm_gw_enabled: false,
+            [first.option]: `https://${first.host}/private_fixture_a/mcp`, [second.option]: `https://${second.host}/private_fixture_b/mcp` }));
+          ' > "$run/options.json"
+          docker run -d --name gen --network none --cpus 2 --memory 4g \
+            --tmpfs /data:uid=1001,gid=1001,mode=700,size=256m \
+            --mount "type=bind,src=$run/options.json,dst=/data/options.json,readonly" \
+            -e OMB_CONTROL_PLANE_URL= -e OMB_DISABLE_MODEL_MANIFEST_FETCH=1 -e OMB_DISABLE_MODEL_CATALOG_FETCH=1 \
+            -e SUPERVISOR_TOKEN=verify-placeholder -e HASSIO_TOKEN=verify-placeholder -e SUPERVISOR_SOCKET=/run/verify-placeholder.sock \
+            "$IMAGE" >/dev/null
+          docker exec -i gen node --input-type=module <<'NODE'
+          import assert from 'node:assert/strict';
+          import { setTimeout } from 'node:timers/promises';
+          let healthy=false;
+          for(let n=0;n<240&&!healthy;n++){try{healthy=(await fetch('http://127.0.0.1:8799/api/health')).ok}catch{}if(!healthy)await setTimeout(250)}
+          assert(healthy,'server did not become healthy');
+          NODE
+          status=0
+          # The same calls as scripts/verify-image.sh for the full image.
+          timeout 90 docker exec -i --user 1001:1001 gen /bin/bash -lc 'python3 -' < scripts/file-generation-smoke.py > "$out/file-generation-smoke.txt" 2>&1 || status=1
+          timeout 10 docker exec -i --user 1001:1001 gen /bin/bash -c 'umask 077; cat > /tmp/generate.py' < scripts/file-generation-smoke.py || status=1
+          timeout 510 docker exec -i --user 1001:1001 -e HOME=/data -e OMB_DATA_DIR=/data/.openmausbot -e FILE_DELIVERY_CREATE=1 -e FILE_DELIVERY_RICH=1 gen \
+            node --input-type=module < scripts/file-delivery-smoke.mjs > "$out/generate-file-delivery-smoke.txt" 2>&1 || status=1
+          timeout 240 docker exec -i --user 1001:1001 -e HOME=/data -e OMB_DATA_DIR=/data/.openmausbot gen \
+            node --input-type=module < scripts/test-candidate-document-read.mjs > "$out/document-read-smoke.txt" 2>&1 || status=1
+          for f in file-generation-smoke generate-file-delivery-smoke document-read-smoke; do echo "== $f"; tail -c 4000 "$out/$f.txt"; echo; done
+          docker inspect --format 'state={{.State.Status}} oom={{.State.OOMKilled}}' gen | tee "$out/generation-container.txt"
+          docker rm -f gen >/dev/null
+          exit "$status"
+      - name: About through the simulated Supervisor's Ingress
+        if: always()
+        run: |
+          set -euo pipefail
+          out="$GITHUB_WORKSPACE/arm64-runtime/$VARIANT"
+          driver="$IMAGE"
+          if ! docker run --rm --network none --entrypoint test "$IMAGE" -x /opt/openmausbot-browser/chrome; then
+            echo "about=SKIPPED: this image has no Chromium at /opt/openmausbot-browser/chrome" | tee "$out/about-skipped.txt"
+            exit 0
+          fi
+          run=$(mktemp -d)
+          mkdir -p "$run/code"
+          chmod 755 "$run" "$run/code"
+          prefix=/api/hassio_ingress/arm64-runtime-1227
+          printf '%s\n' '{"public_url":"","ingress_origin":"http://ha.test:8123","llm_gw_enabled":false}' > "$run/options.json"
+          docker network create --internal --subnet 172.30.32.0/24 about-net >/dev/null
+          docker run -d --name about-app --network about-net --ip 172.30.32.3 --network-alias openmausbot \
+            --memory 4g --memory-swap 4g --cpus 2 \
+            --tmpfs /data:uid=1001,gid=1001,mode=700,size=256m \
+            --mount "type=bind,src=$run/options.json,dst=/data/options.json,readonly" \
+            -e OMB_CONTROL_PLANE_URL= -e OMB_DISABLE_MODEL_MANIFEST_FETCH=1 -e OMB_DISABLE_MODEL_CATALOG_FETCH=1 "$IMAGE" >/dev/null
+          # The pairing code is made inside the app container and handed to the driver as a file; it is never printed.
+          docker exec -i about-app node --input-type=module > "$run/code/code.json" <<'NODE'
+          import assert from 'node:assert/strict';
+          import { setTimeout } from 'node:timers/promises';
+          let ready=false;
+          for(let n=0;n<240;n++){try{ready=(await fetch('http://127.0.0.1:8799/api/health')).ok}catch{}if(ready)break;await setTimeout(250)}
+          assert(ready,'app startup failed');
+          const r=await fetch('http://127.0.0.1:8799/api/auth/pairing',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({scopes:['client']})});
+          assert.equal(r.status,200,'pairing code not issued');
+          const { code }=await r.json();
+          console.log(JSON.stringify({ code }));
+          NODE
+          chmod 644 "$run/code/code.json"
+          docker run -d --name about-supervisor --network about-net --ip 172.30.32.2 --network-alias ha.test \
+            --memory 256m --cpus 0.5 -e "INGRESS_PATH=$prefix" \
+            --mount "type=bind,src=$GITHUB_WORKSPACE/scripts/fixtures,dst=/e2e,readonly" --entrypoint node "$IMAGE" /e2e/simulated-supervisor.mjs >/dev/null
+          status=0
+          for locale in en-US zh-TW; do
+            mkdir -p "$out/about-$locale"
+            chmod 777 "$out/about-$locale"
+            if [ "$locale" = zh-TW ]; then
+              # A second, fresh code for the second browser.
+              docker exec -i about-app node --input-type=module > "$run/code/code.json" <<'NODE'
+          const r=await fetch('http://127.0.0.1:8799/api/auth/pairing',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({scopes:['client']})});
+          const { code }=await r.json();
+          console.log(JSON.stringify({ code }));
+          NODE
+            fi
+            docker run --rm --name about-driver --network about-net --memory 2g --memory-swap 2g --cpus 1 \
+              -e "INGRESS_PREFIX=$prefix" -e "ABOUT_LOCALE=$locale" --tmpfs /data:size=128m \
+              --mount "type=bind,src=$GITHUB_WORKSPACE/scripts,dst=/test,readonly" \
+              --mount "type=bind,src=$run/code,dst=/code,readonly" \
+              --mount "type=bind,src=$out/about-$locale,dst=/results" --entrypoint node "$driver" /test/test-arm64-about.mjs \
+              > "$out/about-$locale/driver.txt" 2>&1 || status=1
+            tail -c 3000 "$out/about-$locale/driver.txt"; echo
+          done
+          rm -f "$run/code/code.json"
+          docker logs about-app > "$RUNNER_TEMP/about-app.log" 2>&1 || :
+          tail -n 60 "$RUNNER_TEMP/about-app.log" > "$out/about-app-log-tail.txt" || :
+          docker rm -f about-driver about-supervisor about-app >/dev/null 2>&1 || :
+          docker network rm about-net >/dev/null 2>&1 || :
+          exit "$status"
+      - name: Upload the evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: arm64-runtime-${{ matrix.variant }}
+          path: arm64-runtime/${{ matrix.variant }}
+          retention-days: 7
