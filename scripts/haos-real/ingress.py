@@ -134,23 +134,37 @@ with sync_playwright() as p:
             report['sidebar_links'] = page.locator('ha-sidebar a[href]').evaluate_all('els => els.map(e => e.getAttribute("href")).slice(0, 40)')
             page.goto(ORIGIN + '/hassio/ingress/local_woowtechbot')
         report['checks']['sidebar_panel_link_present'] = bool(report['sidebar_href'])
-        iframe = page.locator('iframe').first
-        iframe.wait_for(state='visible', timeout=90000)
-        frame = iframe.element_handle().content_frame()
+        page.locator('iframe').first.wait_for(state='visible', timeout=90000)
+
+        def ingress_frame():
+            return next((f for f in page.frames if '/api/hassio_ingress/' in f.url), None)
         deadline = time.time() + 90
-        while '/api/hassio_ingress/' not in frame.url and time.time() < deadline:
+        while not ingress_frame() and time.time() < deadline:
             time.sleep(0.5)
+        frame = ingress_frame() or page.locator('iframe').first.element_handle().content_frame()
+        report['frames'] = [re.sub(r'/api/hassio_ingress/[^/]+', '/api/hassio_ingress/<token>', f.url) for f in page.frames][:10]
         report['ingress_frame_path'] = re.sub(r'/api/hassio_ingress/[^/]+', '/api/hassio_ingress/<token>', frame.url.split(ORIGIN, 1)[-1])
         report['checks']['real_ingress_frame'] = '/api/hassio_ingress/' in frame.url
         step('panel-opened')
 
         stage = 'pair-from-management-page'
-        expect(frame.locator('#browser-generate')).to_be_enabled(timeout=90000)
+        frame.locator('[data-screen="settings"]').wait_for(state='visible', timeout=90000)
         shot('management-page.png')
+        frame.locator('[data-screen="browser"]').click()
+        expect(frame.locator('#browser-generate')).to_be_enabled(timeout=60000)
+        shot('management-browser-pairing.png')
         frame.locator('#browser-generate').click()
         expect(frame.locator('#browser-secret')).to_be_visible(timeout=30000)
         frame.locator('#browser-open').click()
-        frame.wait_for_selector('[data-sidebar-account]', timeout=120000)
+        deadline = time.time() + 120
+        while time.time() < deadline:
+            frame = ingress_frame() or frame
+            try:
+                frame.wait_for_selector('[data-sidebar-account]', timeout=5000)
+                break
+            except Exception:
+                pass
+        frame.wait_for_selector('[data-sidebar-account]', timeout=5000)
         time.sleep(2)
         report['checks']['paired_from_ha_management_page'] = True
         shot('app-shell.png')
