@@ -85,7 +85,7 @@ jobs:
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           repository: WOOWTECH/Woow_podman_woowtechbot
-          ref: 8a32b69a65de61aa1768e0b06430d3daebdb3c8a
+          ref: 664e743455c0b5bc092645ec44dd5c0decf96c2f
           path: .build/derivative
           persist-credentials: false
       - name: Build the rootless Podman image on this exact HA build and run this build's file smokes on it
@@ -117,7 +117,7 @@ jobs:
           WTB_TRIAL_BASE="$config_id" WTB_TRIAL_HA_COMMIT="$(git rev-parse HEAD)" \
             .build/derivative/tests/derivative-file-smokes.sh "$image" "$PWD"
           # The 12-27 brand decisions on the Podman image: About's releases/feedback open the Podman repository,
-          # the core is 0.1.219, the zh-TW account title is no longer "MausBot".
+          # About names the Podman version, the core is 0.1.219, the zh-TW account title is no longer "MausBot".
           name=wtb-trial-brand
           podman volume create "$name" >/dev/null
           podman run -d --name "$name" --network none --shm-size 512m \
@@ -129,9 +129,16 @@ jobs:
           probe='const [p, k] = process.argv.slice(1); fetch("http://127.0.0.1:8799" + p).then(r => r.json()).then(j => console.log(j[k] ?? "")).catch(() => process.exit(1))'
           core=$(podman exec "$name" node -e "$probe" /api/health version)
           repository=$(podman exec "$name" node -e "$probe" /api/brand repository)
-          echo "core=$core repository=$repository"
+          edition=$(podman exec "$name" node -e "$probe" /api/brand editionVersion)
+          want_edition=$(podman image inspect --format '{{index .Config.Labels "org.opencontainers.image.version"}}' "$image")
+          echo "core=$core repository=$repository edition=$edition (image version $want_edition)"
           test "$core" = 0.1.219
           test "$repository" = https://github.com/WOOWTECH/Woow_podman_woowtechbot
+          # Core rev3: About's first line names the Podman package's version (its image sets OMB_EDITION_VERSION
+          # over the HA image's 0.1.8), not the HA add-on's.
+          test -n "$edition"
+          test "$edition" = "$want_edition"
+          test "$edition" != "$version"
           # The account page title (settings.scope.account). Upstream's own account service strings keep MausBot.
           title=$(podman exec "$name" sh -c 'grep -rhoF -e "\"settings.scope.account\":\"你的 {app} 帳號\"" -e "\"settings.scope.account\":\"你的 woowtechbot 帳號\"" -e "\"settings.scope.account\":\"你的 MausBot 帳號\"" /app/dist' | sort -u)
           echo "zh-TW account title: $title"
