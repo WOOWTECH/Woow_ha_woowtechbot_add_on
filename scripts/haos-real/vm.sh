@@ -79,7 +79,9 @@ core_up() {
   local info
   info=$(ssh_ 'docker exec hassio_cli ha core info --raw-json' 2>/dev/null || :)
   grep -q '"result":"ok"' <<<"$info" && ! grep -q '"version":"landingpage"' <<<"$info" || return 1
-  curl -fsS --max-time 5 http://127.0.0.1:8123/api/onboarding 2>/dev/null | grep -q '"step"'
+  # Core's HTTP server answers (the onboarding API, or at least its frontend manifest).
+  curl -fsS --max-time 5 http://127.0.0.1:8123/api/onboarding 2>/dev/null | grep -q '"step"' ||
+    [ "$(curl -s --max-time 5 -o /dev/null -w '%{http_code}' http://127.0.0.1:8123/manifest.json 2>/dev/null)" = 200 ]
 }
 
 cmd_wait() {

@@ -40,7 +40,15 @@ start_addon() {
   local name=$1 t0=$SECONDS
   sup_ok POST /addons/$SLUG/options "$(cat "$RUNNER_TEMP/options.json")" >/dev/null
   sup_ok POST /addons/$SLUG/start >/dev/null
-  wait_state started
+  if ! wait_state started; then
+    # Recorded as a finding, then started once more: the launcher stops the add-on when the server is not ready for the
+    # managed MCP sync within 60 s, which a slow (emulated) first start can exceed.
+    cp "$OUT/addon-error-log-tail.txt" "$OUT/first-start-failure-$name.txt" 2>/dev/null || :
+    grep -q 'failed to apply the protected Odoo connections' "$OUT/first-start-failure-$name.txt" || return 1
+    log "first start stopped by the 60 s managed MCP sync timeout after $((SECONDS - t0)) s; starting again"
+    sup_ok POST /addons/$SLUG/start >/dev/null
+    wait_state started
+  fi
   wait_health "health-$name"
   log "started and healthy in $((SECONDS - t0)) s"
 }
