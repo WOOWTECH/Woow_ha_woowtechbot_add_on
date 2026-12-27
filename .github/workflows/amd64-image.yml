@@ -132,8 +132,11 @@ jobs:
           echo "core=$core repository=$repository"
           test "$core" = 0.1.219
           test "$repository" = https://github.com/WOOWTECH/Woow_podman_woowtechbot
-          if podman exec "$name" grep -rlF "你的 MausBot 帳號" /app/dist; then echo 'account title still says MausBot'; exit 1; fi
-          podman exec "$name" grep -rqF -e "你的 {app} 帳號" -e "你的 woowtechbot 帳號" /app/dist
+          # The account page title (settings.scope.account). Upstream's own account service strings keep MausBot.
+          title=$(podman exec "$name" sh -c 'grep -rhoF -e "\"settings.scope.account\":\"你的 {app} 帳號\"" -e "\"settings.scope.account\":\"你的 woowtechbot 帳號\"" -e "\"settings.scope.account\":\"你的 MausBot 帳號\"" /app/dist' | sort -u)
+          echo "zh-TW account title: $title"
+          test -n "$title"
+          if grep -q MausBot <<<"$title"; then echo 'account title still says MausBot'; exit 1; fi
           podman rm -f "$name" >/dev/null
           podman volume rm -f "$name" >/dev/null
           echo "brand checks passed"
