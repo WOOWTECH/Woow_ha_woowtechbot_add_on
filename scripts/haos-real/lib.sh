@@ -23,9 +23,18 @@ push_helpers() {
 }
 
 # sup METHOD PATH [JSON]: prints the response body; non-zero on an HTTP error.
+# A failed docker exec (the Supervisor container being replaced by its self-update) is retried; an HTTP error is not.
 sup() {
-  local method=$1 path=$2 body=${3:-}
-  hs "docker cp $HDIR/sup.py hassio_supervisor:/tmp/haos-real-sup.py >/dev/null && T=\$(docker exec hassio_cli sh -c 'echo \${SUPERVISOR_TOKEN:-\$HASSIO_TOKEN}') && docker exec -i -e T=\"\$T\" hassio_supervisor python3 /tmp/haos-real-sup.py $method $path" <<<"$body"
+  local method=$1 path=$2 body=${3:-} rc=0 attempt
+  for attempt in 1 2 3 4 5 6; do
+    rc=0
+    hs "docker cp $HDIR/sup.py hassio_supervisor:/tmp/haos-real-sup.py >/dev/null && T=\$(docker exec hassio_cli sh -c 'echo \${SUPERVISOR_TOKEN:-\$HASSIO_TOKEN}') && docker exec -i -e T=\"\$T\" hassio_supervisor python3 /tmp/haos-real-sup.py $method $path" <<<"$body" || rc=$?
+    [ "$rc" = 0 ] && return 0
+    [ "$rc" = 3 ] && return 1
+    echo "sup $method $path: attempt $attempt failed ($rc), retrying" >&2
+    sleep 20
+  done
+  return "$rc"
 }
 sup_ok() { local r; r=$(sup "$@") || { echo "$r" >&2; return 1; }; jq -e '.result == "ok"' <<<"$r" >/dev/null || { echo "$r" >&2; return 1; }; printf '%s\n' "$r"; }
 

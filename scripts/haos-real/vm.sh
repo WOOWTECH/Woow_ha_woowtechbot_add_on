@@ -83,7 +83,7 @@ core_up() {
 }
 
 cmd_wait() {
-  local limit=${HAOS_WAIT_MIN:-45} start=$SECONDS ssh_ok=0 fallback_done=0 page_since=0
+  local limit=${HAOS_WAIT_MIN:-45} start=$SECONDS ssh_ok=0 fallback_done=0 page_since=0 running_since=0
   while (( SECONDS - start < limit * 60 )); do
     kill -0 "$(cat "$W/qemu.pid")" 2>/dev/null || { log "qemu exited"; tail -c 4000 "$W/serial.log" || :; return 1; }
     if (( ! ssh_ok )) && ssh_ true 2>/dev/null; then ssh_ok=1; log "ssh up after $((SECONDS - start)) s"; fi
@@ -98,11 +98,21 @@ cmd_wait() {
       fi
       sleep 10; continue
     fi
-    if ssh_ 'docker exec hassio_cli ha supervisor info --raw-json' 2>/dev/null | grep -q '"result":"ok"'; then
-      if [ "${HAOS_NEED_CORE:-0}" != 1 ] || core_up; then
-        log "ready after $((SECONDS - start)) s (accelerator $(cat "$W/accel"))"
-        return 0
+    # The Supervisor updates itself on its first start and restarts; wait until it is running and up to date
+    # (or has been running for 10 minutes without updating).
+    local sinfo info
+    sinfo=$(ssh_ 'docker exec hassio_cli ha supervisor info --raw-json' 2>/dev/null || :)
+    info=$(ssh_ 'docker exec hassio_cli ha info --raw-json' 2>/dev/null || :)
+    if grep -q '"result":"ok"' <<<"$sinfo" && grep -q '"state":"running"' <<<"$info"; then
+      (( running_since == 0 )) && { running_since=$SECONDS; log "supervisor running: $(grep -o '"version":"[^"]*"' <<<"$sinfo" | head -n 1)"; }
+      if grep -q '"update_available":false' <<<"$sinfo" || (( SECONDS - running_since > 600 )); then
+        if [ "${HAOS_NEED_CORE:-0}" != 1 ] || core_up; then
+          log "ready after $((SECONDS - start)) s (accelerator $(cat "$W/accel")); supervisor $(grep -o '"version":"[^"]*"' <<<"$sinfo" | head -n 1)"
+          return 0
+        fi
       fi
+    else
+      running_since=0
     fi
     if (( (SECONDS - start) % 60 < 10 )); then
       log "waiting: $(ssh_ 'docker ps --format "{{.Names}}" | sort | tr "\n" " "' 2>/dev/null || echo 'docker not ready')"
