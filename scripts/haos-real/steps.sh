@@ -40,15 +40,18 @@ start_addon() {
   local name=$1 t0=$SECONDS
   sup_ok POST /addons/$SLUG/options "$(cat "$RUNNER_TEMP/options.json")" >/dev/null
   sup_ok POST /addons/$SLUG/start >/dev/null
-  if ! wait_state started; then
-    # Recorded as a finding, then started once more: the launcher stops the add-on when the server is not ready for the
-    # managed MCP sync within 60 s, which a slow (emulated) first start can exceed.
-    cp "$OUT/addon-error-log-tail.txt" "$OUT/first-start-failure-$name.txt" 2>/dev/null || :
-    grep -q 'failed to apply the protected Odoo connections' "$OUT/first-start-failure-$name.txt" || return 1
-    log "first start stopped by the 60 s managed MCP sync timeout after $((SECONDS - t0)) s; starting again"
+  # Recorded as a finding, then started again (at most 4 starts): the launcher stops the add-on when the server is not
+  # ready for the managed MCP sync within 60 s, which a slow (emulated) start can exceed.
+  local attempt=1
+  until wait_state started; do
+    cp "$OUT/addon-error-log-tail.txt" "$OUT/start-failure-$name-$attempt.txt" 2>/dev/null || :
+    grep -q 'failed to apply the protected Odoo connections' "$OUT/start-failure-$name-$attempt.txt" || return 1
+    (( attempt < 4 )) || return 1
+    log "start $attempt stopped by the 60 s managed MCP sync timeout ($((SECONDS - t0)) s so far); starting again"
+    attempt=$((attempt + 1))
     sup_ok POST /addons/$SLUG/start >/dev/null
-    wait_state started
-  fi
+  done
+  echo "{\"starts\": $attempt}" > "$OUT/starts-$name.json"
   wait_health "health-$name"
   log "started and healthy in $((SECONDS - t0)) s"
 }
