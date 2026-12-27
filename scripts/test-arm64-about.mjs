@@ -63,8 +63,17 @@ try {
   });
   const { targetId } = await cdp('Target.createTarget', { url: 'about:blank' }, null);
   ({ sessionId } = await cdp('Target.attachToTarget', { targetId, flatten: true }, null));
-  for (const domain of ['Page', 'Runtime']) await cdp(`${domain}.enable`);
+  for (const domain of ['Page', 'Runtime', 'Network']) await cdp(`${domain}.enable`);
   await cdp('Emulation.setDeviceMetricsOverride', { width: 1360, height: 860, deviceScaleFactor: 1, mobile: false });
+  const locale = process.env.ABOUT_LOCALE || 'en-US';
+  report.locale = locale;
+  const { userAgent } = await cdp('Browser.getVersion', {}, null);
+  await cdp('Network.setUserAgentOverride', { userAgent: userAgent.replace('HeadlessChrome', 'Chrome'), acceptLanguage: locale });
+  await cdp('Emulation.setLocaleOverride', { locale });
+  // About's links are buttons that open a new window: record the address instead of leaving the page.
+  await cdp('Page.addScriptToEvaluateOnNewDocument', { source: `window.__opened=[];window.open=function(u){window.__opened.push(String(u));return null};
+    const click=HTMLAnchorElement.prototype.click;HTMLAnchorElement.prototype.click=function(){if(this.target==='_blank'||/^https?:/.test(this.href)&&new URL(this.href).origin!==location.origin){window.__opened.push(this.href);return}return click.call(this)};
+    document.addEventListener('click',e=>{const a=e.target.closest&&e.target.closest('a[href]');if(a&&(a.target==='_blank'||new URL(a.href).origin!==location.origin)){window.__opened.push(a.href);e.preventDefault()}},true);` });
   // The app opened directly at its Ingress path (as Home Assistant's panel frame loads it).
   await cdp('Page.navigate', { url: `${origin}${prefix}/` });
   await until(() => evaluate('document.readyState==="complete"'));
@@ -81,6 +90,7 @@ try {
   const about = /^(About woowtechbot|關於 woowtechbot)$/;
   const help = /^(Help|說明)$/;
   const settings = /^(Settings|設定)$/;
+  async function openAbout() {
   let openedBy = null;
   for (let attempt = 1; attempt <= 3 && !openedBy; attempt++) {
     await cdp('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
@@ -100,6 +110,9 @@ try {
     }
     await delay(1500);
   }
+  return openedBy;
+  }
+  const openedBy = await openAbout();
   report.openedBy = openedBy;
   if (!openedBy) {
     report.visible = await evaluate(`Array.from(document.querySelectorAll('button,[role=menuitem],a')).filter(e=>e.getClientRects().length).map(e=>(e.getAttribute('aria-label')||e.innerText||'').replace(/\\s+/g,' ').trim().slice(0,60)).filter(Boolean).slice(0,120)`);
@@ -110,10 +123,22 @@ try {
   await delay(600);
   await shot('about.png');
   step('about');
+  const dialogOpen = `Boolean(document.querySelector('[role=dialog][aria-labelledby="about-dialog-title"]'))`;
+  const linkNames = await evaluate(`Array.from(document.querySelectorAll('[role=dialog][aria-labelledby="about-dialog-title"] button,[role=dialog][aria-labelledby="about-dialog-title"] a')).map(e=>(e.innerText||'').trim()).filter(t=>t&&!/^(Close|關閉)$/.test(t))`);
+  report.linkTargets = [];
+  for (const name of linkNames) {
+    if (!(await evaluate(dialogOpen))) { if (!(await openAbout())) break; await delay(500); }
+    await evaluate('window.__opened.length=0, true');
+    const clicked = await clickWhere(`()=>Array.from(document.querySelectorAll('[role=dialog][aria-labelledby="about-dialog-title"] button,[role=dialog][aria-labelledby="about-dialog-title"] a')).find(e=>(e.innerText||'').trim()===${JSON.stringify(name)})`);
+    await delay(700);
+    const opened = await evaluate('window.__opened.slice()');
+    report.linkTargets.push({ name, clicked, opened, dialogStillOpen: await evaluate(dialogOpen) });
+  }
+  step('links');
   report.checks = {
     coreVersion0_1_219: /0\.1\.219/.test(dialog.text),
-    addonRepositoryLink: dialog.links.some(l => l.href.startsWith('https://github.com/WOOWTECH/Woow_ha_woowtechbot_add_on')),
-    noRawGithubusercontent: !dialog.links.some(l => /raw\.githubusercontent\.com/.test(l.href)),
+    addonRepositoryLink: report.linkTargets.some(l => l.opened.some(u => u.startsWith('https://github.com/WOOWTECH/Woow_ha_woowtechbot_add_on'))),
+    noRawGithubusercontent: !report.linkTargets.some(l => l.opened.some(u => /raw\.githubusercontent\.com/.test(u))),
   };
   report.result = Object.values(report.checks).every(Boolean) ? 'PASS' : 'FAIL';
   if (report.result !== 'PASS') process.exitCode = 1;

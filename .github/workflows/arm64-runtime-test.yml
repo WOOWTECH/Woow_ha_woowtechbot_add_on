@@ -65,10 +65,10 @@ jobs:
       - name: Load the image and check it is the recorded one
         run: |
           set -euo pipefail
-          cd "$RUNNER_TEMP/image"
-          gunzip -c "${{ matrix.file }}.tar.gz" | docker load
-          rm -f "${{ matrix.file }}.tar.gz"
-          expected=$(cat "${{ matrix.file }}.id")
+          img="$RUNNER_TEMP/image"
+          gunzip -c "$img/${{ matrix.file }}.tar.gz" | docker load
+          rm -f "$img/${{ matrix.file }}.tar.gz"
+          expected=$(cat "$img/${{ matrix.file }}.id")
           actual=$(docker image inspect --format '{{.Id}}' "$IMAGE")
           echo "expected=$expected actual=$actual"
           test "$expected" = "$actual"
