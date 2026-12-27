@@ -57,9 +57,13 @@ for (const file of ["src/rail.tsx", "src/point.tsx"]) {
   ]);
 }
 // React can assign image.src directly, bypassing setAttribute in the adapter.
-for (const file of ["src/components/settings/SettingsNav.tsx", "src/components/AboutDialog.tsx"]) {
+// AboutDialog also imports productLinks (patch 0006: the edition's own releases and issues).
+for (const [file, brandImport] of [
+  ["src/components/settings/SettingsNav.tsx", 'import { productName } from "@/lib/brand";\n'],
+  ["src/components/AboutDialog.tsx", 'import { productLinks, productName } from "@/lib/brand";\n'],
+]) {
   await replace(file, [
-    ['import { productName } from "@/lib/brand";\n', 'import { productName } from "@/lib/brand";\nimport { appPath } from "@/lib/ingress-runtime";\n'],
+    [brandImport, `${brandImport}import { appPath } from "@/lib/ingress-runtime";\n`],
     ['src="/app-icon.svg"', 'src={appPath("/app-icon.svg")}'],
   ]);
 }

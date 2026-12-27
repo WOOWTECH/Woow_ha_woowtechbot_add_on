@@ -4420,6 +4420,19 @@ index c3c2db9935a1e21f740953d3ef93343987ccfdd9..56e72478e64a78a535f94205f0a84f4c
  };
  
  const listed = (env: Record<string, string>) => agentsToolList(env).listed as Array<{ name: string; description: string; inputSchema: unknown; _meta?: Record<string, unknown> }>;
+diff --git a/server/drivers/agents-client-response.test.ts b/server/drivers/agents-client-response.test.ts
+index 67c8192a7d3c5b633d2244956be0a5fccacb1bf2..6f225e5dcbb38e4651a9024ed1a4a41073f62059 100644
+--- a/server/drivers/agents-client-response.test.ts
++++ b/server/drivers/agents-client-response.test.ts
+@@ -42,7 +42,7 @@ describe("agents harness response validation", () => {
+     const { url } = await fixture(JSON.stringify({ name: "report.txt", bytes: 42 }));
+     const handle = agentsMcp({ OMB_HARNESS_URL: url, OMB_COMMS_TOKEN: "fixture-token", OMB_BOT_ID: "fixture-bot", OMB_THREAD_ID: "fixture-thread" });
+     const reply = await handle({ jsonrpc: "2.0", id: 2, method: "tools/call", params: { name: "attach_file", arguments: { path: "/fixture/report.txt" } } });
+-    expect(reply).toMatchObject({ id: 2, result: { isError: false, content: [{ text: "Attached report.txt (42 bytes). It now appears in the chat with a preview." }] } });
++    expect(reply).toMatchObject({ id: 2, result: { isError: false, content: [{ text: "Attached report.txt (42 bytes). It now appears in this chat." }] } });
+   });
+ 
+   it.each(["upstream unavailable", "null", "[]"])("keeps a refused HTTP status with a non-object body %j", async (body) => {
 diff --git a/server/drivers/agents-helper-tools.ts b/server/drivers/agents-helper-tools.ts
 index 27df0f1171e9301b63e86875cd836d109ae1b1de..31f46f6688c8ebfa16da015b8e57a64fda90ea78 100644
 --- a/server/drivers/agents-helper-tools.ts
@@ -11376,6 +11389,20 @@ T9smFV`X`I7-vvJhTY&!ngH%!b
 literal 0
 HcmV?d00001
 
+diff --git a/server/tool-list-budget.test.ts b/server/tool-list-budget.test.ts
+index b177d9a9676ff0517f8c255b18d403b037ecde12..d057d2096d12d81041c8dadb573511e851ad9d10 100644
+--- a/server/tool-list-budget.test.ts
++++ b/server/tool-list-budget.test.ts
+@@ -77,7 +77,8 @@ describe("fitting a list into its share", () => {
+   });
+ 
+   it("then shortens tool descriptions, longest first, never below the floor, and keeps every tool, field, type, enum and required field", () => {
+-    const share = 40_000;
++    // generate_file (0032) adds about 4.6 KB at the floor: the floor now holds from 40,600 bytes.
++    const share = 41_000;
+     const fitted = fitToolListToShare(agents, share);
+     expect(fitted.fits).toBe(true);
+     expect(fitted.bytes).toBeLessThanOrEqual(share);
 diff --git a/server/turn-prompt-budget.test.ts b/server/turn-prompt-budget.test.ts
 index a5fa8d2e205ca2b25c59215cbb0fef664f865284..027e326a4e9a6b9df92b0c179e8afabde0a8fdfc 100644
 --- a/server/turn-prompt-budget.test.ts
@@ -11442,7 +11469,7 @@ index 8dd4cd19c322ca76c1a7fad0b32323812d06a50a..f06a59a3f3b495bab2683c1aff93be1c
  
 diff --git a/src/components/AttachmentImageMetadata.tsx b/src/components/AttachmentImageMetadata.tsx
 new file mode 100644
-index 0000000000000000000000000000000000000000..dad51cc8ef94a5e0a6fe32449aa7fc3fed8d96cf
+index 0000000000000000000000000000000000000000..59424c9cad4d6b85a3d76b500b5b95888b3f2a86
 --- /dev/null
 +++ b/src/components/AttachmentImageMetadata.tsx
 @@ -0,0 +1,94 @@
@@ -11464,7 +11491,7 @@ index 0000000000000000000000000000000000000000..dad51cc8ef94a5e0a6fe32449aa7fc3f
 +  if (!names) {
 +    names = new Map();
 +    for (const conversation of [...state.bots, ...state.groups, ...(state.forkPanel ? [state.forkPanel] : [])]) {
-+      for (const message of conversation.messages) {
++      for (const message of conversation.messages ?? []) {
 +        for (const file of message.attachments ?? []) {
 +          if (file.kind !== "image" || !("name" in file) || !file.name) continue;
 +          const url = attachmentImageUrl(file.path);
