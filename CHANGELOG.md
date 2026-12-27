@@ -17,11 +17,12 @@
 - Home Assistant 側邊欄（Ingress）：0.1.219 的配對頁多了一種去處（已登入的瀏覽器換客戶時會導向客戶頁），這個去處也會留在 Ingress 路徑之下。
 - 引擎版本不變：Claude Code 2.1.337、Codex 0.172.0。
 - 映像試建時多跑一個文件讀取測試（PDF、XLSX、CSV 各一份，用假的本機模型驅動真的上傳、工具呼叫與解析），和既有的檔案產生、檔案下載測試一起執行。
-- 品牌：帳號頁標題改成「你的 woowtechbot 帳號」（原本是「你的 MausBot 帳號」；登入上游帳號服務的地方仍寫 MausBot，因為那是上游的服務）。說明選單的「新功能」「傳送意見回饋」與「關於」裡的版本發布連結，改連本外掛的儲存庫（github.com/WOOWTECH/Woow_ha_woowtechbot_add_on 的 Releases 與 Issues），不再連上游的版本頁與 Discord；「關於」仍保留上游的 GitHub、文件、授權連結，以及「以 OpenMausBot 開放原始碼專案為基礎打造（Apache License 2.0）」的聲明。映像用環境變數 `OMB_PRODUCT_REPOSITORY` 設定，試建驗證會確認伺服器回報的是這個儲存庫。
+- 品牌：帳號頁標題改成「你的 woowtechbot 帳號」（原本是「你的 MausBot 帳號」；登入上游帳號服務的地方仍寫 MausBot，因為那是上游的服務）。說明選單的「新功能」「傳送意見回饋」與「關於」裡的版本發布連結，改連本外掛的儲存庫（github.com/WOOWTECH/Woow_ha_woowtechbot_add_on 的 Releases 與 Issues），不再連上游的版本頁與 Discord。「關於」的 GitHub 連結也改連本外掛的儲存庫，另有一個「OpenMausBot」連結連到上游；文件、授權仍連上游，「以 OpenMausBot 開放原始碼專案為基礎打造（Apache License 2.0）」的聲明保留。「關於」第一行顯示「woowtechbot 0.1.8（核心 OpenMausBot 0.1.219）」。映像用環境變數 `OMB_PRODUCT_REPOSITORY` 與 `OMB_EDITION_VERSION`（外掛版號）設定，試建驗證會確認伺服器回報的是這兩個值。
 - 供應鏈：GitHub 上 micromamba 2.10.0-0 釋出檔在 2026-12-18 被換成不同內容，所以 amd64 與 aarch64 的工具素材改從 conda-forge 的同版本建置檔（`micromamba-2.10.0-0.tar.bz2`）取出 `bin/micromamba`。建置前會同時核對壓縮檔的 SHA-256（記在兩份 `sources.json`）與執行檔本身的 SHA-256（審核過的清單與 `SHA256SUMS`，沒有改），所以映像裡的執行檔與 0.1.7 相同，不使用被替換的 GitHub 檔案。
 - 「新增裝置」的手機卡片改寫成上游的手機 App：「用 MausBot 手機 App 掃描 QR 碼」，並說明 App 由上游開源專案提供（不會寫成 woowtechbot 手機 App）；品牌掃描會擋下之後新增、卻沒列進上游 App 名單的同類句子。這兩句在繁中、簡中、英文以外的 18 種語言暫時顯示英文。
 - 繁體中文補齊其餘 143 條（裝置頁、客戶頁、技能掃描警告等），介面字串全部有繁中。
 - 主機沒有檔案轉檔環境時，機器人的工具清單不再列出 `generate_file`。兩個完整版映像都有轉檔環境，行為不變；aarch64 精簡版本來會列出這個工具、呼叫卻只會得到 503，現在不會列出。
+- `document_read` 的說明也只寫主機讀得到的格式：完整版照舊能讀 PDF、XLSX 與文字格式；精簡版沒有 PDF 與 Excel 讀取器，說明改寫成能讀 CSV、TSV、TXT、MD、JSON、讀不了 PDF 與 XLSX，收到 PDF 或 XLSX 時直接回覆這個說明，不再嘗試後失敗。
 - 檔案下載測試現在能辨認伺服器在「預期中的找不到檔案」之後發給總管機器人的所有事故通報（伺服器自己發的或機器人轉送的），不再依賴總管那一輪剛好因為別的原因提早停止；這個判斷的自我測試放在 `scripts/check.sh`。
 
 ## 0.1.7

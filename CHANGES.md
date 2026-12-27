@@ -29,9 +29,11 @@ commit b832de78c43c8d76e92d6f50fb1a8d33be364480.
   Branding: the account page's title is "Your woowtechbot account" (was "Your MausBot account"; signing in to
   upstream's account service still names MausBot, whose service it is). "What's new", "Send feedback" and the
   release notes in About open this add-on's repository (github.com/WOOWTECH/Woow_ha_woowtechbot_add_on: its
-  releases and its issues) instead of upstream's releases and Discord; About still links upstream's GitHub,
-  documentation and licence and keeps the attribution to OpenMausBot under the Apache License 2.0. The image sets
-  OMB_PRODUCT_REPOSITORY for this, and the candidate verification checks that the server reports it.
+  releases and its issues) instead of upstream's releases and Discord. About's GitHub link opens this add-on's
+  repository too, and a separate OpenMausBot link opens upstream's; documentation and licence still link upstream,
+  and the attribution to OpenMausBot under the Apache License 2.0 stays. About's first line reads "woowtechbot 0.1.8
+  (core OpenMausBot 0.1.219)". The image sets OMB_PRODUCT_REPOSITORY and OMB_EDITION_VERSION (the add-on version)
+  for this, and the candidate verification checks that the server reports both.
   Supply chain: the file that the release of micromamba 2.10.0-0 on GitHub served was replaced with different bytes
   on 2026-12-18, so the tool bundles (amd64 and aarch64) now take the same micromamba executable from conda-forge's
   build of that version (micromamba-2.10.0-0.tar.bz2, member bin/micromamba). Both the archive's SHA-256 (pinned in
@@ -46,6 +48,9 @@ commit b832de78c43c8d76e92d6f50fb1a8d33be364480.
   one. Where the host has no file renderer, generate_file is left out of the bots' tool list: both full images
   have one and behave as before, while the aarch64 Lite image, which listed the tool and answered 503 to it, no
   longer lists it.
+  document_read likewise describes only the formats the host can read: the full images read PDF, XLSX and the text
+  formats as before, while the Lite image, which has no PDF or Excel reader, says it reads CSV, TSV, TXT, MD and
+  JSON and cannot read PDF or XLSX, and answers a PDF or XLSX request with that explanation instead of failing.
   The file delivery smoke now recognises every incident report the server sends to the Chief bot after the expected
   missing-file refusal (from the harness itself or relayed by a bot), so it no longer depends on the Chief's turn
   stopping early for another reason; a self-test of that filter runs in scripts/check.sh.
