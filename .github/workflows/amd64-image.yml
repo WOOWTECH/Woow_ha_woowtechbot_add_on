@@ -85,7 +85,7 @@ jobs:
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           repository: WOOWTECH/Woow_podman_woowtechbot
-          ref: 02309b738987d84c20a36aa5dc2146079c4fa695
+          ref: 8daf486bae34ee2ffc2e912ebfd31655b4a82de9
           path: .build/derivative
           persist-credentials: false
       - name: Build the rootless Podman image on this exact HA build and run this build's file smokes on it
@@ -99,12 +99,67 @@ jobs:
           fi
           podman --version
           version=$(python3 scripts/check-release-inputs.py --arch amd64)
-          local_image="woowtechbot-candidate:$version"
-          config_id=$(docker inspect --type=image --format '{{.Id}}' "$local_image")
-          docker save "$local_image" | podman load
-          docker image rm "$local_image" >/dev/null
+          # The image as image-publish.yml would publish it: the candidate plus the source and revision labels.
+          trial="woowtechbot-trial-publish:$version"
+          printf 'FROM %s\nLABEL org.opencontainers.image.source="%s/%s" org.opencontainers.image.revision="%s"\n' \
+            "woowtechbot-candidate:$version" "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_SHA" | docker build --tag "$trial" -
+          test "$(docker inspect --type=image --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$trial")" = "$GITHUB_SHA"
+          config_id=$(docker inspect --type=image --format '{{.Id}}' "$trial")
+          mkdir -p "$RUNNER_TEMP/ha-candidate"
+          docker save "$trial" -o "$RUNNER_TEMP/ha-candidate/ha.tar"
+          docker image rm "$trial" "woowtechbot-candidate:$version" >/dev/null
+          podman load -i "$RUNNER_TEMP/ha-candidate/ha.tar"
+          test "$(podman image inspect --format '{{.Id}}' "$config_id")" = "${config_id#sha256:}"
+          zstd -T0 -6 --rm -q "$RUNNER_TEMP/ha-candidate/ha.tar" -o "$RUNNER_TEMP/ha-candidate/ha-candidate-amd64.tar.zst"
           df -h / | tail -n 1
           python3 -B .build/derivative/scripts/test-local-core.py "$config_id" --preview-version "$version" | tee "$RUNNER_TEMP/trial.out"
           image=$(python3 -c 'import json,sys; print(json.loads(open(sys.argv[1]).read().splitlines()[-1])["image"])' "$RUNNER_TEMP/trial.out")
           WTB_TRIAL_BASE="$config_id" WTB_TRIAL_HA_COMMIT="$(git rev-parse HEAD)" \
             .build/derivative/tests/derivative-file-smokes.sh "$image" "$PWD"
+          # The 12-27 brand decisions on the Podman image: About's releases/feedback open the Podman repository,
+          # the core is 0.1.219, the zh-TW account title is no longer "MausBot".
+          name=wtb-trial-brand
+          podman volume create "$name" >/dev/null
+          podman run -d --name "$name" --network none --shm-size 512m \
+            --volume "$name:/data" --tmpfs /run/woowtechbot:rw,mode=0700,size=1m \
+            --env-file .build/derivative/config/woowtechbot.env.example -e OMB_CONTROL_PLANE_URL= \
+            -e OMB_DISABLE_MODEL_MANIFEST_FETCH=1 -e OMB_DISABLE_MODEL_CATALOG_FETCH=1 "$image" >/dev/null
+          podman exec "$name" node -e "(async()=>{for(let i=0;i<960;i++){try{if((await fetch('http://127.0.0.1:8799/api/health')).ok)return;}catch{} await new Promise(r=>setTimeout(r,250));}process.exit(1)})()" \
+            || { podman logs --tail 60 "$name" || :; echo 'server did not become healthy'; exit 1; }
+          probe='const [p, k] = process.argv.slice(1); fetch("http://127.0.0.1:8799" + p).then(r => r.json()).then(j => console.log(j[k] ?? "")).catch(() => process.exit(1))'
+          core=$(podman exec "$name" node -e "$probe" /api/health version)
+          repository=$(podman exec "$name" node -e "$probe" /api/brand repository)
+          echo "core=$core repository=$repository"
+          test "$core" = 0.1.219
+          test "$repository" = https://github.com/WOOWTECH/Woow_podman_woowtechbot
+          if podman exec "$name" grep -rlF "你的 MausBot 帳號" /app/dist; then echo 'account title still says MausBot'; exit 1; fi
+          podman exec "$name" grep -rqF -e "你的 {app} 帳號" -e "你的 woowtechbot 帳號" /app/dist
+          podman rm -f "$name" >/dev/null
+          podman volume rm -f "$name" >/dev/null
+          echo "brand checks passed"
+          # For the real-host VM test: the publish-shaped candidate and its metadata (three days, not a release).
+          python3 - "$RUNNER_TEMP/ha-candidate" "$config_id" "$version" "$(git -C .build/derivative rev-parse HEAD)" "$image" <<'PY'
+          import hashlib, json, os, sys
+          d, config_id, version, podman_commit, image = sys.argv[1:]
+          archive = 'ha-candidate-amd64.tar.zst'
+          h = hashlib.sha256()
+          with open(os.path.join(d, archive), 'rb') as f:
+              for chunk in iter(lambda: f.read(1 << 20), b''):
+                  h.update(chunk)
+          meta = {'config_id': config_id, 'ha_commit': os.environ['GITHUB_SHA'], 'run_id': int(os.environ['GITHUB_RUN_ID']),
+                  'version': version, 'archive': archive, 'archive_sha256': h.hexdigest(),
+                  'archive_bytes': os.path.getsize(os.path.join(d, archive)), 'podman_commit': podman_commit,
+                  'podman_trial_image': image, 'note': 'unpublished HA candidate for a disposable real-host test only'}
+          json.dump(meta, open(os.path.join(d, 'ha-candidate.json'), 'w'), indent=2)
+          print(json.dumps(meta))
+          PY
+      - name: Upload the candidate for the real-host test (three days)
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: ha-0.1.8-candidate-amd64
+          path: |
+            ${{ runner.temp }}/ha-candidate/ha-candidate-amd64.tar.zst
+            ${{ runner.temp }}/ha-candidate/ha-candidate.json
+          retention-days: 3
+          compression-level: 0
+          if-no-files-found: error
