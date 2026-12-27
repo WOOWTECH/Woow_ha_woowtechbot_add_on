@@ -85,7 +85,7 @@ jobs:
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           repository: WOOWTECH/Woow_podman_woowtechbot
-          ref: 8daf486bae34ee2ffc2e912ebfd31655b4a82de9
+          ref: 8a32b69a65de61aa1768e0b06430d3daebdb3c8a
           path: .build/derivative
           persist-credentials: false
       - name: Build the rootless Podman image on this exact HA build and run this build's file smokes on it
@@ -137,6 +137,12 @@ jobs:
           echo "zh-TW account title: $title"
           test -n "$title"
           if grep -q MausBot <<<"$title"; then echo 'account title still says MausBot'; exit 1; fi
+          # Core rev2: the phone card of Add a device names upstream's MausBot phone app, never this product.
+          phone=$(podman exec "$name" sh -c 'grep -rhoE "\"devicesPage\.(add\.phoneLine|addFlow\.phoneLede)\":\"[^\"]*\"" /app/dist' | sort -u)
+          echo "phone card: $phone"
+          grep -qF 'Scan a code with the MausBot phone app' <<<"$phone"
+          grep -qF '用 MausBot 手機 App 掃描 QR 碼' <<<"$phone"
+          if grep -qiE 'woowtechbot|\{app\}' <<<"$phone"; then echo 'phone card names this product'; exit 1; fi
           podman rm -f "$name" >/dev/null
           podman volume rm -f "$name" >/dev/null
           echo "brand checks passed"
