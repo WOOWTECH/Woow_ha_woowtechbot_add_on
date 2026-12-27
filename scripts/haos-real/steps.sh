@@ -36,24 +36,51 @@ check_image() {   # the add-on container runs the candidate: registry manifest c
   jq -e .same "$OUT/$name.json" >/dev/null
 }
 
+# Non-zero exits of the add-on the Supervisor has logged so far (a fresh VM per job, so none before the first start).
+supervisor_exit_count() { hs 'docker logs hassio_supervisor 2>&1' | grep -c 'App woowtechbot exited with non-zero exit code' || :; }
+
+# first_start_holds NAME EXITS_BEFORE CHECK_NEW_LAUNCHER: the first start must succeed (0.1.8: no restart is allowed). 75 s
+# after the add-on answered its health check (past the launcher's 60 s managed MCP window, which starts before that), the
+# Supervisor still reports started, the container is running and was never restarted, the Supervisor logged no new
+# non-zero exit, and the add-on log has no "failed to apply the protected Odoo connections". With CHECK_NEW_LAUNCHER=1 the
+# log must also show the 0.1.8 launcher's line for no Odoo connection turned on (the options keep both connections off).
+first_start_holds() {
+  local name=$1 before=$2 check_new=${3:-1} state container exits logs failed=false nowait=false
+  sleep 75
+  state=$(sup_ok GET /addons/$SLUG/info | jq -r .data.state) || state=unknown
+  container=$(hs "docker inspect -f '{{.State.Status}} {{.RestartCount}}' $CONTAINER") || container='unknown -1'
+  exits=$(supervisor_exit_count)
+  logs=$(hs "docker logs $CONTAINER" 2>&1 || :)
+  grep -E 'managed MCP|^startup:' <<<"$logs" > "$OUT/managed-mcp-log-$name.txt" || :
+  grep -q 'failed to apply the protected Odoo connections' <<<"$logs" && failed=true
+  grep -q 'no protected Odoo connection is turned on; startup does not wait' <<<"$logs" && nowait=true
+  jq -n --arg state "$state" --arg status "${container% *}" --argjson restarts "${container#* }" --argjson before "$before" \
+     --argjson exits "$exits" --argjson failed "$failed" --argjson nowait "$nowait" --argjson check "$check_new" \
+    '{supervisor_state: $state, container_status: $status, container_restarts: $restarts,
+      supervisor_nonzero_exits_before: $before, supervisor_nonzero_exits_after: $exits,
+      managed_mcp_failure_in_log: $failed, no_wait_line_in_log: $nowait, starts: 1,
+      pass: ($state == "started" and $status == "running" and $restarts == 0 and $exits == $before and ($failed | not)
+             and ($check == 0 or $nowait))}' | tee "$OUT/first-start-$name.json"
+  jq -e .pass "$OUT/first-start-$name.json" >/dev/null
+}
+
 start_addon() {
-  local name=$1 t0=$SECONDS
+  local name=$1 check_new=${2:-1} t0=$SECONDS before
   sup_ok POST /addons/$SLUG/options "$(cat "$RUNNER_TEMP/options.json")" >/dev/null
+  before=$(supervisor_exit_count)
   sup_ok POST /addons/$SLUG/start >/dev/null
-  # Recorded as a finding, then started again (at most 4 starts): the launcher stops the add-on when the server is not
-  # ready for the managed MCP sync within 60 s, which a slow (emulated) start can exceed.
-  local attempt=1
-  until wait_state started; do
-    cp "$OUT/addon-error-log-tail.txt" "$OUT/start-failure-$name-$attempt.txt" 2>/dev/null || :
-    grep -q 'failed to apply the protected Odoo connections' "$OUT/start-failure-$name-$attempt.txt" || return 1
-    (( attempt < 4 )) || return 1
-    log "start $attempt stopped by the 60 s managed MCP sync timeout ($((SECONDS - t0)) s so far); starting again"
-    attempt=$((attempt + 1))
-    sup_ok POST /addons/$SLUG/start >/dev/null
-  done
-  echo "{\"starts\": $attempt}" > "$OUT/starts-$name.json"
+  # One start only: an add-on that ends up in error (for example exit 1 from the launcher) fails the run; it is not
+  # started again.
+  if ! wait_state started; then
+    cp "$OUT/addon-error-log-tail.txt" "$OUT/start-failure-$name-1.txt" 2>/dev/null || :
+    echo '{"starts": 1, "first_start_ok": false}' > "$OUT/starts-$name.json"
+    log "the first start failed ($((SECONDS - t0)) s); no second start (0.1.8 must start on the first try)"
+    return 1
+  fi
   wait_health "health-$name"
-  log "started and healthy in $((SECONDS - t0)) s"
+  first_start_holds "$name" "$before" "$check_new"
+  echo '{"starts": 1, "first_start_ok": true}' > "$OUT/starts-$name.json"
+  log "started on the first try and still running 75 s after it was healthy ($((SECONDS - t0)) s)"
 }
 
 step=${1:?step}
@@ -159,7 +186,7 @@ case $step in
     t0=$SECONDS
     sup_ok POST /store/addons/$SLUG/install >/dev/null
     log "0.1.7 install from GHCR took $((SECONDS - t0)) s"
-    start_addon old
+    start_addon old 0
     addon_info | tee "$OUT/addon-info-0.1.7.json"
     hs "docker inspect -f '{{.Image}} {{.Config.Image}}' $CONTAINER" | tee "$OUT/image-0.1.7.txt"
     in_addon "--user 0" "$REPO/scripts/test-candidate-lifecycle.mjs" create /tmp/haos-state.json | tee "$OUT/lifecycle-create-0.1.7.json"
@@ -174,10 +201,12 @@ case $step in
     addon_info | tee "$OUT/addon-info-update-offered.json"
     jq -e '.update_available == true and .version_latest == "'"$VERSION"'"' "$OUT/addon-info-update-offered.json" >/dev/null
     t0=$SECONDS
+    before=$(supervisor_exit_count)
     sup_ok POST /store/addons/$SLUG/update '{"backup":true}' >/dev/null
     log "Supervisor update 0.1.7 -> $VERSION took $((SECONDS - t0)) s"
     wait_state started
     wait_health health-after-update
+    first_start_holds updated "$before" 1
     addon_info | tee "$OUT/addon-info-updated.json"
     check_image image-updated
     hs "docker exec -i --user 0 $CONTAINER sh -c 'umask 077; cat > /tmp/haos-state.json'" < "$RUNNER_TEMP/state.json"

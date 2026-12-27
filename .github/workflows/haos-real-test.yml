@@ -2,13 +2,16 @@ name: HAOS real test (test branch only)
 # Test branch only (test/haos-real-20261228), never merged, nothing pushed or published. Boots the official Home Assistant
 # OS release image (generic-x86-64 / generic-aarch64 18.4, sha256 checked against the GitHub release asset digest) in
 # QEMU on GitHub runners, so the add-on runs under a real Supervisor and HA Core instead of a simulated one:
-#   build-amd64     builds the amd64 0.1.8 candidate from PR #61 head 9d741ca (the same steps as amd64-image.yml)
+#   build-amd64     builds the amd64 0.1.8 candidate from PR #61 head e94a8a8 (the same steps as amd64-image.yml)
 #   fresh-amd64     onboarding through the REST API, the candidate as a local add-on that the Supervisor pulls from a
 #                   one-off loopback registry, then through HA's frontend and Ingress: pairing, a bot, fake-model turns,
 #                   generate_file, document_read, About; the tool checks inside the add-on; a Supervisor backup and
 #                   restore; stop and uninstall
 #   upgrade-amd64   the public 0.1.7 (from GHCR) installed first, data written, then the Supervisor update to 0.1.8
-#   lite-aarch64    the aarch64 Lite candidate of run 52124656216 on HAOS generic-aarch64 (KVM if the runner has it)
+#   lite-aarch64    the aarch64 Lite candidate of run 52190093702 (PR #61 head e94a8a8) on HAOS generic-aarch64, twice
+#                   in parallel (KVM if the runner has it; ubuntu-24.04-arm has none, so QEMU TCG: a slow machine)
+# Every start of 0.1.8 must succeed on the first try: an add-on that ends in error (exit 1) fails the run, nothing is
+# started again, and the add-on must still be running 75 s after it answered its health check.
 on:
   push:
     branches:
@@ -16,7 +19,7 @@ on:
   workflow_dispatch:
 # One group per commit, so a fix for one job does not cancel the other jobs still running on the previous commit.
 # A commit message with [lite-only] or [amd64-only] runs just that part; [reuse-build] skips the amd64 build and takes the
-# candidate image that build-amd64 of run CANDIDATE_RUN made from the same commit 9d741ca.
+# candidate image that build-amd64 of run CANDIDATE_RUN made from the same commit (set CANDIDATE_RUN first).
 concurrency:
   group: haos-real-${{ github.sha }}
   cancel-in-progress: true
@@ -24,14 +27,14 @@ permissions:
   contents: read
   actions: read
 env:
-  SOURCE_COMMIT: 9d741ca00e4a3ac266200a1d3b7681abb8c47d59
-  LITE_RUN: '52124656216'
-  CANDIDATE_RUN: '52165101976'
+  SOURCE_COMMIT: e94a8a85259f678aa0cd1aaf76dd90e3ed8c1876
+  LITE_RUN: '52190093702'
+  CANDIDATE_RUN: ''
   VERSION: '0.1.8'
   CORE_VERSION: '0.1.219'
 jobs:
   build-amd64:
-    name: build amd64 candidate (9d741ca)
+    name: build amd64 candidate (e94a8a8)
     if: ${{ !contains(github.event.head_commit.message, '[lite-only]') && !contains(github.event.head_commit.message, '[reuse-build]') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 120
@@ -141,7 +144,7 @@ jobs:
         with:
           name: haos-amd64-candidate
           path: /mnt/image
-      - name: Take the candidate of run ${{ env.CANDIDATE_RUN }} (same commit 9d741ca)
+      - name: Take the candidate of run ${{ env.CANDIDATE_RUN }} (same commit)
         if: ${{ needs.build-amd64.result == 'skipped' }}
         env:
           GH_TOKEN: ${{ github.token }}
@@ -219,12 +222,16 @@ jobs:
           retention-days: 7
 
   lite-aarch64:
-    name: HAOS generic-aarch64 Lite
+    name: HAOS generic-aarch64 Lite (round ${{ matrix.round }})
     if: ${{ !contains(github.event.head_commit.message, '[amd64-only]') }}
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        round: [1, 2]
     env:
-      OUT: ${{ github.workspace }}/haos-real/lite-aarch64
+      OUT: ${{ github.workspace }}/haos-real/lite-aarch64-${{ matrix.round }}
       IMAGE: woowtechbot-candidate:0.1.8-aarch64-lite
       ADDON_ARCH: aarch64
       VARIANT: lite
@@ -299,6 +306,6 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
-          name: haos-real-lite-aarch64
-          path: haos-real/lite-aarch64
+          name: haos-real-lite-aarch64-${{ matrix.round }}
+          path: haos-real/lite-aarch64-${{ matrix.round }}
           retention-days: 7
