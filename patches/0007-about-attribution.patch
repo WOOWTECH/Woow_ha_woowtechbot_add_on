@@ -179,8 +179,119 @@ index 0000000000000000000000000000000000000000..b80f3a5946ae9dd4472d2c866f70f47c
 +  for (const label of ["GitHub", "文件", "授權"]) expect(plain).toContain(`>${label}</button>`);
 +  for (const label of ["版本發布", "傳送意見回饋"]) expect(plain).not.toContain(`>${label}</button>`);
 +});
+diff --git a/src/components/AboutDialog.rev3.test.ts b/src/components/AboutDialog.rev3.test.ts
+new file mode 100644
+index 0000000000000000000000000000000000000000..e2fa3b949ff842bececfb359fc5126ecc20d9e26
+--- /dev/null
++++ b/src/components/AboutDialog.rev3.test.ts
+@@ -0,0 +1,105 @@
++// woowtechbot rev3: About names a server edition's own release (OMB_EDITION_VERSION) the way the desktop edition does, and
++// its GitHub link opens the edition's own repository (OMB_PRODUCT_REPOSITORY) while Docs and License stay upstream's.
++// Without either setting (PaaS sets neither) the dialog is byte for byte what rev2 rendered.
++import { createElement } from "react";
++import { renderToStaticMarkup } from "react-dom/server";
++import { afterEach, describe, expect, it, vi } from "vitest";
++
++import { APP_REPOSITORY, DOCS_URL, LICENSE_URL, appVersion } from "@/lib/app-links";
++import { applyBrand, DEFAULT_BRAND, type BrandStatus } from "@/lib/brand";
++import { setLocale } from "@/lib/i18n";
++import { AboutDialog, aboutLinks } from "./AboutDialog";
++
++/** rev2's markup (core 4d8c99964), captured before rev3: a server edition's page in a browser, and a desktop app's own
++ * page without an edition, in English and Traditional Chinese. */
++const REV2: Record<string, string> = {
++  "browser-en": "<link rel=\"preload\" as=\"image\" href=\"/app-icon.svg\"/><div class=\"fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-6\"><div role=\"dialog\" aria-modal=\"true\" aria-labelledby=\"about-dialog-title\" class=\"w-full max-w-[360px] rounded-2xl border border-hairline/50 bg-panel p-6 text-center shadow-2xl\"><img src=\"/app-icon.svg\" alt=\"\" width=\"56\" height=\"56\" class=\"mx-auto size-14\"/><h2 id=\"about-dialog-title\" class=\"mt-3 text-[17px] font-semibold text-ink\">woowtechbot</h2><p class=\"mt-1 text-[13px] text-ink-secondary\">Version 0.1.219</p><p class=\"mt-3 text-[13px] leading-relaxed text-ink-secondary\">woowtechbot is built on the OpenMausBot open-source project (Apache License 2.0).</p><div class=\"mt-4 flex flex-wrap justify-center gap-x-4 gap-y-1.5 text-[13px]\"><button type=\"button\" class=\"text-accent hover:underline\">GitHub</button><button type=\"button\" class=\"text-accent hover:underline\">Docs</button><button type=\"button\" class=\"text-accent hover:underline\">License</button></div><button type=\"button\" class=\"mt-5 w-full rounded-xl bg-raised px-4 py-2 text-[13px] font-medium text-ink hover:brightness-110\">Close</button></div></div>",
++  "app-en": "<link rel=\"preload\" as=\"image\" href=\"/app-icon.svg\"/><div class=\"fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-6\"><div role=\"dialog\" aria-modal=\"true\" aria-labelledby=\"about-dialog-title\" class=\"w-full max-w-[360px] rounded-2xl border border-hairline/50 bg-panel p-6 text-center shadow-2xl\"><img src=\"/app-icon.svg\" alt=\"\" width=\"56\" height=\"56\" class=\"mx-auto size-14\"/><h2 id=\"about-dialog-title\" class=\"mt-3 text-[17px] font-semibold text-ink\">woowtechbot</h2><p class=\"mt-1 text-[13px] text-ink-secondary\">Version 0.1.219 · macOS</p><p class=\"mt-3 text-[13px] leading-relaxed text-ink-secondary\">woowtechbot is built on the OpenMausBot open-source project (Apache License 2.0).</p><div class=\"mt-4 flex flex-wrap justify-center gap-x-4 gap-y-1.5 text-[13px]\"><button type=\"button\" class=\"text-accent hover:underline\">GitHub</button><button type=\"button\" class=\"text-accent hover:underline\">Docs</button><button type=\"button\" class=\"text-accent hover:underline\">License</button></div><button type=\"button\" class=\"mt-5 w-full rounded-xl bg-raised px-4 py-2 text-[13px] font-medium text-ink hover:brightness-110\">Close</button></div></div>",
++  "browser-zh-tw": "<link rel=\"preload\" as=\"image\" href=\"/app-icon.svg\"/><div class=\"fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-6\"><div role=\"dialog\" aria-modal=\"true\" aria-labelledby=\"about-dialog-title\" class=\"w-full max-w-[360px] rounded-2xl border border-hairline/50 bg-panel p-6 text-center shadow-2xl\"><img src=\"/app-icon.svg\" alt=\"\" width=\"56\" height=\"56\" class=\"mx-auto size-14\"/><h2 id=\"about-dialog-title\" class=\"mt-3 text-[17px] font-semibold text-ink\">woowtechbot</h2><p class=\"mt-1 text-[13px] text-ink-secondary\">版本 0.1.219</p><p class=\"mt-3 text-[13px] leading-relaxed text-ink-secondary\">woowtechbot 以 OpenMausBot 開放原始碼專案為基礎打造（Apache License 2.0）。</p><div class=\"mt-4 flex flex-wrap justify-center gap-x-4 gap-y-1.5 text-[13px]\"><button type=\"button\" class=\"text-accent hover:underline\">GitHub</button><button type=\"button\" class=\"text-accent hover:underline\">文件</button><button type=\"button\" class=\"text-accent hover:underline\">授權</button></div><button type=\"button\" class=\"mt-5 w-full rounded-xl bg-raised px-4 py-2 text-[13px] font-medium text-ink hover:brightness-110\">關閉</button></div></div>",
++  "app-zh-tw": "<link rel=\"preload\" as=\"image\" href=\"/app-icon.svg\"/><div class=\"fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-6\"><div role=\"dialog\" aria-modal=\"true\" aria-labelledby=\"about-dialog-title\" class=\"w-full max-w-[360px] rounded-2xl border border-hairline/50 bg-panel p-6 text-center shadow-2xl\"><img src=\"/app-icon.svg\" alt=\"\" width=\"56\" height=\"56\" class=\"mx-auto size-14\"/><h2 id=\"about-dialog-title\" class=\"mt-3 text-[17px] font-semibold text-ink\">woowtechbot</h2><p class=\"mt-1 text-[13px] text-ink-secondary\">版本 0.1.219 · macOS</p><p class=\"mt-3 text-[13px] leading-relaxed text-ink-secondary\">woowtechbot 以 OpenMausBot 開放原始碼專案為基礎打造（Apache License 2.0）。</p><div class=\"mt-4 flex flex-wrap justify-center gap-x-4 gap-y-1.5 text-[13px]\"><button type=\"button\" class=\"text-accent hover:underline\">GitHub</button><button type=\"button\" class=\"text-accent hover:underline\">文件</button><button type=\"button\" class=\"text-accent hover:underline\">授權</button></div><button type=\"button\" class=\"mt-5 w-full rounded-xl bg-raised px-4 py-2 text-[13px] font-medium text-ink hover:brightness-110\">關閉</button></div></div>"
++};
++
++const BROWSER = { location: { host: "bots.example.test" } };
++const APP = { ogb: { platform: "darwin", app: { version: "0.1.219", edition: "", ownPage: true } }, location: { host: "127.0.0.1:8799" } };
++const REPO = "https://github.com/WOOWTECH/Woow_ha_woowtechbot_add_on";
++
++function about(page: object, status: Partial<BrandStatus> = {}): string {
++  applyBrand({ brand: DEFAULT_BRAND, source: "default", file: "", ...status });
++  vi.stubGlobal("window", page);
++  return renderToStaticMarkup(createElement(AboutDialog, { open: true, onClose: () => {} }));
++}
++
++afterEach(() => {
++  applyBrand({ brand: DEFAULT_BRAND, source: "default", file: "" });
++  vi.unstubAllGlobals();
++  setLocale("en");
++});
++
++describe("woowtechbot rev3: without OMB_EDITION_VERSION or OMB_PRODUCT_REPOSITORY, About is rev2's", () => {
++  it("renders the same markup in a browser and in an app window, in English and Traditional Chinese", () => {
++    expect(appVersion()).toBe("0.1.219");
++    for (const locale of ["en", "zh-tw"]) {
++      setLocale(locale);
++      expect(about(BROWSER), locale).toBe(REV2[`browser-${locale}`]);
++      expect(about(APP), locale).toBe(REV2[`app-${locale}`]);
++    }
++  });
++
++  it("ignores an edition number that is not a plain version, and links upstream's project", () => {
++    setLocale("zh-tw");
++    for (const editionVersion of ["", "latest", "0.1", "0.1.8<b>", "v0.1.8"]) expect(about(BROWSER, { editionVersion }), editionVersion).toBe(REV2["browser-zh-tw"]);
++    expect(aboutLinks({ repository: null, releases: null, feedback: null })).toEqual([
++      { href: APP_REPOSITORY, label: "GitHub" }, { href: DOCS_URL, label: "文件" }, { href: LICENSE_URL, label: "授權" },
++    ]);
++  });
++});
++
++describe("woowtechbot rev3: a server edition's release in About", () => {
++  it("names the edition's release with the OpenMausBot core, as the desktop edition does", () => {
++    setLocale("zh-tw");
++    const zh = about(BROWSER, { editionVersion: "0.1.8" });
++    expect(zh).toContain('<p class="mt-1 text-[13px] text-ink-secondary">woowtechbot 0.1.8（核心 OpenMausBot 0.1.219）</p>');
++    expect(zh).toContain("woowtechbot 以 OpenMausBot 開放原始碼專案為基礎打造（Apache License 2.0）。");
++    expect(zh).not.toContain(">版本 0.1.219</p>");
++    setLocale("en");
++    expect(about(BROWSER, { editionVersion: "0.1.8-1" })).toContain(">woowtechbot 0.1.8-1 (core OpenMausBot 0.1.219)</p>");
++  });
++
++  it("leaves another app's window alone: its first line is that app's version, and the server shows below it", () => {
++    const html = about({ ogb: { platform: "darwin", app: { version: "0.1.230", ownPage: false } }, location: { host: "bots.example.test" } }, { editionVersion: "0.1.8" });
++    expect(html).toContain(">Version 0.1.230 · macOS</p>");
++    expect(html).not.toContain("woowtechbot 0.1.8");
++  });
++
++  it("lets a desktop edition's window name its own release over the server's", () => {
++    setLocale("zh-tw");
++    const html = about({ ogb: { platform: "linux", app: { version: "0.1.219", edition: "0.1.9", ownPage: false } }, location: { host: "bots.example.test" } }, { editionVersion: "0.1.8" });
++    expect(html).toContain(">woowtechbot 0.1.9（核心 OpenMausBot 0.1.219） · Linux</p>");
++    expect(html).not.toContain("woowtechbot 0.1.8");
++  });
++});
++
++describe("woowtechbot rev3: About's GitHub link", () => {
++  it("opens the edition's repository, keeps an OpenMausBot link to the core's, and leaves Docs and License upstream's", () => {
++    setLocale("zh-tw");
++    expect(aboutLinks({ repository: REPO, releases: `${REPO}/releases`, feedback: `${REPO}/issues` })).toEqual([
++      { href: REPO, label: "GitHub" },
++      { href: DOCS_URL, label: "文件" },
++      { href: `${REPO}/releases`, label: "版本發布" },
++      { href: `${REPO}/issues`, label: "傳送意見回饋" },
++      { href: APP_REPOSITORY, label: "OpenMausBot" },
++      { href: LICENSE_URL, label: "授權" },
++    ]);
++    expect(DOCS_URL).toBe(`${APP_REPOSITORY}/tree/main/docs`);
++    expect(LICENSE_URL).toBe(`${APP_REPOSITORY}/blob/main/LICENSE`);
++    const html = about(BROWSER, { repository: REPO, editionVersion: "0.1.8" });
++    const labels = [...html.matchAll(/<button type="button" class="text-accent hover:underline">([^<]+)<\/button>/g)].map((m) => m[1]);
++    expect(labels).toEqual(["GitHub", "文件", "版本發布", "傳送意見回饋", "OpenMausBot", "授權"]);
++    expect(html).toContain("以 OpenMausBot 開放原始碼專案為基礎打造（Apache License 2.0）");
++  });
++
++  it("ignores a repository that is not a plain GitHub address", () => {
++    setLocale("zh-tw");
++    expect(about(BROWSER, { repository: "https://example.test/a/b" })).toBe(REV2["browser-zh-tw"]);
++  });
++});
 diff --git a/src/components/AboutDialog.tsx b/src/components/AboutDialog.tsx
-index 3a6c8cb6671d4de490002b5650ba68d883c7342c..f24609b9cb13b2bd64934c0e55d3167abe8d512c 100644
+index 3a6c8cb6671d4de490002b5650ba68d883c7342c..741eeb8bb4ad959057ea12ca6dcbb3869c3a839d 100644
 --- a/src/components/AboutDialog.tsx
 +++ b/src/components/AboutDialog.tsx
 @@ -5,15 +5,17 @@ import {
@@ -195,7 +306,7 @@ index 3a6c8cb6671d4de490002b5650ba68d883c7342c..f24609b9cb13b2bd64934c0e55d3167a
  } from "@/lib/app-links";
 -import { productName } from "@/lib/brand";
 -import { t } from "@/lib/i18n";
-+import { productLinks, productName } from "@/lib/brand";
++import { productLinks, productName, productRepositoryLink, serverEditionVersion } from "@/lib/brand";
 +import { activeLocale, t } from "@/lib/i18n";
  import { useOtherServerName } from "@/lib/other-server";
  
@@ -204,7 +315,7 @@ index 3a6c8cb6671d4de490002b5650ba68d883c7342c..f24609b9cb13b2bd64934c0e55d3167a
  /** The app's own version first; `server` (useOtherServerName: set only when the app's window shows another server) adds a
   * line naming it with the version its page runs. A browser, or an app too old to say, keeps the page's version on one line. */
  export function aboutVersionLines({ app, bundle, platform, server }: {
-@@ -27,6 +29,14 @@ export function aboutVersionLines({ app, bundle, platform, server }: {
+@@ -27,6 +29,45 @@ export function aboutVersionLines({ app, bundle, platform, server }: {
    return server ? [line(app.version), t("about.connectedTo", { name: server, version: bundle })] : [line(app.version)];
  }
  
@@ -216,10 +327,41 @@ index 3a6c8cb6671d4de490002b5650ba68d883c7342c..f24609b9cb13b2bd64934c0e55d3167a
 +  return locale.startsWith("zh") ? `${product} ${edition}（核心 ${APP_NAME} ${core}）` : `${product} ${edition} (core ${APP_NAME} ${core})`;
 +}
 +
++/** woowtechbot: the edition's release line About shows first. A desktop edition's window names its own release on every
++ * page (`app.edition`, with the core the app carries); a server edition's page in a browser names the release its server
++ * reports (OMB_EDITION_VERSION, with this page's core). Null otherwise, and About keeps the core's version line as before:
++ * a server that names no release (PaaS), or another app's window, whose first line is that app's own version. */
++export function aboutEditionLine({ app, bundle, serverEdition, product, locale }: {
++  app?: { version: string; edition?: string } | null;
++  bundle: string;
++  serverEdition: string;
++  product: string;
++  locale: string;
++}): string | null {
++  const appEdition = desktopEditionVersion();
++  if (appEdition) return editionVersionLine({ edition: appEdition, core: app?.version, product, locale });
++  if (app?.version) return null;
++  return editionVersionLine({ edition: serverEdition, core: bundle, product, locale });
++}
++
++/** woowtechbot: About's links. GitHub opens this edition's own repository when its server names one (OMB_PRODUCT_REPOSITORY)
++ * and then an OpenMausBot link keeps the core's own repository one click away; Docs and License always stay upstream's,
++ * as its Apache License 2.0 notice asks. Without a repository the list is the same as before. */
++export function aboutLinks({ repository, releases, feedback }: { repository: string | null; releases: string | null; feedback: string | null }): Array<{ href: string; label: string }> {
++  return [
++    { href: repository ?? APP_REPOSITORY, label: "GitHub" },
++    { href: DOCS_URL, label: t("about.docs") },
++    ...(releases ? [{ href: releases, label: t("about.releases") }] : []),
++    ...(feedback ? [{ href: feedback, label: t("sidebar.menu.feedback") }] : []),
++    ...(repository ? [{ href: APP_REPOSITORY, label: APP_NAME }] : []),
++    { href: LICENSE_URL, label: t("about.license") },
++  ];
++}
++
  export function AboutDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
    const closeRef = useRef<HTMLButtonElement>(null);
    const server = useOtherServerName(open);
-@@ -46,7 +56,12 @@ export function AboutDialog({ open, onClose }: { open: boolean; onClose: () => v
+@@ -46,7 +87,13 @@ export function AboutDialog({ open, onClose }: { open: boolean; onClose: () => v
  
    if (!open) return null;
  
@@ -227,13 +369,14 @@ index 3a6c8cb6671d4de490002b5650ba68d883c7342c..f24609b9cb13b2bd64934c0e55d3167a
 +  const { releases, feedback } = productLinks();
 +  const platform = platformLabel(window.ogb?.platform);
 +  const [coreLine, connected] = aboutVersionLines({ app: window.ogb?.app, bundle: appVersion(), platform, server });
-+  // woowtechbot: in a desktop edition's window the first line names its own release, whichever server's page this is.
-+  const edition = editionVersionLine({ edition: desktopEditionVersion(), core: window.ogb?.app?.version, product: productName(), locale: activeLocale() });
++  // woowtechbot: in a desktop edition's window the first line names its own release, whichever server's page this is; in a
++  // browser, the release of the server edition the page comes from, when it names one.
++  const edition = aboutEditionLine({ app: window.ogb?.app, bundle: appVersion(), serverEdition: serverEditionVersion(), product: productName(), locale: activeLocale() });
 +  const version = edition ? `${edition}${platform ? ` · ${platform}` : ""}` : coreLine;
  
    return (
      <div
-@@ -66,12 +81,13 @@ export function AboutDialog({ open, onClose }: { open: boolean; onClose: () => v
+@@ -66,13 +113,10 @@ export function AboutDialog({ open, onClose }: { open: boolean; onClose: () => v
          <p className="mt-1 text-[13px] text-ink-secondary">{version}</p>
          {connected && <p className="mt-0.5 text-[13px] text-ink-secondary">{connected}</p>}
          <p className="mt-3 text-[13px] leading-relaxed text-ink-secondary">
@@ -241,14 +384,14 @@ index 3a6c8cb6671d4de490002b5650ba68d883c7342c..f24609b9cb13b2bd64934c0e55d3167a
 +          {t("about.builtOn", { product: productName(), project: APP_NAME })}
          </p>
          <div className="mt-4 flex flex-wrap justify-center gap-x-4 gap-y-1.5 text-[13px]">
-           <AboutLink href={APP_REPOSITORY} label="GitHub" />
-           <AboutLink href={DOCS_URL} label={t("about.docs")} />
+-          <AboutLink href={APP_REPOSITORY} label="GitHub" />
+-          <AboutLink href={DOCS_URL} label={t("about.docs")} />
 -          <AboutLink href={RELEASES_URL} label={t("about.releases")} />
-+          {releases && <AboutLink href={releases} label={t("about.releases")} />}
-+          {feedback && <AboutLink href={feedback} label={t("sidebar.menu.feedback")} />}
-           <AboutLink href={LICENSE_URL} label={t("about.license")} />
+-          <AboutLink href={LICENSE_URL} label={t("about.license")} />
++          {aboutLinks({ repository: productRepositoryLink(), releases, feedback }).map((link) => <AboutLink key={link.label} href={link.href} label={link.label} />)}
          </div>
          <button
+           ref={closeRef}
 diff --git a/src/components/UpdateIndicator.tsx b/src/components/UpdateIndicator.tsx
 index a6b04eae1f2cab1ea4f733b57249fa288805c4cd..3d5ea51e9ae62e9b5cc4fad4f01125fda1faa578 100644
 --- a/src/components/UpdateIndicator.tsx

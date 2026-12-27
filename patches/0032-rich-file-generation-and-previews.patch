@@ -910,24 +910,34 @@ index 3129f32b3584a1c60b17befd160e8f84b08364db..134f4ea838ad1975c7487d120005f200
    fill_login: "activity.tool.team.fillLogin",
    find_tool: "activity.tool.team.findTool",
 diff --git a/server/agents-turn.ts b/server/agents-turn.ts
-index 781a301b3a6ba2d56117843a8add7cf181ad7022..390363e29108fd5e36fb57c4d096c72bc6f088d9 100644
+index 781a301b3a6ba2d56117843a8add7cf181ad7022..daf217d69a7b38b1141ae62eec61916912238283 100644
 --- a/server/agents-turn.ts
 +++ b/server/agents-turn.ts
-@@ -22,7 +22,7 @@ export interface AgentsConversation {
+@@ -6,6 +6,7 @@ import { AGENTS_PROXY_ENV } from "./agents-bridge-switch.ts";
+ import { roleToolEnv } from "./chief-level.ts";
+ import { TOOLS_OFF_ENV } from "../shared/tool-groups.ts";
+ import type { TeammateSkillsMode } from "./config-switches.ts";
++import { DOCUMENT_FORMATS, DOCUMENT_FORMATS_ENV, type DocumentFormat } from "./document-formats.ts";
+ 
+ /** The facts of a conversation that decide its agents tools. A settings change may change them; a turn never does. */
+ export interface AgentsConversation {
+@@ -22,7 +23,7 @@ export interface AgentsConversation {
    /** `x`: a research credential is held (a treg key or a plan's); `research`: research works for it too; `appHosting`:
     * the plan's included app hosting reaches this server; `teammateSkills`: the server's setting, "off" leaving the
     * Chief's teammates action out. */
 -  host: { skillAuthoring: boolean; skillBurger?: boolean; sharedComputers: boolean; cloudHome: boolean; team: boolean; voiceNotes: boolean; speech?: boolean; x: boolean; research: boolean; imageGeneration: boolean; videoGeneration?: boolean; hindsight?: boolean; meetings?: boolean; appHosting?: boolean; localVm: boolean; board?: boolean; teammateSkills?: TeammateSkillsMode };
-+  host: { skillAuthoring: boolean; skillBurger?: boolean; sharedComputers: boolean; cloudHome: boolean; team: boolean; voiceNotes: boolean; speech?: boolean; x: boolean; research: boolean; imageGeneration: boolean; videoGeneration?: boolean; hindsight?: boolean; meetings?: boolean; appHosting?: boolean; localVm: boolean; fileGeneration?: boolean; board?: boolean; teammateSkills?: TeammateSkillsMode };
++  host: { skillAuthoring: boolean; skillBurger?: boolean; sharedComputers: boolean; cloudHome: boolean; team: boolean; voiceNotes: boolean; speech?: boolean; x: boolean; research: boolean; imageGeneration: boolean; videoGeneration?: boolean; hindsight?: boolean; meetings?: boolean; appHosting?: boolean; localVm: boolean; fileGeneration?: boolean; documentFormats?: readonly DocumentFormat[]; board?: boolean; teammateSkills?: TeammateSkillsMode };
  }
  
  /** What one turn may do. Its bearer carries this to the harness, which checks it on every call. */
-@@ -64,6 +64,8 @@ export function agentsServerEnv(conversation: AgentsConversation, turn: AgentsTu
+@@ -64,6 +65,10 @@ export function agentsServerEnv(conversation: AgentsConversation, turn: AgentsTu
      OMB_APP_HOSTING: flag(host.appHosting === true),
      OMB_COMPUTER_SELECTION: flag(!conversation.room && bot.computer !== "off" && !conversation.teamComputer && !conversation.botDriven),
      OMB_LOCAL_VM: flag(host.localVm),
 +    // woowtechbot: "0" where this host has no document/video renderer (file-generation.ts), so generate_file is not listed.
 +    OMB_FILE_GENERATION: flag(host.fileGeneration !== false),
++    // woowtechbot: the attachment formats document_read reads on this host (document-reader.ts documentReadFormats).
++    [DOCUMENT_FORMATS_ENV]: (host.documentFormats ?? DOCUMENT_FORMATS).join(","),
      [TOOLS_OFF_ENV]: (bot.toolsOff ?? []).join(","),
    };
  }
@@ -1776,7 +1786,7 @@ index c201e75b9f49bad1ec5b22b5d089ba5995deca7e..05fe68ebef169cbc5ecde7a93bdcd919
        const shown = code ? sanitizeSharedFileName(isCodeName(name) ? name : `${name}.${codeExtensionOf(file.name)}`, "") : saved.name;
        return { attachment: { kind: "file", path: saved.path, mime: saved.mime, name: shown, source: file.path }, bytes: saved.bytes, ...content };
 diff --git a/server/bot-box/env.ts b/server/bot-box/env.ts
-index 09fee38d7f0137ad950bf76077a3220a6a925e61..fd792c805024935ff0ce969b4af5a2cd1040989f 100644
+index 09fee38d7f0137ad950bf76077a3220a6a925e61..02a32cfecaf416f640ad01938bb9f2eb24f1e355 100644
 --- a/server/bot-box/env.ts
 +++ b/server/bot-box/env.ts
 @@ -28,7 +28,7 @@ export const BOX_ENV_OMB_NAMES: ReadonlySet<string> = new Set([
@@ -1784,7 +1794,7 @@ index 09fee38d7f0137ad950bf76077a3220a6a925e61..fd792c805024935ff0ce969b4af5a2cd
    "OMB_CHIEF_OF_STAFF", "OMB_MAUSBOT", "OMB_SKILL_AUTHORING_ENABLED", "OMB_SKILL_BURGER", "OMB_MEMORY_ENABLED", "OMB_SHARED_COMPUTERS_ENABLED",
    "OMB_VOICE_NOTES", "OMB_SPEECH", "OMB_X_RESEARCH", "OMB_RESEARCH", "OMB_TEAM_PEOPLE", "OMB_TEAM_BOARD", "OMB_COMPUTER_SELECTION", "OMB_ROOM", "OMB_ROOM_MEETING",
 -  "OMB_IMAGE_GENERATION", "OMB_VIDEO_GENERATION", "OMB_HINDSIGHT", "OMB_MEETINGS", "OMB_APP_HOSTING", "OMB_TOOLS_OFF", "OMB_LOCAL_VM", "OMB_TEAMMATE_SKILLS", "OMB_AGENTS_TOOL_BRIDGE", "OMB_AGENTS_DEFER_TOOLS", "OMB_TOOL_LIMIT", "OMB_TOOL_SCHEMA_PROFILE",
-+  "OMB_IMAGE_GENERATION", "OMB_VIDEO_GENERATION", "OMB_HINDSIGHT", "OMB_MEETINGS", "OMB_APP_HOSTING", "OMB_TOOLS_OFF", "OMB_LOCAL_VM", "OMB_FILE_GENERATION", "OMB_TEAMMATE_SKILLS", "OMB_AGENTS_TOOL_BRIDGE", "OMB_AGENTS_DEFER_TOOLS", "OMB_TOOL_LIMIT", "OMB_TOOL_SCHEMA_PROFILE",
++  "OMB_IMAGE_GENERATION", "OMB_VIDEO_GENERATION", "OMB_HINDSIGHT", "OMB_MEETINGS", "OMB_APP_HOSTING", "OMB_TOOLS_OFF", "OMB_LOCAL_VM", "OMB_FILE_GENERATION", "OMB_DOCUMENT_FORMATS", "OMB_TEAMMATE_SKILLS", "OMB_AGENTS_TOOL_BRIDGE", "OMB_AGENTS_DEFER_TOOLS", "OMB_TOOL_LIMIT", "OMB_TOOL_SCHEMA_PROFILE",
    "OMB_TOOL_LIST_SHARE", "OMB_TOOL_LIST_RECORD", "OMB_MCP_TEXT_ONLY", "OMB_MCP_CLOCK_DIR",
    "OMB_MCP_CONFIG", "OMB_MCP_RESTART", "OMB_MCP_RESULT_BUDGET",
    "OMB_HOOK_URL", "OMB_HOOK_TOKEN_FILE", "OMB_HOOK_TIMEOUT_MS", "OMB_PERMISSION_TOOL_SCOPE",
@@ -1822,6 +1832,69 @@ index d2b46c6cf9b23f6dd74fb81551912582dbfcb1b1..e9564014f290b91c1fb66001ad3697bc
      defaultSelection: async () => sonnet, checkedModelSelection: (raw: unknown) => ({ ok: true, selection: raw as ModelSelection }),
      cloudOwnerSession: () => false, wireBot: (record: BotRecord) => record as unknown as WireBot,
      team: { name: "Acme", people: { has: (email: string) => ORGANIZATION.has(email) } },
+diff --git a/server/document-formats.ts b/server/document-formats.ts
+index 8b7f99710cb4b516f0da08dfceaa75f3e1b694c8..a309ccfbb073aad197f58cd2b102adba401861f7 100644
+--- a/server/document-formats.ts
++++ b/server/document-formats.ts
+@@ -13,3 +13,58 @@ export function documentFormat(name: string): DocumentFormat | null {
+ export function isTextDocumentFormat(format: DocumentFormat): format is TextDocumentFormat {
+   return (TEXT_DOCUMENT_FORMATS as readonly string[]).includes(format);
+ }
++
++// woowtechbot: a host without a PDF or XLSX reader (the Home Assistant Lite image, the desktop app's bundled server) lists
++// only what it reads. The host works out its readers (document-reader.ts documentReadFormats) and hands the list to the
++// agents server as OMB_DOCUMENT_FORMATS; document_read's words, the attachment note and refusals then name those formats.
++// A host with every reader says nothing different from before.
++export const DOCUMENT_FORMATS_ENV = "OMB_DOCUMENT_FORMATS";
++
++/** A format list in the catalog's order, with the text formats, which need no reader, always in it. */
++export function readableDocumentFormats(formats: Iterable<string>): DocumentFormat[] {
++  const given = new Set([...formats].map((format) => format.trim().toLowerCase()));
++  return DOCUMENT_FORMATS.filter((format) => isTextDocumentFormat(format) || given.has(format));
++}
++
++/** OMB_DOCUMENT_FORMATS ("pdf,xlsx,csv,…"); undefined when unset, which means every format. */
++export function documentFormatsFromEnv(value: string | undefined): DocumentFormat[] | undefined {
++  return value === undefined ? undefined : readableDocumentFormats(value.split(","));
++}
++
++/** The formats a host cannot read; none when `formats` is undefined (every reader is there). */
++export function missingDocumentFormats(formats: readonly DocumentFormat[] | undefined): DocumentFormat[] {
++  return formats ? DOCUMENT_FORMATS.filter((format) => !formats.includes(format)) : [];
++}
++
++/** "A, B or C". */
++export function formatNames(formats: readonly string[]): string {
++  const names = formats.map((format) => format.toUpperCase());
++  return names.length > 1 ? `${names.slice(0, -1).join(", ")} or ${names.at(-1)}` : (names[0] ?? "");
++}
++
++const READER_NOTES: Readonly<Record<string, string>> = {
++  pdf: "PDF: first 20 pages, no OCR.",
++  xlsx: "XLSX: first sheet, cells A1:AX200.",
++};
++
++/** document_read's description on a host that lacks a reader: only the formats it reads, and plainly which it cannot. */
++export function documentReadDescription(formats: readonly DocumentFormat[]): string {
++  const missing = missingDocumentFormats(formats);
++  return `Extract text from a ${formatNames(formats)} attachment.${missing.length ? ` This server cannot read ${formatNames(missing)} attachments (no reader installed).` : ""}`;
++}
++
++/** document_read's `reference` description there: the limits of the readers it has. */
++export function documentReadReferenceDescription(formats: readonly DocumentFormat[]): string {
++  const notes = formats.flatMap((format) => READER_NOTES[format] ? [READER_NOTES[format]!] : []);
++  return ["The exact attached-file path, or its unique displayed filename from the same source.", ...notes, "UTF-8 or Big5 text file: about 96 KiB."].join(" ");
++}
++
++const READER_MISSING: Readonly<Record<string, string>> = {
++  pdf: "PDF reader unavailable: this server has no pdftotext (or no /usr/bin/prlimit to bound it), so it cannot read PDF attachments.",
++  xlsx: "XLSX reader unavailable: this server has no Python with openpyxl (or no /usr/bin/prlimit to bound it), so it cannot read XLSX attachments.",
++};
++
++/** What document_read answers for a format this host has no reader for. */
++export function unreadableDocumentError(format: DocumentFormat, formats: readonly DocumentFormat[]): string {
++  return `${READER_MISSING[format] ?? `This server cannot read ${format.toUpperCase()} attachments.`} It reads ${formatNames(formats)} attachments; ask the person for the text or one of those formats.`;
++}
 diff --git a/server/document-prompt.test.ts b/server/document-prompt.test.ts
 index 8be60b2a4dcf821625bfad84f3f2405893f48780..e1005a665c78659d7ade4a85eab943e39ba9278e 100644
 --- a/server/document-prompt.test.ts
@@ -1854,11 +1927,12 @@ index 8be60b2a4dcf821625bfad84f3f2405893f48780..e1005a665c78659d7ade4a85eab943e3
    ])("says nothing for %s", (_label, text) => {
      expect(documentSourceNote({ id: "source", text })).toBe("");
 diff --git a/server/document-prompt.ts b/server/document-prompt.ts
-index 81bd180470d7dcd3284217a385a9a8c33e272cf6..3d2ab8b8ca01dc4e3b732b5a907ab215016c3179 100644
+index 81bd180470d7dcd3284217a385a9a8c33e272cf6..0c23fc2decde3fe9b39725de81c133aa8a60fc2a 100644
 --- a/server/document-prompt.ts
 +++ b/server/document-prompt.ts
-@@ -1,7 +1,7 @@
- import { DOCUMENT_FORMATS } from "./document-formats.ts";
+@@ -1,15 +1,27 @@
+-import { DOCUMENT_FORMATS } from "./document-formats.ts";
++import { DOCUMENT_FORMATS, formatNames, missingDocumentFormats, type DocumentFormat } from "./document-formats.ts";
  import { messageAttachmentName } from "./message-file.ts";
  
 -const DOCUMENT_TAG = new RegExp(`<attached-file\\s+path="([^"\\r\\n]+\\.(?:${DOCUMENT_FORMATS.join("|")}))"`, "gi");
@@ -1866,9 +1940,10 @@ index 81bd180470d7dcd3284217a385a9a8c33e272cf6..3d2ab8b8ca01dc4e3b732b5a907ab215
  const FORMAT_NAMES = DOCUMENT_FORMATS.map((format) => format.toUpperCase());
  const FORMATS = `${FORMAT_NAMES.slice(0, -1).join(", ")} or ${FORMAT_NAMES.at(-1)}`;
  
-@@ -9,7 +9,8 @@ const FORMATS = `${FORMAT_NAMES.slice(0, -1).join(", ")} or ${FORMAT_NAMES.at(-1
+ /** What a turn is told about the documents a person attached: the message id document_read needs. Only a real
   * transport tag counts, never prose or a code example. */
- export function documentSourceNote(message: { id: string; text?: string }): string {
+-export function documentSourceNote(message: { id: string; text?: string }): string {
++export function documentSourceNote(message: { id: string; text?: string }, formats?: readonly DocumentFormat[]): string {
    const text = message.text ?? "";
 -  const references = [...text.matchAll(DOCUMENT_TAG)].map((match) => match[1]!);
 -  if (!references.some((reference) => messageAttachmentName(text, reference) !== null)) return "";
@@ -1876,12 +1951,187 @@ index 81bd180470d7dcd3284217a385a9a8c33e272cf6..3d2ab8b8ca01dc4e3b732b5a907ab215
 +  const references = [...text.matchAll(DOCUMENT_TAG)].map(match => match[1]!);
 +  const shared = references.filter(reference => messageAttachmentName(text, reference) !== null);
 +  if (!shared.length) return "";
-+  return `\n[Attachment source message_id: ${message.id}. Exact attachment references: ${JSON.stringify(shared)}. For ${FORMATS} attachments, use document_read with this message_id and the attached-file path. A unique displayed filename from this message also works; do not infer values from earlier files.]`;
++  return `\n[Attachment source message_id: ${message.id}. Exact attachment references: ${JSON.stringify(shared)}. For ${readableNames(formats)} attachments, use document_read with this message_id and the attached-file path. A unique displayed filename from this message also works; do not infer values from earlier files.${unreadableNote(formats)}]`;
++}
++
++/** woowtechbot: the formats the note offers document_read for: all of them unless the host lacks a reader. */
++function readableNames(formats: readonly DocumentFormat[] | undefined): string {
++  return missingDocumentFormats(formats).length ? formatNames(formats!) : FORMATS;
++}
++
++/** woowtechbot: on a host without a PDF or XLSX reader, a sentence saying so; nothing where every reader is there. */
++function unreadableNote(formats: readonly DocumentFormat[] | undefined): string {
++  const missing = missingDocumentFormats(formats);
++  return missing.length ? ` This server cannot read ${formatNames(missing)} attachments; say so instead of guessing their contents.` : "";
  }
+diff --git a/server/document-read-formats.test.ts b/server/document-read-formats.test.ts
+new file mode 100644
+index 0000000000000000000000000000000000000000..7dd2413c64cec78af50cc2b3a33757ac1e976d10
+--- /dev/null
++++ b/server/document-read-formats.test.ts
+@@ -0,0 +1,149 @@
++// woowtechbot rev3: a host without a PDF or XLSX reader (the Home Assistant Lite image, the desktop app's bundled server)
++// lists only what document_read can read there: in the tool's own words, in find_tool's answer, in the note a turn gets
++// about attachments and in refusals. A host with every reader (every full server image) says exactly what rev2 said.
++import { existsSync } from "node:fs";
++import { describe, expect, it } from "vitest";
++
++import { agentsServerEnv, type AgentsConversation } from "./agents-turn.ts";
++import {
++  DOCUMENT_FORMATS, documentFormatsFromEnv, documentReadDescription, documentReadReferenceDescription, formatNames,
++  missingDocumentFormats, readableDocumentFormats, unreadableDocumentError,
++} from "./document-formats.ts";
++import { documentSourceNote } from "./document-prompt.ts";
++import { documentReadFormats, warmDocumentReaders, xlsxPython } from "./document-reader.ts";
++import { availableTools, catalogProfileFromEnv } from "./drivers/agents-catalog.ts";
++import { createToolBridge } from "./drivers/agents-bridge.ts";
++import { HELPER_TOOL_DEFINITIONS } from "./drivers/agents-helper-tools.ts";
++import { agentsMcp } from "./drivers/agents-mcp.ts";
++
++/** rev2's words for document_read (core 4d8c99964), which a host with every reader keeps. */
++const REV2_DESCRIPTION = "Extract text from a PDF, XLSX, CSV, TSV, TXT, MD or JSON attachment.";
++const REV2_REFERENCE = "The exact attached-file path, or its unique displayed filename from the same source. PDF: first 20 pages, no OCR. XLSX: first sheet, cells A1:AX200. UTF-8 or Big5 text file: about 96 KiB.";
++const REV2_NOTE = '\n[Attachment source message_id: m-1. Exact attachment references: ["/attachments/a.pdf"]. For PDF, XLSX, CSV, TSV, TXT, MD or JSON attachments, use document_read with this message_id and the attached-file path. A unique displayed filename from this message also works; do not infer values from earlier files.]';
++
++const TEXT_ONLY = ["csv", "tsv", "txt", "md", "json"] as const;
++const PDF_PATHS = new Set(["/opt/woowtechbot/conda/bin/pdftotext", "/usr/bin/pdftotext"]);
++const PYTHONS = new Set(["/opt/woowtechbot/conda/bin/python3", "/usr/bin/python3"]);
++
++const HOST: AgentsConversation["host"] = { skillAuthoring: true, sharedComputers: false, cloudHome: false, team: false, voiceNotes: false, x: false, research: false, imageGeneration: false, localVm: true };
++const CHAT: AgentsConversation = { threadId: "thread-1", bot: { id: "bot-1" }, room: false, teamComputer: false, host: HOST };
++const TURN = { generation: "person", depth: 0, skillAuthoring: true };
++const env = (conversation: AgentsConversation) => agentsServerEnv(conversation, TURN, () => "bearer", "http://127.0.0.1:9");
++type Tool = { name: string; description: string; inputSchema: { properties: Record<string, { description?: string }> } };
++const documentRead = (tools: readonly Tool[]) => tools.find((tool) => tool.name === "document_read")!;
++
++async function listed(environment: NodeJS.ProcessEnv): Promise<Tool[]> {
++  const answer = await agentsMcp(environment)({ jsonrpc: "2.0", id: 1, method: "tools/list" }) as { result: { tools: Tool[] } };
++  return answer.result.tools;
++}
++
++describe("woowtechbot rev3: which formats this host reads", () => {
++  it("needs pdftotext for PDF and a Python with openpyxl for XLSX, each under prlimit; the text formats need nothing", () => {
++    expect(documentReadFormats(() => true, undefined)).toEqual([...DOCUMENT_FORMATS]);
++    expect(documentReadFormats(() => true, true)).toEqual([...DOCUMENT_FORMATS]);
++    expect(documentReadFormats((path) => !PDF_PATHS.has(path), undefined)).toEqual(["xlsx", ...TEXT_ONLY]);
++    expect(documentReadFormats((path) => !PYTHONS.has(path), undefined)).toEqual(["pdf", ...TEXT_ONLY]);
++    expect(documentReadFormats(() => true, false)).toEqual(["pdf", ...TEXT_ONLY]);
++    expect(documentReadFormats((path) => path !== "/usr/bin/prlimit", undefined)).toEqual([...TEXT_ONLY]);
++    expect(documentReadFormats(() => false, undefined)).toEqual([...TEXT_ONLY]);
++  });
++
++  it.skipIf(!existsSync("/usr/bin/prlimit") || !xlsxPython())("counts openpyxl missing only on the check's clear answer", async () => {
++    const seen: string[][] = [];
++    expect(await warmDocumentReaders(async (binary, args) => { seen.push([binary, ...args]); return 3; })).toBe(false);
++    expect(seen[0]!.slice(0, 4)).toEqual(["/usr/bin/prlimit", "--as=536870912", "--cpu=10", "--"]);
++    expect(seen[0]).toContain("-I");
++    expect(documentReadFormats(() => true)).toEqual(["pdf", ...TEXT_ONLY]);
++    expect(await warmDocumentReaders(async () => 0)).toBe(true);
++    expect(documentReadFormats(() => true)).toEqual([...DOCUMENT_FORMATS]);
++    expect(await warmDocumentReaders(async () => { throw new Error("spawn failed"); })).toBeUndefined();
++    expect(documentReadFormats(() => true)).toEqual([...DOCUMENT_FORMATS]);
++    expect(await warmDocumentReaders(async () => -1)).toBeUndefined();
++  });
++
++  it("reads OMB_DOCUMENT_FORMATS in the catalog's order, keeps the text formats, and takes unset as every format", () => {
++    expect(documentFormatsFromEnv(undefined)).toBeUndefined();
++    expect(documentFormatsFromEnv("json, CSV,pdf,bogus")).toEqual(["pdf", ...TEXT_ONLY]);
++    expect(documentFormatsFromEnv("")).toEqual([...TEXT_ONLY]);
++    expect(readableDocumentFormats(DOCUMENT_FORMATS)).toEqual([...DOCUMENT_FORMATS]);
++    expect(missingDocumentFormats(undefined)).toEqual([]);
++    expect(missingDocumentFormats([...TEXT_ONLY])).toEqual(["pdf", "xlsx"]);
++    expect(formatNames(["pdf"])).toBe("PDF");
++  });
++
++  it("tells the agents server, every format when the host does not say", () => {
++    expect(env(CHAT).OMB_DOCUMENT_FORMATS).toBe(DOCUMENT_FORMATS.join(","));
++    expect(env({ ...CHAT, host: { ...HOST, documentFormats: [...TEXT_ONLY] } }).OMB_DOCUMENT_FORMATS).toBe(TEXT_ONLY.join(","));
++  });
++});
++
++describe("woowtechbot rev3: document_read's words", () => {
++  it("with every reader, are rev2's, whether the switch is unset or lists every format", async () => {
++    const helper = HELPER_TOOL_DEFINITIONS.find((tool) => tool.name === "document_read")!;
++    expect(helper.description).toBe(REV2_DESCRIPTION);
++    expect(helper.inputSchema.properties.reference.description).toBe(REV2_REFERENCE);
++    expect(documentReadDescription(DOCUMENT_FORMATS)).toBe(REV2_DESCRIPTION);
++    expect(documentReadReferenceDescription(DOCUMENT_FORMATS)).toBe(REV2_REFERENCE);
++    const unset = documentRead(availableTools(catalogProfileFromEnv({})) as Tool[]);
++    const every = documentRead(availableTools(catalogProfileFromEnv({ OMB_DOCUMENT_FORMATS: DOCUMENT_FORMATS.join(",") })) as Tool[]);
++    expect(every).toEqual(unset);
++    expect(unset.description).toBe(REV2_DESCRIPTION);
++    expect(unset.inputSchema.properties.reference!.description).toBe(REV2_REFERENCE);
++    const full = { ...env(CHAT) };
++    const rev2Env = { ...full };
++    delete rev2Env.OMB_DOCUMENT_FORMATS;
++    expect(await listed(full)).toEqual(await listed(rev2Env));
++  });
++
++  it("without a PDF or XLSX reader, name only what the host reads, in tools/list and in find_tool's answer", async () => {
++    const lite = env({ ...CHAT, host: { ...HOST, documentFormats: [...TEXT_ONLY] } });
++    const tool = documentRead(await listed(lite));
++    expect(tool.description).toBe("Extract text from a CSV, TSV, TXT, MD or JSON attachment. This server cannot read PDF or XLSX attachments (no reader installed).");
++    expect(tool.inputSchema.properties.reference!.description).toBe("The exact attached-file path, or its unique displayed filename from the same source. UTF-8 or Big5 text file: about 96 KiB.");
++    expect(tool.description).not.toMatch(/from a [^.]*PDF/);
++
++    const bridge = createToolBridge(availableTools(catalogProfileFromEnv(lite)) as Tool[]);
++    for (const query of ["document_read", "extract PDF text from an attachment"]) {
++      const found = JSON.parse((await bridge.find({ query })).text) as { matches: Tool[] };
++      const match = found.matches.find((entry) => entry.name === "document_read");
++      expect(match, query).toBeDefined();
++      expect(match!.description, query).toBe(tool.description);
++      expect(match!.inputSchema.properties.reference!.description, query).not.toContain("PDF");
++    }
++
++    const pdfOnly = documentRead(availableTools(catalogProfileFromEnv({ OMB_DOCUMENT_FORMATS: "pdf,csv,tsv,txt,md,json" })) as Tool[]);
++    expect(pdfOnly.description).toBe("Extract text from a PDF, CSV, TSV, TXT, MD or JSON attachment. This server cannot read XLSX attachments (no reader installed).");
++    expect(pdfOnly.inputSchema.properties.reference!.description).toContain("PDF: first 20 pages, no OCR.");
++    expect(pdfOnly.inputSchema.properties.reference!.description).not.toContain("XLSX");
++  });
++
++  it("leaves every other tool the catalog's own", () => {
++    const full = availableTools(catalogProfileFromEnv({})) as Tool[];
++    const lite = availableTools(catalogProfileFromEnv({ OMB_DOCUMENT_FORMATS: TEXT_ONLY.join(",") })) as Tool[];
++    expect(lite.map((tool) => tool.name)).toEqual(full.map((tool) => tool.name));
++    expect(lite.filter((tool) => tool.name !== "document_read")).toEqual(full.filter((tool) => tool.name !== "document_read"));
++  });
++});
++
++describe("woowtechbot rev3: the attachment note and refusals", () => {
++  const message = { id: "m-1", text: '<attached-file path="/attachments/a.pdf" name="a.pdf" />' };
++
++  it("with every reader, is rev2's note", () => {
++    expect(documentSourceNote(message)).toBe(REV2_NOTE);
++    expect(documentSourceNote(message, [...DOCUMENT_FORMATS])).toBe(REV2_NOTE);
++  });
++
++  it("without a PDF or XLSX reader, offers document_read for the formats it reads and says which it cannot", () => {
++    const note = documentSourceNote(message, [...TEXT_ONLY]);
++    expect(note).toContain("For CSV, TSV, TXT, MD or JSON attachments, use document_read");
++    expect(note).toContain("This server cannot read PDF or XLSX attachments; say so instead of guessing their contents.]");
++    expect(note).not.toContain("For PDF");
++  });
++
++  it("refuses a format without a reader in plain words that name what the host reads", () => {
++    const pdf = unreadableDocumentError("pdf", [...TEXT_ONLY]);
++    expect(pdf).toMatch(/^PDF reader unavailable: this server has no pdftotext/);
++    expect(pdf).toContain("It reads CSV, TSV, TXT, MD or JSON attachments");
++    expect(unreadableDocumentError("xlsx", ["pdf", ...TEXT_ONLY])).toMatch(/^XLSX reader unavailable: this server has no Python with openpyxl/);
++  });
++});
 diff --git a/server/document-reader.ts b/server/document-reader.ts
-index 061d3efb35127916c02d11bf702d818d9bab690c..d02b47887a6f3a790123ebd89e1e524d9c8672a1 100644
+index 061d3efb35127916c02d11bf702d818d9bab690c..8085728b242e382b78c0c3e0e1c2c23fab31012d 100644
 --- a/server/document-reader.ts
 +++ b/server/document-reader.ts
+@@ -3,7 +3,7 @@ import { existsSync } from "node:fs";
+ import { mkdtemp, rm, writeFile } from "node:fs/promises";
+ import { tmpdir } from "node:os";
+ import { join } from "node:path";
+-import { isTextDocumentFormat, type DocumentFormat, type TextDocumentFormat } from "./document-formats.ts";
++import { DOCUMENT_FORMATS, isTextDocumentFormat, type DocumentFormat, type TextDocumentFormat } from "./document-formats.ts";
+ import { SERVER_ROOT } from "./proxy-paths.ts";
+ 
+ export const DOCUMENT_LIMITS = {
 @@ -19,6 +19,14 @@ const PRLIMIT = "/usr/bin/prlimit";
  const PYTHON_BINARIES = ["/opt/woowtechbot/conda/bin/python3", "/usr/bin/python3"];
  const READER_ENV = { PATH: "/usr/bin:/bin", LANG: "C.UTF-8", OPENBLAS_NUM_THREADS: "1", OMP_NUM_THREADS: "1" };
@@ -1897,7 +2147,7 @@ index 061d3efb35127916c02d11bf702d818d9bab690c..d02b47887a6f3a790123ebd89e1e524d
  
  /** Security: a reader gets a fixed environment, never the server's credentials, and is killed at the time or output
   * limit, or when the call is aborted. */
-@@ -84,13 +92,16 @@ function readTextDocument(bytes: Buffer, format: TextDocumentFormat): string {
+@@ -84,18 +92,56 @@ function readTextDocument(bytes: Buffer, format: TextDocumentFormat): string {
    return JSON.stringify({ format, encoding, coverage, text: body });
  }
  
@@ -1917,7 +2167,48 @@ index 061d3efb35127916c02d11bf702d818d9bab690c..d02b47887a6f3a790123ebd89e1e524d
    if (Buffer.byteLength(result) > DOCUMENT_LIMITS.output) throw new Error("PDF output exceeds limit.");
    return result;
  }
-@@ -104,7 +115,7 @@ async function readXlsx(file: string, signal: AbortSignal): Promise<string> {
+ 
+-export const xlsxPython = (): string | undefined => PYTHON_BINARIES.find(existsSync);
++export const xlsxPython = (has: (path: string) => boolean = existsSync): string | undefined => PYTHON_BINARIES.find(has);
++
++/** woowtechbot: false once warmDocumentReaders() saw the XLSX reader's Python without openpyxl; undefined until it looked
++ * (or when it could not tell), and the Python's presence decides alone, as the reader itself would find out. */
++let xlsxModuleFound: boolean | undefined;
++
++/** woowtechbot: the formats document_read can read on this host. The text formats need no reader; PDF needs pdftotext and
++ * XLSX a Python with openpyxl, each bounded by prlimit, exactly what readPdf and readXlsx require. A server image has them
++ * all; the Home Assistant Lite image and the desktop app's bundled server do not. */
++export function documentReadFormats(has: (path: string) => boolean = existsSync, openpyxl: boolean | undefined = xlsxModuleFound): DocumentFormat[] {
++  const prlimit = has(PRLIMIT);
++  return DOCUMENT_FORMATS.filter((format) => {
++    if (format === "pdf") return prlimit && PDF_BINARIES.some(has);
++    if (format === "xlsx") return prlimit && xlsxPython(has) !== undefined && openpyxl !== false;
++    return true;
++  });
++}
++
++/** woowtechbot: asks the XLSX reader's Python, under the reader's own limits, whether openpyxl is there; called once when the
++ * server starts. Only a clear "not installed" (exit 3) counts: a slow or failed check leaves the reader listed. */
++export async function warmDocumentReaders(run: (binary: string, args: string[]) => Promise<number> = exitCode): Promise<boolean | undefined> {
++  const python = xlsxPython();
++  if (!python || !existsSync(PRLIMIT)) return xlsxModuleFound;
++  const code = await run(PRLIMIT, limited(python, ["-I", "-c", "import importlib.util, sys; sys.exit(0 if importlib.util.find_spec('openpyxl') else 3)"])).catch(() => -1);
++  xlsxModuleFound = code === 3 ? false : code === 0 ? true : undefined;
++  return xlsxModuleFound;
++}
++
++function exitCode(binary: string, args: string[]): Promise<number> {
++  return new Promise((resolve) => {
++    execFile(binary, args, { env: READER_ENV, timeout: DOCUMENT_LIMITS.timeout, maxBuffer: 4096, killSignal: "SIGKILL" }, (error) => {
++      const code = (error as { code?: unknown } | null)?.code;
++      resolve(!error ? 0 : typeof code === "number" ? code : -1);
++    });
++  });
++}
+ 
+ async function readXlsx(file: string, signal: AbortSignal): Promise<string> {
+   const python = xlsxPython();
+@@ -104,7 +150,7 @@ async function readXlsx(file: string, signal: AbortSignal): Promise<string> {
  }
  
  /** Only bytes from an authorized, already opened attachment may reach this reader. */
@@ -1926,7 +2217,7 @@ index 061d3efb35127916c02d11bf702d818d9bab690c..d02b47887a6f3a790123ebd89e1e524d
    if (bytes.length > DOCUMENT_LIMITS.bytes) throw new Error("Document exceeds 8 MiB limit.");
    signal.throwIfAborted();
    if (isTextDocumentFormat(format)) return readTextDocument(bytes, format);
-@@ -113,7 +124,7 @@ export async function readDocument(bytes: Buffer, format: DocumentFormat, signal
+@@ -113,7 +159,7 @@ export async function readDocument(bytes: Buffer, format: DocumentFormat, signal
    try {
      const file = join(dir, `input.${format}`);
      await writeFile(file, bytes, { mode: 0o600 });
@@ -4328,24 +4619,34 @@ index df9fbd1ece520d8434377e1994fd03bc22f3e65c..2984367142b1871209fed37f46244417
        "decide",
        "extract",
 diff --git a/server/drivers/agents-catalog-profile.ts b/server/drivers/agents-catalog-profile.ts
-index 06f3fb4d1bbed08eec7ac01440ee42e3ca750bfc..78f66ae68013acc3645e711018af93845d4bddf2 100644
+index 06f3fb4d1bbed08eec7ac01440ee42e3ca750bfc..44371a431a102de14d5532ba63acc4e56f0e1769 100644
 --- a/server/drivers/agents-catalog-profile.ts
 +++ b/server/drivers/agents-catalog-profile.ts
-@@ -38,6 +38,9 @@ export interface CatalogProfile {
+@@ -1,4 +1,5 @@
+ import { toolsOffFromEnv, type ToolGroup } from "../../shared/tool-groups.ts";
++import { documentFormatsFromEnv, type DocumentFormat } from "../document-formats.ts";
+ 
+ // The OMB_* switches the harness gives the agents proxy, read into the profile agents-catalog.ts lists tools for.
+ 
+@@ -38,6 +39,12 @@ export interface CatalogProfile {
    /** This server can give a bot a Local VM: a supported container runtime is installed on the host.
     * Absent means it can. */
    localVm?: boolean;
 +  /** woowtechbot: this host can render documents and videos (file-generation.ts fileGenerationAvailable): generate_file is
 +   * mounted. Absent means it can. */
 +  fileGeneration?: boolean;
++  /** woowtechbot: the attachment formats this host reads (OMB_DOCUMENT_FORMATS): document_read names only these. Absent
++   * means every format. */
++  documentFormats?: readonly DocumentFormat[];
    /** A room's thread: the wait tools are not mounted, since a room holds no wait. */
    room?: boolean;
    /** A room thread a meeting was held in: meeting_work is mounted. */
-@@ -76,6 +79,7 @@ export function catalogProfileFromEnv(env: NodeJS.ProcessEnv): CatalogProfile {
+@@ -76,6 +83,8 @@ export function catalogProfileFromEnv(env: NodeJS.ProcessEnv): CatalogProfile {
      mausbot: env.OMB_MAUSBOT === "1",
      computerSelection: env.OMB_COMPUTER_SELECTION === "1",
      localVm: env.OMB_LOCAL_VM !== "0",
 +    fileGeneration: env.OMB_FILE_GENERATION !== "0",
++    documentFormats: documentFormatsFromEnv(env.OMB_DOCUMENT_FORMATS),
      room: env.OMB_ROOM === "1",
      roomMeeting: env.OMB_ROOM_MEETING === "1",
      imageGeneration: env.OMB_IMAGE_GENERATION === "1",
@@ -4437,10 +4738,18 @@ index 5a929e1bf0a872a88f03dfaa0a7eee1deb78a675..0b03178feccd88f080e5d1549666ad87
  
  const RPC_PREFIX = '{"jsonrpc":"2.0","id":1,"result":';
 diff --git a/server/drivers/agents-catalog.ts b/server/drivers/agents-catalog.ts
-index 7ebf81abbbe98b965c504bac8c84584d4f998e7b..0e3a36b3f97b339864d514fe7f4eca3d4aaa6306 100644
+index 7ebf81abbbe98b965c504bac8c84584d4f998e7b..b5de0c5b018f20becca5b9381030366a4097468b 100644
 --- a/server/drivers/agents-catalog.ts
 +++ b/server/drivers/agents-catalog.ts
-@@ -341,7 +341,7 @@ const TOOL_DEFINITIONS = [
+@@ -32,6 +32,7 @@ import { PERSON_TOOL_DEFINITIONS } from "./agents-person-tools.ts";
+ import { RESEARCH_TOOL_DEFINITIONS, RESEARCH_TOOL_NAMES, X_TOOL_NAMES } from "./agents-research-tools.ts";
+ import { SHARE_TOOL_DEFINITIONS } from "./agents-share-tool.ts";
+ import type { CatalogProfile } from "./agents-catalog-profile.ts";
++import { documentReadDescription, documentReadReferenceDescription, missingDocumentFormats } from "../document-formats.ts";
+ import { advertisedSchema } from "./agents-schema.ts"; import { withoutToolsOff } from "./agents-tool-groups.ts";
+ export { catalogProfileFromEnv, type CatalogProfile } from "./agents-catalog-profile.ts";
+ 
+@@ -341,7 +342,7 @@ const TOOL_DEFINITIONS = [
    {
      name: "attach_file",
      description:
@@ -4449,7 +4758,7 @@ index 7ebf81abbbe98b965c504bac8c84584d4f998e7b..0e3a36b3f97b339864d514fe7f4eca3d
      inputSchema: {
        type: "object",
        additionalProperties: false,
-@@ -599,7 +599,7 @@ const TOOL_DEFINITIONS = [
+@@ -599,7 +600,7 @@ const TOOL_DEFINITIONS = [
    {
      name: "session_search",
      description:
@@ -4458,7 +4767,7 @@ index 7ebf81abbbe98b965c504bac8c84584d4f998e7b..0e3a36b3f97b339864d514fe7f4eca3d
      inputSchema: {
        type: "object",
        additionalProperties: false,
-@@ -944,6 +944,7 @@ function catalogTools(profile: CatalogProfile) {
+@@ -944,6 +945,7 @@ function catalogTools(profile: CatalogProfile) {
      (profile.room !== true || !ROOM_REFUSED_TOOL_NAMES.has(tool.name)) && (profile.room === true || !ROOM_PLAN_TOOL_NAMES.has(tool.name)) && (profile.roomMeeting === true || !MEETING_WORK_TOOL_NAMES.has(tool.name)) && (profile.board === true || !BOARD_TOOL_NAMES.has(tool.name)) &&
      (profile.imageGeneration === true || !IMAGE_TOOL_NAMES.has(tool.name)) && (profile.videoGeneration === true || !VIDEO_TOOL_NAMES.has(tool.name)) && (profile.appHosting === true || !HOSTING_TOOL_NAMES.has(tool.name)) &&
      (profile.hindsight === true || !HINDSIGHT_TOOL_NAMES.has(tool.name)) &&
@@ -4466,6 +4775,24 @@ index 7ebf81abbbe98b965c504bac8c84584d4f998e7b..0e3a36b3f97b339864d514fe7f4eca3d
      (profile.meetings === true || (!MEETING_TOOL_NAMES.has(tool.name) && tool.name !== "reset_cloud_computer")) &&
      (profile.skillBurger !== false || !WORKFLOW_TOOL_NAMES.has(tool.name)));
    const AUTHORING_TOOLS = profile.skillAuthoring
+@@ -971,5 +973,16 @@ function catalogTools(profile: CatalogProfile) {
+       const properties = Object.fromEntries(Object.entries(tool.inputSchema.properties).filter(([key]) => !CHIEF_TARGET_FIELDS.has(key)));
+       return { ...tool, description: tool.description.replace(CHIEF_PROFILE_TARGET, ""), inputSchema: { ...tool.inputSchema, properties } };
+     });
+-  return [...ROLE_TOOLS, ...(profile.mausbot === true ? MAUSBOT_TOOL_DEFINITIONS : [])];
++  return [...ROLE_TOOLS.map((tool) => documentReadFor(tool, profile)), ...(profile.mausbot === true ? MAUSBOT_TOOL_DEFINITIONS : [])];
++}
++
++/** woowtechbot: document_read in the words of a host without a PDF or XLSX reader: only the formats it reads, in its own
++ * description and its `reference` field's, which find_tool returns too. Every other tool, and document_read on a host with
++ * every reader, is the catalog's own object. */
++function documentReadFor<Tool extends { name: string }>(tool: Tool, profile: CatalogProfile): Tool {
++  const formats = profile.documentFormats;
++  if (tool.name !== "document_read" || !formats || !missingDocumentFormats(formats).length) return tool;
++  const { inputSchema } = tool as unknown as { inputSchema: { properties: Record<string, object> } };
++  const reference = { ...inputSchema.properties.reference, description: documentReadReferenceDescription(formats) };
++  return { ...tool, description: documentReadDescription(formats), inputSchema: { ...inputSchema, properties: { ...inputSchema.properties, reference } } } as Tool;
+ }
 diff --git a/server/drivers/agents-claude-defer.test.ts b/server/drivers/agents-claude-defer.test.ts
 index c3c2db9935a1e21f740953d3ef93343987ccfdd9..56e72478e64a78a535f94205f0a84f4c8839a9e7 100644
 --- a/server/drivers/agents-claude-defer.test.ts
@@ -4541,7 +4868,7 @@ index 27df0f1171e9301b63e86875cd836d109ae1b1de..31f46f6688c8ebfa16da015b8e57a64f
      name: "document_read",
      description: "Extract text from a PDF, XLSX, CSV, TSV, TXT, MD or JSON attachment.",
 diff --git a/server/drivers/agents-mcp-env.ts b/server/drivers/agents-mcp-env.ts
-index 37419b3f001c7498792b3558559d11578a2cedad..5d36dede4662b39c6d8c50f588116969fd813031 100644
+index 37419b3f001c7498792b3558559d11578a2cedad..a9b0cf9f6809f2519be08fbb586a409a3e897fcc 100644
 --- a/server/drivers/agents-mcp-env.ts
 +++ b/server/drivers/agents-mcp-env.ts
 @@ -6,7 +6,7 @@ import { DEFER_TOOLS_ENV } from "./agents-claude-defer.ts";
@@ -4549,7 +4876,7 @@ index 37419b3f001c7498792b3558559d11578a2cedad..5d36dede4662b39c6d8c50f588116969
  export const AGENTS_MCP_ENV = ["OMB_BOT_ID", "OMB_THREAD_ID", "OMB_EXTERNAL_RUNTIME", "OMB_CHIEF_OF_STAFF",
    "OMB_SKILL_AUTHORING_ENABLED", "OMB_SKILL_BURGER", "OMB_MEMORY_ENABLED", "OMB_SHARED_COMPUTERS_ENABLED", "OMB_CLOUD_HOME", "OMB_VOICE_NOTES", "OMB_SPEECH",
 -  "OMB_X_RESEARCH", "OMB_RESEARCH", "OMB_TEAM_PEOPLE", "OMB_TEAM_BOARD", "OMB_MAUSBOT", "OMB_COMPUTER_SELECTION", "OMB_ROOM", "OMB_ROOM_MEETING", "OMB_IMAGE_GENERATION", "OMB_VIDEO_GENERATION", "OMB_HINDSIGHT", "OMB_MEETINGS", "OMB_APP_HOSTING", "OMB_TOOLS_OFF", "OMB_LOCAL_VM", "OMB_TEAMMATE_SKILLS", TOOL_BRIDGE_ENV, TOOL_LIMIT_ENV,
-+  "OMB_X_RESEARCH", "OMB_RESEARCH", "OMB_TEAM_PEOPLE", "OMB_TEAM_BOARD", "OMB_MAUSBOT", "OMB_COMPUTER_SELECTION", "OMB_ROOM", "OMB_ROOM_MEETING", "OMB_IMAGE_GENERATION", "OMB_VIDEO_GENERATION", "OMB_HINDSIGHT", "OMB_MEETINGS", "OMB_APP_HOSTING", "OMB_TOOLS_OFF", "OMB_LOCAL_VM", "OMB_FILE_GENERATION", "OMB_TEAMMATE_SKILLS", TOOL_BRIDGE_ENV, TOOL_LIMIT_ENV,
++  "OMB_X_RESEARCH", "OMB_RESEARCH", "OMB_TEAM_PEOPLE", "OMB_TEAM_BOARD", "OMB_MAUSBOT", "OMB_COMPUTER_SELECTION", "OMB_ROOM", "OMB_ROOM_MEETING", "OMB_IMAGE_GENERATION", "OMB_VIDEO_GENERATION", "OMB_HINDSIGHT", "OMB_MEETINGS", "OMB_APP_HOSTING", "OMB_TOOLS_OFF", "OMB_LOCAL_VM", "OMB_FILE_GENERATION", "OMB_DOCUMENT_FORMATS", "OMB_TEAMMATE_SKILLS", TOOL_BRIDGE_ENV, TOOL_LIMIT_ENV,
    // The engine's schema profile: the URL form carries it as the stdio proxy's environment does.
    TOOL_SCHEMA_PROFILE_ENV,
    // Claude's deferred catalog: the URL form carries it as the stdio proxy's environment does.
@@ -9927,7 +10254,7 @@ index 225ad20648e1a63795de891bcfb06cb701d31182..5c4a28604889cbc6b3d94cff87252950
        const workspace = workspaceOf(bot.id);
        mkdirSync(workspace, { recursive: true });
 diff --git a/server/index.ts b/server/index.ts
-index 811e467557a90d0a79c8e317f3222ffa0588ca4a..dc59ebfcc604b4b3b4ad3282a9eb51b872350573 100644
+index 811e467557a90d0a79c8e317f3222ffa0588ca4a..6ae729cad0e7d837273bc763ffbe9086757bc40b 100644
 --- a/server/index.ts
 +++ b/server/index.ts
 @@ -66,7 +66,7 @@ import { commandReceipt } from "./commands.ts"; import { moveSavedGrants } from
@@ -9939,7 +10266,7 @@ index 811e467557a90d0a79c8e317f3222ffa0588ca4a..dc59ebfcc604b4b3b4ad3282a9eb51b8
  import {
    messageAttachmentName,
    messageFileRoots,
-@@ -153,7 +153,10 @@ import {
+@@ -153,7 +153,11 @@ import {
    type Runtime,
  } from "./container-computer.ts";
  import { containerComputerMcp } from "./local-vm-box.ts";
@@ -9948,10 +10275,11 @@ index 811e467557a90d0a79c8e317f3222ffa0588ca4a..dc59ebfcc604b4b3b4ad3282a9eb51b8
 +import type { InternalCapability } from "./host/internal-capability.ts";
 +import { createInternalFileRoutes } from "./routes/internal-files.ts";
 +import { fileGenerationAvailable } from "./file-generation.ts";
++import { documentReadFormats, warmDocumentReaders } from "./document-reader.ts";
  import {
    cacheUntilConfigChanges,
    ensureDirs,
-@@ -278,6 +281,7 @@ import { hostedModelPolicy, HOSTED_MODEL_POLICY_HEADER } from "./hosted-models.t
+@@ -278,6 +282,7 @@ import { hostedModelPolicy, HOSTED_MODEL_POLICY_HEADER } from "./hosted-models.t
  import { CLOUD_HOME_SECRET_KEYS, CLOUD_IGNORED_KEYS, cloudHomeConfiguration, cloudHomeOffersPlace, cloudHomePlaceRefusal, firstCloudTurnPatch } from "./cloud-home.ts";
  import { botBox, startBotBoxAtBoot } from "./bot-box/boot.ts"; import { botSandboxField } from "../shared/bot-sandbox.ts"; import { attachmentsForBox } from "./box-attachments.ts"; import { withAttachmentContents } from "./attachment-contents.ts"; import { brokerPath } from "./bot-box/broker-probe.ts";
  import { createCloudSignedHost } from "./host/cloud-signed-host.ts"; import { knownThreads, startThreadLogSweep } from "./host/thread-log-sweep.ts"; import { createDeleteLeftovers, engineSessionFolders, instanceEnvironment } from "./host/delete-leftovers.ts"; import { createConversationFolderCleanup, deleteTimeCleanup, linuxProcessPaths } from "./host/conversation-folder-cleanup.ts"; import { threadsMentioning, transcriptThreads } from "./host/transcript-mentions.ts"; import { orphanSweepMode, startOrphanSweep } from "./host/orphan-sweep.ts"; import { idleReclaimMode, idleReclaimNote, startIdleReclaim } from "./host/idle-reclaim.ts"; import { createBotNameClash } from "./host/bot-name-clash.ts"; import { hiddenThreadRefusal, hideOthersSyncFolders } from "./host/team-private.ts"; import { createTeamMemberLeft, memoryLayerRecords } from "./host/team-member-left.ts"; import { createUploadOwners, createUploadSenders, uploadsFor } from "./host/member-uploads.ts"; import { createMemberOwnBot } from "./host/member-own-bot.ts"; import { createVisibilityHost } from "./host/visibility-host.ts"; import { createBotAccessHost, refusalFor, relayedSendRefusal } from "./host/bot-access-gate.ts"; import { createBotAccessRoutes, writeAccess } from "./routes/bot-access.ts"; import { createAccessRequests } from "./host/access-requests.ts";
@@ -9959,7 +10287,7 @@ index 811e467557a90d0a79c8e317f3222ffa0588ca4a..dc59ebfcc604b4b3b4ad3282a9eb51b8
  import { createBotAccessBulkRoutes } from "./routes/bot-access-bulk.ts";
  import { cloudPowerNow, createCloudPower, registerCloudPower, wokeFromSleep, type CloudPower } from "./cloud-power.ts"; import { createWokeNotifier } from "./cloud-woke.ts"; import { botsWorking, tellWorkChanges, type WorkChanged } from "./bots-working.ts"; import { createSharedComputerRoutes } from "./routes/shared-computers.ts";
  import { lentCopies, noteSyncBotTurn } from "./routes/cloud-sync.ts"; import { mcpReconnectLine, retryBrokeredMcp } from "./bot-box/broker-mcp.ts"; import { createSetupRecovery } from "./host/setup-recovered.ts";
-@@ -1585,37 +1589,6 @@ utilityParentPort?.on("message", event => {
+@@ -1585,37 +1590,6 @@ utilityParentPort?.on("message", event => {
    });
  });
  
@@ -9997,16 +10325,16 @@ index 811e467557a90d0a79c8e317f3222ffa0588ca4a..dc59ebfcc604b4b3b4ad3282a9eb51b8
  const MAX_ROOM_POSTS_PER_TURN = 3;
  const MAX_CREATED_BOTS_PER_TURN = 4;
  const MAX_CREATED_BOT_INSTRUCTIONS = 4_000;
-@@ -1815,7 +1788,7 @@ function agentsIntegration(
+@@ -1815,7 +1789,7 @@ function agentsIntegration(
    const bot = store.bot(botId), speaking = botForThread(botId, threadId) ?? bot;
    // Only advertises the tools; the routes behind them refuse regardless.
    const host = { skillAuthoring: skillAuthoringEnabled(cfg), skillBurger: skillBurgerEnabled(cfg), sharedComputers: botLending(), cloudHome: Boolean(CLOUD_HOME), team: Boolean(CLOUD_TEAM), board: Boolean(CLOUD_TEAM),
 -    voiceNotes: tts.voiceReady(cfg, speaking?.voice) && speaking?.voiceNotes !== false, speech: tts.speechReady(cfg, speaking?.voice), x: Boolean(researchCredential(cfg.treg?.key)), research: researchAvailability.available(), imageGeneration: true, videoGeneration: true, hindsight: Boolean(bot) && bot!.memoryEnabled !== false && hindsightUseHere(threadId) !== null, meetings: boat.boatConfigured(cfg), appHosting: hostingCredential() !== null, localVm: localVmAvailability.available(), teammateSkills: liveTeammateSkillsMode() };
-+    voiceNotes: tts.voiceReady(cfg, speaking?.voice) && speaking?.voiceNotes !== false, speech: tts.speechReady(cfg, speaking?.voice), x: Boolean(researchCredential(cfg.treg?.key)), research: researchAvailability.available(), imageGeneration: true, videoGeneration: true, hindsight: Boolean(bot) && bot!.memoryEnabled !== false && hindsightUseHere(threadId) !== null, meetings: boat.boatConfigured(cfg), appHosting: hostingCredential() !== null, localVm: localVmAvailability.available(), fileGeneration: fileGenerationAvailable(), teammateSkills: liveTeammateSkillsMode() };
++    voiceNotes: tts.voiceReady(cfg, speaking?.voice) && speaking?.voiceNotes !== false, speech: tts.speechReady(cfg, speaking?.voice), x: Boolean(researchCredential(cfg.treg?.key)), research: researchAvailability.available(), imageGeneration: true, videoGeneration: true, hindsight: Boolean(bot) && bot!.memoryEnabled !== false && hindsightUseHere(threadId) !== null, meetings: boat.boatConfigured(cfg), appHosting: hostingCredential() !== null, localVm: localVmAvailability.available(), fileGeneration: fileGenerationAvailable(), documentFormats: documentReadFormats(), teammateSkills: liveTeammateSkillsMode() };
    return { ...agentsProxyLaunch(), env: agentsServerEnv({ threadId, bot: bot ? { ...bot, memoryEnabled: builtInMemoryOn(bot, threadId) } : { id: botId }, room: Boolean(store.groupByThread(threadId)), meeting: meetingHost.askOnly(threadId), teamComputer: Boolean(bot && inheritedTeamComputer(bot)), botDriven: automated || botDrivenConversation(store.taskByThread(botId, threadId)), host },
      { generation, depth, skillAuthoring, roomHandoffId, ...(hostFiles && !CLOUD_HOME && !HOSTED_WORKSPACE ? { deliversSavedFiles: true } : {}) },
      (turn) => mintInternalCapability({ botId, threadId, kind: "agents", createdBots: 0, openedThreads: 0, ...turn }), `http://127.0.0.1:${PORT}`) };
-@@ -3449,8 +3422,10 @@ function handleDesktopTrustedApprovalMessage(raw: unknown): boolean {
+@@ -3449,8 +3423,10 @@ function handleDesktopTrustedApprovalMessage(raw: unknown): boolean {
    return true;
  }
  
@@ -10019,7 +10347,7 @@ index 811e467557a90d0a79c8e317f3222ffa0588ca4a..dc59ebfcc604b4b3b4ad3282a9eb51b8
  
  const publicBot = (bot: NonNullable<ReturnType<typeof store.bot>>) => {
    const wired = wireBot(bot), tasks = store.tasks(bot.id);
-@@ -3840,7 +3815,7 @@ const questionRouting = createQuestionRouting({ store, handedInUnproven, active:
+@@ -3840,7 +3816,7 @@ const questionRouting = createQuestionRouting({ store, handedInUnproven, active:
    steer: async (threadId, text) => canSteerThread(threadId) ? steerThread(threadId, text) : "refused", mayReach: outsideLineage.mayReach, answeredByBot: (id) => coordinator.answeredByBot(id), wentToPerson: (id) => coordinator.wentToPerson(id), recordBotAnswer: (id, botId) => coordinator.recordBotAnswer(id, botId), farSide: (threadId) => cloudGuestDriven(threadId) || botApiThread(threadId) || linkLimits.held(threadId) !== null, levelOf: (botId, threadId) => roomTurnLevels.forRequest(threadId, botId, () => sourceApprovalMode(botId, threadId)) });
  let apiWorkChanged: ((botId: string, threadId: string) => void) | undefined;
  const remoteTeammates = new RemoteTeammates(); const remoteHandoff = createRemoteHandoff({ teammates: remoteTeammates, coordinator: () => coordinator, localBots: () => store.bots, botName: (id) => store.bot(id)?.name, outside: (threadId) => (outsideLineage.handsNoLevel(threadId) ? OUTSIDE_STAYS_HERE : undefined), file: join(DATA_DIR, "remote-teammate-work.json"), log: (line) => console.error(line) }); const handoffFiles = createHandoffFiles({ dataDir: DATA_DIR, attachmentsDir: ATTACHMENTS_DIR, botName: (id) => store.bot(id)?.name, node: (id) => coordinator.node(id), children: (id) => coordinator.children(id), discard: deleteAttachment, threadsReferencing, changes: (listener) => store.onChange(listener), log: (line) => console.error(line),
@@ -10028,7 +10356,16 @@ index 811e467557a90d0a79c8e317f3222ffa0588ca4a..dc59ebfcc604b4b3b4ad3282a9eb51b8
  const validateModelProposal = (selection: ModelSelection, current?: BotRecord): string | null => {
    const checked = checkedModelSelection(selection, undefined, true);
    if (!checked.ok) return checked.error; const unusable = registry.get(selection.instanceId)?.models.options.find((option) => option.id === selection.model && (option.orgBlocked || option.needsCliUpdate)); if (unusable) return unusable.orgBlocked ? "This account's organization turned that model off. Propose another one." : `That model needs version ${unusable.needsCliUpdate} of its engine's CLI. Update it, or propose another model.`;
-@@ -7574,11 +7549,14 @@ async function beginTurn(
+@@ -7429,7 +7405,7 @@ async function beginTurn(
+     queueMicrotask(drainQueuedSends);
+     return userMessage;
+   }
+-  providerText += documentSourceNote(userMessage);
++  providerText += documentSourceNote(userMessage, documentReadFormats());
+   const setupLine = takeSetupRequest(store, { botId: bot.id, threadId, line: userMessage, person: personLine, editedFrom: opts?.editedMessageId, mounted: instance.adapter.capabilities.agentsMcp === true }); if (setupLine) { userMessage = setupLine; providerText = setupTurnText(setupLine, usesNativeImageInput); } if (quickModel && !opts?.cardContinuation && userMessage.quickModel !== quickModel) userMessage = store.patchMessage(threadId, userMessage.id, { quickModel }) ?? userMessage;
+   const recoveryUserMessageId = opts?.coordination
+     ? store.activePath(threadId).findLast(m => m.role === "user" && m.kind === "text")?.id
+@@ -7574,11 +7550,14 @@ async function beginTurn(
        const skillCommandText = supportsWorkspaceFiles(instance.driverKind)
          ? skillsHost.expandSkillCommand(bot, threadId, providerText, instance, personLine ? activeMessages.filter((line) => skipTranscript.has(line.id)) : [], (personLine && !userMessage.relayed && !startedOutside(threadId)) || ["schedule", "manual", "startup"].includes(opts?.automationSource ?? ""), cloudGuestOpened(threadId) || botApiThread(threadId))
          : providerText;
@@ -10044,7 +10381,7 @@ index 811e467557a90d0a79c8e317f3222ffa0588ca4a..dc59ebfcc604b4b3b4ad3282a9eb51b8
        const replay = usesNativeImageInput
          ? extractReplayImages(selection.inline, turnImages, {}, turnVideos)
          : { transcript: selection.inline, images: [] };
-@@ -11732,7 +11710,7 @@ const orgInstallStatuses = () => orgLibrary?.installStatuses() ?? new Map();
+@@ -11732,7 +11711,7 @@ const orgInstallStatuses = () => orgLibrary?.installStatuses() ?? new Map();
  ROUTES.push(createBotPresetRoutes({ presets: presetStore, orgStatuses: orgInstallStatuses })); ROUTES.push(createBotHoldRoutes({ holds: botHolds, named: (kind, id) => (kind === "bot" ? store.bot(id)?.name ?? null : store.sections.includes(id.trim()) ? id.trim() : null), stop: async (botIds) => { let stopped = 0; for (const botId of botIds) { for (const { threadId } of store.tasks(botId)) if (threadBusy(botId, threadId) || coordinator.activeDirect(threadId)) { await stopThreadForPerson(botId, threadId); stopped++; } for (const group of store.groups) if (roomThreadIds(group).some((threadId) => groupSpeakers.get(threadId)?.botId === botId)) { await interruptHeldMember(group.id, botId); stopped++; } } return stopped; }, audit: (entry, auth, req) => { if (!DESKTOP_MANAGED && adminActivityRecording()) appendAdminAction(DATA_DIR, { category: "bot", action: `${entry.kind}.${entry.paused ? "pause" : "resume"}`, target: { kind: entry.kind, id: entry.id, name: entry.name }, actor: adminActorFor(auth, req) }); }, bots: () => store.bots.map((bot) => bot.id) })); const cliLogin = createCliLogin({ sessions, refusal: () => (HOSTED_WORKSPACE ? "Sign in through the workspace portal." : null), loopbackRefusal: () => (LOOPBACK.trust === "service" ? "on this shared server a program here may not ask to sign in: run openmausbot login on your own computer" : null), environment: () => environmentDescriptor({ environmentId: ENVIRONMENT_ID, ...PLACE_NAME, desktopManaged: DESKTOP_MANAGED, emailSignIn: !CLOUD_HOME && emailSignIn.enabled(), sharedComputers: lendingEnabled(), cloudHome: Boolean(CLOUD_HOME), cloudTeam: CLOUD_TEAM !== null, ownHome: ownHome.takesMove(), cloudBotMove: cloudTakesMove(), botLink: botLink.accepts() }), changed: () => broadcast({ kind: "cli-login" }, { adminOnly: true }), ...(CLOUD_TEAM ? { opened: (session) => teamHost.met(session) } : {}) }); ROUTES.push(cliLogin.routes); const speechPortal = hostedWorkspaceConfiguration(); const speechRegistration = !DESKTOP_MANAGED && (CLOUD_HOME || SELF_HOSTED || speechPortal?.portalMembership) ? smtpSpeech({ record: id => sessions.record(id), allow: signInAllowList, ...(CLOUD_HOME ? { ...(CLOUD_TEAM ? { teamId: CLOUD_TEAM.id } : { personal: true }), origin: () => CLOUD_HOME.publicOrigin } : speechPortal ? { origin: () => speechPortal.tenant.origin, portalReady: () => Boolean(workspaceAccess) && entitled("admin") } : { origin: publicUrl }) }, DATA_DIR) : undefined; if (speechRegistration) ROUTES.push(speechRegistration.route); const ownCloudSpeech = createOwnCloudSpeech({ personalCloud: CLOUD_PERSONAL, hostedWorkspace: HOSTED_WORKSPACE, desktopManaged: DESKTOP_MANAGED, record: (id) => sessions.record(id) }); const extensionLogin = createExtensionLogin({ sessions, extensionOrigins: () => EXTENSION_ORIGINS, hosted: HOSTED_WORKSPACE, desktopManaged: DESKTOP_MANAGED, serviceLoopback: () => LOOPBACK.trust === "service", main: () => desktopParent ?? null, environment: () => environmentDescriptor({ environmentId: ENVIRONMENT_ID, ...PLACE_NAME, desktopManaged: DESKTOP_MANAGED, extensionLogin: DESKTOP_MANAGED && EXTENSION_ORIGINS.size > 0, extensionTrusted: EXTENSION_ORIGINS.size > 0, emailSignIn: !CLOUD_HOME && emailSignIn.enabled(), sharedComputers: lendingEnabled(), cloudHome: Boolean(CLOUD_HOME), cloudTeam: CLOUD_TEAM !== null, ownHome: ownHome.takesMove(), cloudBotMove: cloudTakesMove(), botLink: botLink.accepts() }), changed: () => broadcast({ kind: "extension-login" }, { adminOnly: true }) }); ROUTES.push(extensionLogin.routes); const extensionLink = chromeLink.routes(upgrades); ROUTES.push(extensionLink.routes); ROUTES.push(createWorkspaceBannerRoutes({ changed: () => broadcast({ kind: "config", ...configStatus() }) })); ROUTES.unshift(createUsageCapRoutes({ view: () => usageCapGate.view(), botExists: (botId) => Boolean(store.bot(botId)), save: (usageCaps) => { saveConfig({ usageCaps }); Object.assign(cfg, loadConfig()); broadcast({ kind: "config", ...configStatus() }); routines?.endWaits(); pokeBoard(); } })); const starterAwakeRoutes = createStarterAwakeRoutes({ awake: starterAwake }); ROUTES.push(starterAwakeRoutes);
  ROUTES.push(createSharedComputerRoutes({ enabled: (auth) => lendingEnabled() || (ownerLends() && ownHome.owner(auth)), computers: sharedComputers, sessionLive: (id) => sessions.isLive(id), endSession: (id) => { sessions.revoke(id); }, environmentId: ENVIRONMENT_ID,
    cloudHomeLender: CLOUD_HOME ? CLOUD_HOME_LENDER : null, principal: sessionLendingPrincipal, personKey: (session) => lendingPersonKey(session, ownHome.ownServer()), power: () => cloudPower, links: CLOUD_HOME ? deviceLinks : null, upgrades, asks: computerAsks?.asks ?? null, answerer: cardAnswererFor }));
@@ -10053,7 +10390,7 @@ index 811e467557a90d0a79c8e317f3222ffa0588ca4a..dc59ebfcc604b4b3b4ad3282a9eb51b8
  // `routines` is assigned at boot, so it is read per request.
  ROUTES.push(createBotMessageRoutes({ admitSpeech: speechRegistration?.admitSpeech, ownCloudSpeech,
    ownsPointUpload: messageUploads.ownsPoint, pointEnabled: () => cfg.features?.pointAndAsk === true, speechAllowed: (auth, botId, threadId) => {
-@@ -11779,6 +11757,8 @@ ROUTES.push(createThreadRoutes({
+@@ -11779,6 +11758,8 @@ ROUTES.push(createThreadRoutes({
    pageSize, messagePage, messagePageBefore, messageWindow, publicBotQueuedMessages, publicGroupState, wireBot,
    botComputerControlSnapshot: sharedVm.botSnapshot, messageFileRootsForThread, viewerFor, visibleTo, coordinator, groupThreadIsWorking, stopRefusal: (auth, threadId) => runOwners.stopRefusal(threadId, runActor(auth)), streamCursor: () => `${STREAM_ID}:${lastSeq}`, memberDefaultBot: CLOUD_TEAM ? (email) => { const own = ensureDefaultBot(store, { dataDir: DATA_DIR, person: email, team: CLOUD_TEAM.name, opened: (made) => void mausbotOwnChat.claim(made) }); if (own) void mausbotOwnChat.claim(own); return own; } : undefined, ...(!CLOUD_HOME && !HOSTED_WORKSPACE ? { ownerOutsideFileRefuse: [DATA_DIR, ...(process.env.OMB_USER_DATA ? [process.env.OMB_USER_DATA] : [])] } : {}),
    uploads: messageUploads,
@@ -10062,7 +10399,7 @@ index 811e467557a90d0a79c8e317f3222ffa0588ca4a..dc59ebfcc604b4b3b4ad3282a9eb51b8
    attachmentInUse: (name) => threadsReferencing(name).length > 0 || store.bots.some((bot) => bot.avatarUrl === `/api/attachments/${name}`) || teamHost.people.avatarUrls().includes(`/api/attachments/${name}`),
    keptAttachments: CLOUD_TEAM ? undefined : keptAttachments,
  })); offerAttachmentClear(!CLOUD_TEAM);
-@@ -11788,7 +11768,7 @@ ROUTES.push(createBotCreateRoutes({
+@@ -11788,7 +11769,7 @@ ROUTES.push(createBotCreateRoutes({
    maxWorkspaceBots: MAX_WORKSPACE_BOTS, botLimitRaisable: BOT_LIMIT_RAISABLE, paused: (botId) => starterAwake.isPaused(botId), cloudOwnerKey: CLOUD_OWNER_KEY,
    hostedModels, cloudRoutineAuthors,
    makeRefusal: (auth) => teamRules?.makeRefusal(auth) ?? null, routines: () => routines, movesIn: (auth) => Boolean(botMoves) && !teamMoveIn && Boolean(cloudSendOwner(auth)), arrivalRefusal: (teamId) => botMoves?.arrivalRefusal(teamId) ?? null,
@@ -10071,7 +10408,7 @@ index 811e467557a90d0a79c8e317f3222ffa0588ca4a..dc59ebfcc604b4b3b4ad3282a9eb51b8
    personaliseSetupCard: (bot) => setupSuggestions.personalise(bot.id), chiefChanged: (changed) => chiefRooms.moved(changed), departmentDefaults: (section) => readDepartmentDefaults(section),
  }), createTeamOwnerRoutes({ team: CLOUD_TEAM, people: teamOwners.people, store, presence: teamPresence.of, record: (auth, row) => appendAdminAction(DATA_DIR, { ...row, actor: decisionActorFor(auth) }), sees: (auth, botId) => visibleTo(viewerFor(auth)).bot(botId), publicBot,
    profileOf: (email) => teamHost.people.profile(personKey({ id: "", email })) }));
-@@ -11796,7 +11776,7 @@ const modelSwitched: typeof noTerminal.modelSwitched = (...args) => { limitFailo
+@@ -11796,7 +11777,7 @@ const modelSwitched: typeof noTerminal.modelSwitched = (...args) => { limitFailo
  ROUTES.push(createBotSettingsRoutes({
    store, cfg, registry, commandAllowlist, commandAllowlistDrivers: COMMAND_ALLOWLIST_DRIVERS, modelSwitched,
    cloudHome: Boolean(CLOUD_HOME), cloudOwnerProfileFields: CLOUD_OWNER_PROFILE_FIELDS,
@@ -10080,7 +10417,7 @@ index 811e467557a90d0a79c8e317f3222ffa0588ca4a..dc59ebfcc604b4b3b4ad3282a9eb51b8
    requestedTaskBot, threadBusy, activeGroupTurnForBot, checkedModelSelection, engineSwitchNeedsAsk, readCursor,
    pendingOutbound: (threadId) => personalAppScope(threadId) ? outboundRequests.pending(threadId) : [], canManageCommandAllowlist, commandAllowlistResponse, cardAnswerRefusal, threadRead: teamMessages.seen, levelOf, personMarkThread: personRooms.personMarkThread, personHeldUnread: personRooms.personHeldUnread,
  }));
-@@ -11805,7 +11785,7 @@ const botPatchRoutes = createBotPatchRoutes({ turnBots: directTurnBots, modelSwi
+@@ -11805,7 +11786,7 @@ const botPatchRoutes = createBotPatchRoutes({ turnBots: directTurnBots, modelSwi
    store, cfg, registry, sessions, browserRuntime, browserLive, memoryUpkeep, cacheKeepWarm, hostedModels, supportsApprovalMode,
    routines: () => routines, activeVpsThreads,
    hostedWorkspace: HOSTED_WORKSPACE, hostedFullAccessRefusal: HOSTED_FULL_ACCESS_REFUSAL, desktopManaged: DESKTOP_MANAGED,
@@ -10089,7 +10426,7 @@ index 811e467557a90d0a79c8e317f3222ffa0588ca4a..dc59ebfcc604b4b3b4ad3282a9eb51b8
    checkedModelSelection, engineSwitchNeedsAsk, currentBrowserSession, interruptAllDirectThreads, cancelGroupTurnOperations,
    revokeInternalCapabilitiesForThread, runningTurnInstance, closeOpenApprovals, assertTeamComputerChangeIdle, forgetTemporaryBrowser, levelOf, team: Boolean(CLOUD_TEAM), mainThreadTasks, chiefChanged: (changed) => chiefRooms.moved(changed), ...(personRooms.personMarkThread ? { personMarkThread: personRooms.personMarkThread, shownThread: (auth: RequestAuth, bot: BotRecord) => memberBot(wireBot(bot), visibleTo(viewerFor(auth))).threadId } : {}),
  }); ROUTES.push(botPatchRoutes);
-@@ -11854,7 +11834,7 @@ ROUTES.push(createBotMemoryRoutes({
+@@ -11854,7 +11835,7 @@ ROUTES.push(createBotMemoryRoutes({
  if (CLOUD_TEAM && teamOwners.people) ROUTES.push(createDirectRoutes(DATA_DIR, teamOwners.people, (person) => broadcast({ kind: "team.direct" }, { person })));
  const teamMoveIn = CLOUD_TEAM ? createTeamMoveIn({ makeRefusal: (auth) => teamRules?.makeRefusal(auth) ?? null, team: CLOUD_TEAM, dataDir: DATA_DIR, sessions, store, routines: () => routines, library: () => readSkillLibraryIndex(), starters: threadStarters }) : null; const cloudSendOwner = (auth: RequestAuth) => teamMoveIn ? teamMoveIn.owner(auth) : (CLOUD_HOME && auth.kind === "session" && auth.scopes.includes("admin")) || ownHome.owner(auth) ? { person: actorKey(auth as RequestAuth & { kind: "session" }), name: cfg.profile?.name?.trim() || "User" } : desktopMainMover(auth, { desktopManaged: DESKTOP_MANAGED, managed: Boolean(CLOUD_HOME || HOSTED_WORKSPACE) }) ? thisComputerOwner(cfg.profile?.name) : null; const botMoves = CLOUD_PERSONAL || DESKTOP_MANAGED || (!CLOUD_HOME && !HOSTED_WORKSPACE) ? createBotMoves({ store, routines: () => routines, webhooks: () => webhooks, appEvents: () => appTriggers.manager, waits: () => botWaits, busy: (id) => botHasActiveTurn(id) || Boolean(routines?.activeRunForBot(id)), selfKind: CLOUD_HOME ? "cloud" : DESKTOP_MANAGED ? "computer" : "server", takesMove: CLOUD_PERSONAL ? cloudTakesMove : ownHome.takesMove, self: ENVIRONMENT_ID, mcp: (id) => mcpServersHere(cfg, id), arrivals: arrivalsFile(DATA_DIR), stays: (id) => staysOnCloud(store.bot(id), { logins: logins.changes().length, secrets: logins.listSecrets(TEAM_READER).length, onePassword: logins.onePasswordConnectedAt() !== null, mcpServers: Object.keys(cfg.mcpServers ?? {}) }), lapseCheckMs: 15_000, log: (line) => console.error(line) }) : null; ROUTES.push(createBotMoveRoutes({ moves: botMoves, enabled: Boolean(botMoves), owner: cloudSendOwner, dataDir: DATA_DIR, store })); if (teamMoveIn) { ROUTES.unshift(teamMoveIn.guard); ROUTES.push(teamMoveIn.routes); teamOwners.backfill(teamMoveIn.list()); } ROUTES.push(createDeciderRoutes({ decider, extractor, config: () => cfg }), createImageSettingsRoutes({ config: () => cfg }), createVideoSettingsRoutes({ config: () => cfg, providers: videoProviders }), createMediaModelRoutes({ config: () => cfg, providers: videoProviders }), createTtsRoutes({ config: () => cfg, canTranscribeMemo: phones.canTranscribeMemo }), createHelperSuggestionRoutes({ notNow: proactive.suggestionNotNow }), createSetupRequestRoutes({ store, language: personLanguages.forPlace, sendRefusal: cloudGuestSendRefusal, presser: (auth) => setupPresser(sharedMembership(), auth, messageSender(auth)), canSetUp: conversationTakesTools, send: (auth, botId, threadId, text) => acceptDirectSend({ botId, threadId, text, sender: messageSender(auth), trigger: usageTriggerFor(auth), personPresent: auth.kind === "session" || DESKTOP_MANAGED }) }), createNotificationRoutes(undefined, notificationListed), createUpdateCheckRoutes(updateRouteDeps({ desktopManaged: DESKTOP_MANAGED, managed: Boolean(CLOUD_HOME || HOSTED_WORKSPACE), dataDir: DATA_DIR, activeTurns: restartHold.busy, hold: restartHold, actor: adminActorFor, engines: { rows: (options) => engineUpdates.engines(options), running: () => engineUpdates.running(), update: () => void engineUpdates.check({ force: true }).catch((error: unknown) => console.warn(`Engine update: ${error instanceof Error ? error.message : String(error)}`)) }, clis: cliUpdatesFor({ drivers: BUILT_IN_DRIVERS, registry, busy: { store, threadBusy, botForThread, groupTurnsForBot, runningInstanceId: threadEngineId }, updated: () => { registry.forgetSnapshots(); broadcast({ kind: "config", ...configStatus() }); } }) })), createSeatsRoutes({ signInList: signInAllowList, sessions: () => sessions.list() }), createTimeZoneRoutes({ adopts: Boolean(CLOUD_HOME), dataDir: DATA_DIR, changed: () => routines?.rescheduleLocalTimes() }), createCloudSendRoutes({ appVersion: serverVersion(), ...(CLOUD_TEAM ? { refusal: personalMoveRefusal(CLOUD_TEAM), scope: (auth) => teamMoveIn?.scope(auth) ?? null } : {}), bots: () => store.bots, messagesTail: (threadId, limit) => store.messagesTail(threadId, limit), skills: (bot) => listSkills(bot.id), logins, config: () => cfg, lineLanguage: personLanguages.forLine, changes: { bots: () => store.bots, instances: () => cfg.instances ?? {}, mcpServers: () => cfg.mcpServers, skills: (bot) => listSkills(bot.id).map((skill) => ({ name: skill.name, enabled: skill.enabled, text: readSkillFile(bot.id, skill.name) })) }, chats: { store, dataDir: DATA_DIR, owner: cloudSendOwner, ...(CLOUD_OWNER_KEY ? { ownerKey: CLOUD_OWNER_KEY } : {}), stamped: (threadId) => ownerOnlyCache.delete(threadId), instanceExists: (id) => Boolean(registry.get(id)), approvalSupported: (selection, mode) => supportsApprovalMode(selection, mode) }, cloudHome: Boolean(CLOUD_HOME), ownHome: ownHome.owner, automations: { routines: () => routines, calls: () => calendarCalls, webhooks: () => webhooks, appEvents: () => appTriggers.manager, waits: () => botWaits }, connectionsMoved: (language) => cloudConnections.moved(language), connections: () => cloudConnections.connections(), connectionFingerprints: (nonce) => cloudConnections.fingerprints(nonce), move: { dataDir: DATA_DIR, store, routines: () => routines, calls: () => calendarCalls, webhooks: () => webhooks, appEvents: () => appTriggers.manager, claudeCodeSkills: () => (claudeUserSkillsEnabled(cfg) ? claudeCodeSkillInputs() : []), instanceExists: (id) => Boolean(registry.get(id)), owner: cloudSendOwner, ownRoutine: (routine, person) => { cloudRoutineAuthors?.record(routine.id, routine); cloudRoutineAuthors?.wrote(routine.id, person); }, arrived: () => ownerOnlyCache.clear(), teamMemory, aboutMe: () => cfg.profile?.aboutMe ?? "", saveAboutMe: (text) => { saveConfig({ profile: { ...cfg.profile, aboutMe: text } }); Object.assign(cfg, loadConfig()); broadcast({ kind: "config", ...configStatus() }); } } }), cloudConnections.routes, createTodayRoutes({ visibleFor: (auth) => visibleTo(viewerFor(auth)), ...(teamOwners.asks ? { asks: teamOwners.asks, messages: teamMessages.needsYou } : {}), sources: () => ({ bots: store.bots, groups: store.groups, routines, parked: coordinator.active(), webhooks, engines: registry.instances().map((instance) => ({ instanceId: instance.instanceId, snapshot: registry.lastSnapshot(instance.instanceId) })), activePathBackTo: (threadId, messageIds) => store.activePathBackTo(threadId, messageIds) }) }), createInboxRoutes(teamMessages)); const conversationSharing = createConversationSharing({ team: CLOUD_TEAM, store: () => store, shares: conversationShares, saves: createTeamMemorySaves({ dataDir: DATA_DIR }), starter: (threadId) => threadStarters.get(threadId), audienceOf: teamHost.audienceOf, sees: (auth, threadId) => visibleTo(viewerFor(auth)).thread(threadId), levelOf, levelFor: (person, botId) => visibleTo(person.role === "member" ? { kind: "member", email: person.email } : { kind: "all", email: person.email }).level(botId), people: () => teamOwners.people?.list() ?? [], nameOf: (email) => teamHost.personName(personKey({ id: "", email })) ?? email, language: (person) => personLanguages.forLine(person), busy: threadBusy, routinesIn: (threadId) => (routines?.listRoutines() ?? []).filter((routine) => routine.sourceThreadId === threadId || routine.resultsThreadId === threadId).length, outside: cloudGuestDriven, audienceChanged: (botId, threadId) => { store.patchTask(botId, threadId, { rewound: true, resumeCursors: {} }); }, changed: (botId) => { const bot = store.bot(botId); if (bot) broadcast({ kind: "bot", bot: wireBot(bot) }); }, inbox: () => teamMessages.inbox, looking: (email, threadId) => teamPresence.looking(email, threadId), notify, botOf: (threadId) => store.botByThread(threadId)?.id, handTo: (threadId, person) => threadStarters.handTo(threadId, person) }); ROUTES.push(conversationSharing.routes);
  if (CLOUD_TEAM) teamHost.adoptServerProfile(sessions.list().flatMap((session) => session.email ? [session.email] : []));
@@ -10098,7 +10435,7 @@ index 811e467557a90d0a79c8e317f3222ffa0588ca4a..dc59ebfcc604b4b3b4ad3282a9eb51b8
    createTeamRulesRoutes({ rules: teamRules, record: (auth, row) => appendAdminAction(DATA_DIR, { ...row, actor: decisionActorFor(auth) }), changed: () => broadcast({ kind: "config", ...configStatus() }) }), createTeamConnectionRoutes({ brought: (slug) => connectionHealth.brought("app", slug), host: teamConnections, cfg: () => cfg, composio, policy: managedPolicy, publicOrigin: CLOUD_HOME?.publicOrigin ?? null, record: (auth, row) => appendAdminAction(DATA_DIR, { ...row, actor: decisionActorFor(auth) }) }), createSignInCardRoutes({ settle: signInSettle.settle, saveLogin: (botId, threadId, messageId, body, auth) => CLOUD_TEAM && !auth.scopes.includes("admin") ? Promise.resolve({ status: 403 as const, body: memberLoginRefusal(CLOUD_TEAM) }) : saveLoginFromCard(botId, threadId, messageId, body), saveTarget: signInSaveTarget, threadVisible: (auth, threadId) => visibleTo(viewerFor(auth)).thread(threadId), vault: createSignInVaultChoices({ logins, cardBots: (id) => botLogins.cardBots(id), settle: signInSettle.settle, openCard: (botId, threadId, messageId) => { const card = signInMessage(botId, threadId, messageId)?.signIn; return card && card.place === "browser" && !card.superseded && !card.answeredInChat && !card.stopped && !signInOutcome(card) ? card : null; } }) })); const appSuggestions = createAppSuggestions({ dataDir: DATA_DIR, store, configured: () => composio.configured(cfg), catalog: () => composio.listToolkits(cfg), services: async (live) => live ? composio.connectedServices(cfg) : (await composio.sharedConnectedInventory(cfg)).services, offerable: (slug) => !managedPolicy.appRefusal(slug) && !managedConnectorUnavailableReason(composio.connectionMode(cfg), slug) && !teamConnections.personApps().includes(slug), pickAvailable: () => appPickAvailable(cfg), decider }); ROUTES.push(createAppSuggestionRoutes(appSuggestions)); const settingsApps = createSettingsApps({ host: teamConnections, composio, policy: managedPolicy });
  composio.holdPersonalKeyWhile(() => composioProjectShared() || sessions.hasGuests()); ROUTES.push(createConnectorListingRoutes({ cfg: () => cfg, composio, managedHost: DESKTOP_MANAGED || CLOUD_HOME !== null, own: (auth, services) => settingsApps.status(auth, services, true) }), createComposioUserRoutes({ cfg: () => cfg, shared: composioProjectShared, mode: composio.connectionMode, state: composioUsersState, switchUser: (current, userId) => switchComposioUser(current, userId, { shared: composioProjectShared }), rediscover: (current) => rediscoverComposioUser(current, { shared: composioProjectShared }), organizations: personalComposioOrganizations, chooseOrganization: choosePersonalComposioOrganization, signIn: createComposioSignIn(), personalHeld: () => sessions.hasGuests(), switched: () => void routineHolds?.connections("added") })); composio.rememberCatalogIn(DATA_DIR); composio.onCatalogChange(() => broadcast({ kind: "apps-catalog" }, { adminOnly: true })); const githubSignIn = createGithubSignIn({ dataDir: DATA_DIR, team: Boolean(CLOUD_TEAM), vault: logins, tools: createGhTools({ dataDir: DATA_DIR, personalAllowed: () => !CLOUD_HOME && !HOSTED_WORKSPACE && !botBox.enabled() }), remember: (token) => heldSecrets.remember(token, "password") }); provideGithubSignIn(githubSignIn); ROUTES.push(createGithubSignInRoutes({ signIn: githubSignIn, team: Boolean(CLOUD_TEAM), addAppRefusal: teamRules?.addAppRefusal })); const githubSignInCards = createGithubSignInCards({ store, signIn: githubSignIn, team: Boolean(CLOUD_TEAM), turnPerson: (threadId, generation) => teamConnections.turnPerson(threadId, generation), language: threadLanguage, threadVisible: (auth, threadId) => visibleTo(viewerFor(auth)).thread(threadId), resume: (threadId, resumeKey) => void maybeResumeConnectors(threadId, resumeKey), release: (threadId, messageId) => releaseCardNode(threadId, messageId, "The connection request was dismissed") }); provideGithubSignInCards(githubSignInCards); ROUTES.push(createGitCredentialRoutes({ port: PORT, enabled: () => !CLOUD_HOME && !HOSTED_WORKSPACE && !CLOUD_TEAM && !botBox.enabled(), dir: join(DATA_DIR, "github", "git-credential") }));
  ROUTES.push(createRoomHoldRoutes({
-@@ -12052,7 +12032,7 @@ const postiz = createPostiz({ cfg: () => cfg, mcpOAuth, persistMcpServers: persi
+@@ -12052,7 +12033,7 @@ const postiz = createPostiz({ cfg: () => cfg, mcpOAuth, persistMcpServers: persi
    computerProviderConfigTransitions, managedBoatOwners, providerOperationConflict, perBotLocalVmCountForModeChange,
    checkedModelSelection, policyModelRefusal, browserSessionSpec, configStatus,
    configForAccess: (status, auth) => configForAccess(status as ReturnType<typeof configStatus>, auth.scopes.includes("admin"), auth.kind === "session" ? auth.session : null),
@@ -10107,7 +10444,7 @@ index 811e467557a90d0a79c8e317f3222ffa0588ca4a..dc59ebfcc604b4b3b4ad3282a9eb51b8
    resyncOpenCodeProviderKeys, revokeEngineCapabilities, reloadProviders, broadcast, drainQueuedSends, postiz,
  }); const configReloadDeps = { cfg, file: join(DATA_DIR, "config.json"), load: loadConfig, engines: (config: typeof cfg) => engineLaunches(hostedModels ? hostedModels.configs() : instanceConfigs(config)), changed: () => { registry.forgetSnapshots(); desktopViewer.recheck(); broadcast({ kind: "config", ...configStatus() }); } }; ROUTES.push(createPostizRoutes({ postiz }), configRoutes, createConfigReloadRoutes({ ...configReloadDeps, allowed: (auth) => desktopMainMover(auth, { desktopManaged: DESKTOP_MANAGED, managed: Boolean(CLOUD_HOME || HOSTED_WORKSPACE) }) })); if (!CLOUD_HOME && !HOSTED_WORKSPACE) installConfigReloadSignal(configReloadDeps);
  const instanceRoutes = createInstanceRoutes({
-@@ -12492,7 +12472,7 @@ const handleRequest = async (req: IncomingMessage, res: ServerResponse) => {
+@@ -12492,7 +12473,7 @@ const handleRequest = async (req: IncomingMessage, res: ServerResponse) => {
      // A member reaches a restricted bot, its threads, rooms, routines and files exactly as an id that does not exist.
      const viewer = viewerFor(auth), visible = visibleTo(viewer);
      const subject = visible.everything ? null : pathSubject(path); const namesBuilt = subject?.kind === "attachment" && !visible.attachmentShownWithoutThreads(subject.name) ? attachmentNamesReady() : null; if (namesBuilt) { await namesBuilt; if (auth.kind === "session" && !sessions.isLive(auth.session.id)) return json(res, 401, userError("serverError.auth.sessionExpired")); }
@@ -10116,7 +10453,7 @@ index 811e467557a90d0a79c8e317f3222ffa0588ca4a..dc59ebfcc604b4b3b4ad3282a9eb51b8
      if (hidden) return json(res, 404, { error: hidden }); const refused = groupMakers?.weighs(auth, method, path) ? null : botAccess.accessRefusal(req, auth, method, path, visible); if (refused) return json(res, 403, refused);
      // Every bot a member is sent (on a Team Cloud an admin's too) comes narrowed to what they may see once the request is done (memberBot).
      if (viewer.kind === "member" || visible.filtersThreads) onJsonBody(res, (body) => memberBody(body, visibleTo(viewer)));
-@@ -12887,45 +12867,18 @@ const handleRequest = async (req: IncomingMessage, res: ServerResponse) => {
+@@ -12887,45 +12868,18 @@ const handleRequest = async (req: IncomingMessage, res: ServerResponse) => {
          shown: (id) => turnSeesThread(internalCapability.threadId, !CLOUD_TEAM && cloudLendingView(internalCapability))(id), shownIn: () => turnSeesThread(internalCapability.threadId, !CLOUD_TEAM && cloudLendingView(internalCapability)),
          prepared: preparedThreads.hidden, threadBusy, queuedThreadPosition, queuedReason: queuedStatus, readBody: readInternalBody,
        }), createToolTimingRoute(usageTrace, internalCapability.threadId)], { req, res, url, path, method, auth, json, readBody })) return;
@@ -10174,6 +10511,14 @@ index 811e467557a90d0a79c8e317f3222ffa0588ca4a..dc59ebfcc604b4b3b4ad3282a9eb51b8
        if (method === "POST" && path === "/api/internal/vm-exec") {
          const threadId = internalCapability.threadId;
          if (!connectorThread(internalSender.id, threadId)) {
+@@ -14158,6 +14112,7 @@ const workspaceAccessTimer = workspaceAccess ? setInterval(() => {
+   void workspaceAccess!.revalidate().catch((error) => console.warn("workspace access revalidation failed", error));
+ }, 10_000) : null;
+ workspaceAccessTimer?.unref();
++void warmDocumentReaders(); // woowtechbot: whether the XLSX reader's Python has openpyxl, before the first turn lists document_read
+ const brandAtStart = loadBrand(); console.log(describeBrand(brandAtStart)); setNoticeProduct(productName(brandAtStart)); setNoticePlan(!SELF_HOSTED || DESKTOP_MANAGED);
+ 
+ // Before any row below settles: an interrupted dispatch's words come back with a review notice, never to a model a second time.
 diff --git a/server/message-file.ts b/server/message-file.ts
 index b5c05e5f00251be3a0155cac53f98fef07cbc7c0..d588c48f6bdfd3b597d915b7ece91d06c6c05f0d 100644
 --- a/server/message-file.ts
@@ -10946,6 +11291,155 @@ index cf9a00bd9b05e1fd57ccf6731f7ccfdf777f7415..93067ea808fdc35c8e7923be4ea6098d
        const bot = store.createBot({ ...profile.patch, soul: settings.soul, section, modelSelection: selection,
          toolScope: settings.toolScope ?? undefined, color: settings.color ?? look?.color, mascotBody: settings.mascotBody ?? look?.mascotBody,
          mascotMaterial: kept.id || settings.mascotMaterial !== undefined ? undefined : NEW_BOT_FINISH,
+diff --git a/server/routes/document-read-formats.test.ts b/server/routes/document-read-formats.test.ts
+new file mode 100644
+index 0000000000000000000000000000000000000000..ef1ebc86a11659ab8075e22671d1f4825ceb6a89
+--- /dev/null
++++ b/server/routes/document-read-formats.test.ts
+@@ -0,0 +1,71 @@
++// woowtechbot rev3: on a host without a PDF or XLSX reader, document_read refuses those attachments up front, after the
++// grant check, in words that name what the host reads; the text formats read as before.
++import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
++import { tmpdir } from "node:os";
++import { join } from "node:path";
++import { afterAll, describe, expect, it, vi } from "vitest";
++
++import type { Message } from "../store.ts";
++import { textPdf } from "../testing/document-fixtures.ts";
++
++const readers = vi.hoisted(() => ({ formats: ["csv", "tsv", "txt", "md", "json"] as string[] }));
++vi.mock("../document-reader.ts", async (importOriginal) => ({
++  ...(await importOriginal<typeof import("../document-reader.ts")>()),
++  documentReadFormats: () => [...readers.formats],
++}));
++
++const { DOCUMENT_READ_PATH, documentReadRoute } = await import("./document-read.ts");
++
++const root = mkdtempSync(join(tmpdir(), "omb-document-formats-test-"));
++const attachments = join(root, "attachments");
++mkdirSync(attachments);
++afterAll(() => rmSync(root, { recursive: true, force: true }));
++
++const message = (id: string, path: string): Message => ({ id, at: 1, kind: "text", role: "user", text: `<attached-file path="${path}" name="proof" />` }) as Message;
++
++async function read(name: string, bytes: Buffer | string, branch?: Message[]) {
++  const path = join(attachments, name);
++  writeFileSync(path, bytes);
++  const messages = branch ?? [message(`m-${name}`, path)];
++  const json = vi.fn();
++  await documentReadRoute({
++    method: "POST", path: DOCUMENT_READ_PATH, res: {} as never, json, readBody: async () => ({ message_id: `m-${name}`, reference: path }),
++    attachments, messages: () => messages, signal: new AbortController().signal, requireActive: () => {},
++  });
++  return { status: json.mock.calls[0]![1] as number, body: json.mock.calls[0]![2] as { text: string; error: string } };
++}
++
++describe("woowtechbot rev3: document_read on a host without a PDF or XLSX reader", () => {
++  it("refuses a PDF and an XLSX attachment plainly, naming the formats it reads", async () => {
++    const pdf = await read("lite.pdf", textPdf("LITE-PDF-1"));
++    expect(pdf.status).toBe(422);
++    expect(pdf.body.error).toMatch(/^PDF reader unavailable: this server has no pdftotext/);
++    expect(pdf.body.error).toContain("It reads CSV, TSV, TXT, MD or JSON attachments");
++    const xlsx = await read("lite.xlsx", "PK");
++    expect(xlsx.status).toBe(422);
++    expect(xlsx.body.error).toMatch(/^XLSX reader unavailable: this server has no Python with openpyxl/);
++  });
++
++  it("still checks the grant first: an attachment this conversation does not share is refused as before", async () => {
++    const result = await read("other.pdf", textPdf("OTHER-1"), []);
++    expect(result.status).toBe(403);
++    expect(result.body.error).toBe("This visible message does not share that document.");
++  });
++
++  it("reads a text attachment as before", async () => {
++    const result = await read("lite.csv", "marker,quantity\nLITE-CSV-1,4\n");
++    expect(result.status).toBe(200);
++    expect(result.body.text).toContain("LITE-CSV-1");
++  });
++
++  it("lets a host with a PDF reader on to the reader, as before", async () => {
++    readers.formats = ["pdf", "csv", "tsv", "txt", "md", "json"];
++    const xlsx = await read("half.xlsx", "PK");
++    expect(xlsx.status).toBe(422);
++    expect(xlsx.body.error).toContain("It reads PDF, CSV, TSV, TXT, MD or JSON attachments");
++    readers.formats = ["pdf", "xlsx", "csv", "tsv", "txt", "md", "json"];
++    const bad = await read("bad.pdf", "not a pdf");
++    expect(bad.status).toBe(422);
++    expect(bad.body.error).toBe("Invalid PDF signature.");
++  });
++});
+diff --git a/server/routes/document-read.ts b/server/routes/document-read.ts
+index 303acef5e39b10fd32108795af138a4b1717b3b5..7c9b1ae984924fdee76a3831dd836cbf206fc3e1 100644
+--- a/server/routes/document-read.ts
++++ b/server/routes/document-read.ts
+@@ -5,9 +5,9 @@
+ import { lstat } from "node:fs/promises";
+ import { basename, dirname, resolve } from "node:path";
+ import { z } from "zod";
+-import { DOCUMENT_FORMATS, documentFormat } from "../document-formats.ts";
++import { DOCUMENT_FORMATS, documentFormat, formatNames, missingDocumentFormats, unreadableDocumentError } from "../document-formats.ts";
+ import { grantedDocumentPath } from "../document-grant.ts";
+-import { DOCUMENT_LIMITS, readDocument } from "../document-reader.ts";
++import { DOCUMENT_LIMITS, documentReadFormats, readDocument } from "../document-reader.ts";
+ import { openMessageFile, type OpenedMessageFile } from "../message-file.ts";
+ import type { Message } from "../store.ts";
+ import type { HelperToolContext } from "./helper-tools.ts";
+@@ -64,7 +64,11 @@ export async function documentReadRoute(context: DocumentReadContext): Promise<t
+     activeReads += 1;
+     reading = true;
+     const format = documentFormat(path);
+-    if (!format) return reply(400, { error: "Only text PDFs, XLSX workbooks and UTF-8 or Big5 text files (CSV, TSV, TXT, MD, JSON) are supported." });
++    // woowtechbot: on a host without a PDF or XLSX reader, say which formats it reads instead of failing in the reader.
++    const readable = documentReadFormats();
++    const restricted = missingDocumentFormats(readable).length > 0;
++    if (!format) return reply(400, { error: restricted ? `Only ${formatNames(readable)} attachments are supported on this server.` : "Only text PDFs, XLSX workbooks and UTF-8 or Big5 text files (CSV, TSV, TXT, MD, JSON) are supported." });
++    if (!readable.includes(format)) return reply(422, { error: unreadableDocumentError(format, readable) });
+     // An exact stored reference is necessary but cannot turn a host path or link into an attachment grant.
+     if (dirname(path) !== resolve(context.attachments) || !STORED_DOCUMENT.test(basename(path))) throw refusal(403, NOT_STORED);
+     if ((await lstat(path).catch(() => { throw refusal(404, "That attachment is no longer stored."); })).isSymbolicLink()) throw refusal(403, NOT_STORED);
+diff --git a/server/routes/helper-tools.ts b/server/routes/helper-tools.ts
+index 0a59ad380a7757d911aaa65f0adc5b4296a9c043..1d0e6d2588d324cbf21d6c2672f2b18a87377676 100644
+--- a/server/routes/helper-tools.ts
++++ b/server/routes/helper-tools.ts
+@@ -13,6 +13,8 @@ import type { Extractor } from "../extractor/index.ts";
+ import type { ExtractImage, ExtractInput, FieldSchema } from "../extractor/types.ts";
+ import type { json as sendJson } from "../harness/http.ts";
+ import { botFileSource, PageBundleError, type BotFolders } from "../pages/bundle.ts";
++import { formatNames, missingDocumentFormats } from "../document-formats.ts";
++import { documentReadFormats } from "../document-reader.ts";
+ import { PASS } from "./table.ts";
+ 
+ export interface HelperToolDeps {
+@@ -86,6 +88,13 @@ function renderAnswer(question: DeciderQuestion, answer: DeciderAnswer): Record<
+   return { yes: round(answer.p) };
+ }
+ 
++/** woowtechbot: where an attachment can be read instead, naming only the formats document_read reads on this host. */
++function documentReadHint(): string {
++  const readable = documentReadFormats();
++  if (!missingDocumentFormats(readable).length) return "For PDF, XLSX, CSV and other text attachments, document_read can independently verify the source message and attachment reference.";
++  return `For ${formatNames(readable)} attachments, document_read can independently verify the source message and attachment reference; this server cannot read ${formatNames(missingDocumentFormats(readable))} attachments.`;
++}
++
+ async function readInput(body: Record<string, unknown>, folders: BotFolders): Promise<ExtractInput | string> {
+   const file = text(body.file);
+   if (!file) return typeof body.text === "string" ? { text: body.text } : {};
+@@ -94,13 +103,13 @@ async function readInput(body: Record<string, unknown>, folders: BotFolders): Pr
+     target = await botFileSource(file, folders);
+   } catch (error) {
+     if (!(error instanceof PageBundleError)) throw error;
+-    return error.status === 403 ? "Only files in your working folder can be read. This tool cannot authorize conversation attachments. Do not move the file or use another tool to bypass this refusal. For PDF, XLSX, CSV and other text attachments, document_read can independently verify the source message and attachment reference." : `Nothing was found at ${file.slice(0, 200)}.`;
++    return error.status === 403 ? `Only files in your working folder can be read. This tool cannot authorize conversation attachments. Do not move the file or use another tool to bypass this refusal. ${documentReadHint()}` : `Nothing was found at ${file.slice(0, 200)}.`;
+   }
+   const info = await stat(target);
+   if (!info.isFile()) return "file must be a file, not a folder.";
+   const extension = extname(target).toLowerCase();
+   if (extension === ".pdf") return "PDFs aren't read directly yet: pass the text, or an image of the page.";
+-  if ([".xlsx", ".xls", ".xlsm", ".xlsb"].includes(extension)) return "Excel workbooks are not text and cannot be read by extract. To read an attached workbook, use document_read with the message it came in.";
++  if ([".xlsx", ".xls", ".xlsm", ".xlsb"].includes(extension)) return documentReadFormats().includes("xlsx") ? "Excel workbooks are not text and cannot be read by extract. To read an attached workbook, use document_read with the message it came in." : "Excel workbooks are not text and cannot be read by extract, and this server has no XLSX reader: ask the person for a CSV export.";
+   const mime = IMAGE_TYPES[extension];
+   if (mime) {
+     if (info.size > EXTRACT_LIMITS.imageBytes) return "The image is over 1 MB. Make it smaller first.";
 diff --git a/server/routes/internal-files.ts b/server/routes/internal-files.ts
 new file mode 100644
 index 0000000000000000000000000000000000000000..f19787875306c916e766d696236c7297c5955eab
