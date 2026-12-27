@@ -80,7 +80,7 @@ core_up() {
   info=$(ssh_ 'docker exec hassio_cli ha core info --raw-json' 2>/dev/null || :)
   grep -q '"result":"ok"' <<<"$info" && ! grep -q '"version":"landingpage"' <<<"$info" || return 1
   # Core's HTTP server answers (the onboarding API, or at least its frontend manifest).
-  curl -fsS --max-time 5 http://127.0.0.1:8123/api/onboarding 2>/dev/null | grep -q '"step"' ||
+  curl -fsSL --max-time 5 http://127.0.0.1:8123/api/onboarding 2>/dev/null | grep -q '"step"' ||
     [ "$(curl -s --max-time 5 -o /dev/null -w '%{http_code}' http://127.0.0.1:8123/manifest.json 2>/dev/null)" = 200 ]
 }
 
@@ -120,7 +120,7 @@ cmd_wait() {
       log "waiting: $(ssh_ 'docker ps --format "{{.Names}}" | sort | tr "\n" " "' 2>/dev/null || echo 'docker not ready')"
       log "  supervisor: $(grep -o '"update_available":[a-z]*' <<<"$sinfo" | head -n 1) state: $(grep -o '"state":"[a-z]*"' <<<"$info" | head -n 1)"
       log "  core: $(ssh_ 'docker exec hassio_cli ha core info --raw-json' 2>/dev/null | grep -o '"version":"[^"]*"' | head -n 1)" \
-          "onboarding http $(curl -s --max-time 5 -o /dev/null -w '%{http_code}' http://127.0.0.1:8123/api/onboarding || :)"
+          "onboarding http $(curl -s --max-time 5 -o /dev/null -w '%{http_code} %{redirect_url}' http://127.0.0.1:8123/api/onboarding || :)"
     fi
     sleep 10
   done
