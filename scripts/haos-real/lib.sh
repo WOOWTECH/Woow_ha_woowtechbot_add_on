@@ -8,14 +8,19 @@ VM="$HERE/vm.sh"
 OUT=${OUT:?OUT must name the evidence directory}
 mkdir -p "$OUT"
 SLUG=local_woowtechbot
-CONTAINER=addon_local_woowtechbot
 HDIR=/mnt/data/haos-real
-ADDON_DIR=/mnt/data/supervisor/addons/local/woowtechbot
 # The origin the browser uses and the add-on reaches HA Core at (it checks HA tokens at <ingress_origin>/api/websocket).
 # Inside HAOS, 'homeassistant' resolves to Core; on the runner Chromium maps it to the forwarded 127.0.0.1:8123.
 ORIGIN=http://homeassistant:8123
 log() { printf '[%(%H:%M:%S)T] %s\n' -1 "$*"; }
 hs() { bash "$VM" ssh "$@"; }
+# Supervisor 2026.12 renamed add-ons to apps: /data/apps/{local,data} and containers app_<slug> (older: addons, addon_<slug>).
+if [ "$(hs 'if [ -d /mnt/data/supervisor/apps ]; then echo apps; else echo addons; fi' 2>/dev/null || echo apps)" = apps ]; then
+  CONTAINER=app_$SLUG; APPS_BASE=/mnt/data/supervisor/apps
+else
+  CONTAINER=addon_$SLUG; APPS_BASE=/mnt/data/supervisor/addons
+fi
+ADDON_DIR=$APPS_BASE/local/woowtechbot
 
 push_helpers() {
   hs "mkdir -p $HDIR"

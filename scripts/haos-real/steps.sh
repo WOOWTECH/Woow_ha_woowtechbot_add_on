@@ -105,13 +105,14 @@ case $step in
     wait_state stopped
     addon_info > "$OUT/addon-info-stopped.json"
     stopped_container=$(hs "docker ps --filter name=^/$CONTAINER\$ -q" | wc -l)
+    hs "ls -la $APPS_BASE/data/$SLUG" > "$OUT/data-dir-before-uninstall.txt" 2>&1 || :
     sup_ok POST /addons/$SLUG/uninstall >/dev/null
     sleep 5
     OUT_DIR="$OUT/ingress" python3 "$HERE/ingress.py" panels after-removal || :
     installed=$(sup_ok GET /store/addons/$SLUG | jq .data.installed)
-    containers=$(hs "docker ps -a --filter name=^/$CONTAINER\$ -q" | wc -l)
+    containers=$(hs "docker ps -a --filter name=_$SLUG\$ -q" | wc -l)
     images=$(hs "docker images -q --filter 'reference=localhost:5000/woowtech/*'" | wc -l)
-    data_gone=$(hs "test -e /mnt/data/supervisor/addons/data/$SLUG && echo false || echo true")
+    data_gone=$(hs "test -e $APPS_BASE/data/$SLUG && echo false || echo true")
     panels_after=$(jq '.woowtechbot_panels | length' "$OUT/ingress/panels-after-removal.json" 2>/dev/null || echo null)
     panels_before=$(jq '.woowtechbot_panels | length' "$OUT/ingress/panels-before-removal.json" 2>/dev/null || echo null)
     jq -n --argjson installed "$installed" --argjson containers "$containers" --argjson images "$images" --argjson data_gone "$data_gone" \
