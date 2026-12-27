@@ -97,7 +97,7 @@ index 14ecb9be2f8fd19fc6d050852d000c45f30c5da2..80e2c508d7674b644049004cbd2233d6
      expect(await fx.undo()).toEqual({ claimed: true, state: "undone" });
      expect(fx.windowValues.get("remote.relay")).toBe(false);
 diff --git a/server/bot-box/env.test.ts b/server/bot-box/env.test.ts
-index 635100317b4231f913b709ac654f717bf6365aa3..3d4e4ec39740992ef3d1988ce3068b10356e3fe1 100644
+index 635100317b4231f913b709ac654f717bf6365aa3..b44c751ca8441c44d69951e30f86e43e8bf024f9 100644
 --- a/server/bot-box/env.test.ts
 +++ b/server/bot-box/env.test.ts
 @@ -26,7 +26,7 @@ const SERVER_ONLY_OMB: ReadonlySet<string> = new Set([
@@ -105,12 +105,12 @@ index 635100317b4231f913b709ac654f717bf6365aa3..3d4e4ec39740992ef3d1988ce3068b10
    "OMB_ADMIN_URL", "OMB_ADMIN_WORKSPACE", "OMB_AGENT_BROWSER_PATH", "OMB_AGY_RUNTIMES", "OMB_AGY_STOP", "OMB_AI_CHECKS", "OMB_ANTHROPIC_API_KEY", "OMB_ANTIGRAVITY_NATIVE_CLI",
    "OMB_ANTHROPIC_API_URL", "OMB_APP_VERSION", "OMB_GROK_BUILD_DIR", "OMB_GROK_BUILD_TEST_SDK", "OMB_ATTACHMENTS_MAX_BYTES", "OMB_AZURE_OPENAI_LIVE_DEPLOYMENT",
 -  "OMB_AZURE_OPENAI_LIVE_ENDPOINT", "OMB_BACKGROUND_TEXT_MAX", "OMB_BENCH", "OMB_BOAT_API", "OMB_BOAT_SIGN_IN", "OMB_MCP_SIGN_IN_KEY", "OMB_CLOUD_FOCUS_WAKE", "OMB_ENGINE_PRESTART", "OMB_BOTS_FULL_SAVE", "OMB_BOTS_SAVE_CHECK", "OMB_THREAD_ROWS", "OMB_THREAD_ROWS_CHECK", "OMB_REGISTRY_RECOVERY", "OMB_BOT_BOX", "OMB_BOX_SELF_CHECK_MUTATE", "OMB_SERVER_IMAGE", "OMB_BOT_MEMORY_MAX_MB", "OMB_BOX_CANARY", "OMB_BRAND_FILE",
-+  "OMB_AZURE_OPENAI_LIVE_ENDPOINT", "OMB_BACKGROUND_TEXT_MAX", "OMB_BENCH", "OMB_BOAT_API", "OMB_BOAT_SIGN_IN", "OMB_MCP_SIGN_IN_KEY", "OMB_CLOUD_FOCUS_WAKE", "OMB_ENGINE_PRESTART", "OMB_BOTS_FULL_SAVE", "OMB_BOTS_SAVE_CHECK", "OMB_THREAD_ROWS", "OMB_THREAD_ROWS_CHECK", "OMB_REGISTRY_RECOVERY", "OMB_BOT_BOX", "OMB_BOX_SELF_CHECK_MUTATE", "OMB_SERVER_IMAGE", "OMB_BOT_MEMORY_MAX_MB", "OMB_BOX_CANARY", "OMB_BRAND_FILE", "OMB_PRODUCT_REPOSITORY",
++  "OMB_AZURE_OPENAI_LIVE_ENDPOINT", "OMB_BACKGROUND_TEXT_MAX", "OMB_BENCH", "OMB_BOAT_API", "OMB_BOAT_SIGN_IN", "OMB_MCP_SIGN_IN_KEY", "OMB_CLOUD_FOCUS_WAKE", "OMB_ENGINE_PRESTART", "OMB_BOTS_FULL_SAVE", "OMB_BOTS_SAVE_CHECK", "OMB_THREAD_ROWS", "OMB_THREAD_ROWS_CHECK", "OMB_REGISTRY_RECOVERY", "OMB_BOT_BOX", "OMB_BOX_SELF_CHECK_MUTATE", "OMB_SERVER_IMAGE", "OMB_BOT_MEMORY_MAX_MB", "OMB_BOX_CANARY", "OMB_BRAND_FILE", "OMB_PRODUCT_REPOSITORY", "OMB_EDITION_VERSION",
    "OMB_BROWSER_CGROUP", "OMB_BROWSER_CONNECTION", "OMB_BROWSER_HOLD_IDLE_MS", "OMB_BROWSER_IDLE_HANDOVER_MS", "OMB_BROWSER_LANG", "OMB_BROWSER_LEGACY_SHELL", "OMB_HOST_LOCALE",
    "OMB_BROWSER_MAX_RUNNING", "OMB_BROWSER_MEMORY_MAX", "OMB_BROWSER_SANDBOX", "OMB_BROWSER_SCREEN", "OMB_BROWSER_TIMEZONE", "OMB_BROWSER_TIMING",
    "OMB_BUG_REPORT_URL", "OMB_CACHE_CAP_APP", "OMB_CACHE_CAP_TOOLS", "OMB_CACHE_ROOT", "OMB_CACHE_SWEEP", "OMB_CADDY_PATH", "OMB_CARTESIA_API_KEY", "OMB_CHECKPOINT_GIT_MAX", "OMB_CHROME_LAUNCHER_ARGS", "OMB_CHROME_PATH", "OMB_CLAUDE_AUTOCOMPACT",
 diff --git a/server/brand.test.ts b/server/brand.test.ts
-index 743097cd3fd1c181fc08df1d6e6abd2972cc2731..64289212655178361527757342639e332d0fc0e6 100644
+index 743097cd3fd1c181fc08df1d6e6abd2972cc2731..29e5936c13002d1d50b3ab61f92e406e72b51eed 100644
 --- a/server/brand.test.ts
 +++ b/server/brand.test.ts
 @@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
@@ -118,7 +118,7 @@ index 743097cd3fd1c181fc08df1d6e6abd2972cc2731..64289212655178361527757342639e33
  import { afterEach, describe, expect, it } from "vitest";
  
 -import { DEFAULT_BRAND, describeBrand, loadBrand, productName } from "./brand.ts";
-+import { DEFAULT_BRAND, describeBrand, loadBrand, productName, productRepository } from "./brand.ts";
++import { DEFAULT_BRAND, describeBrand, editionVersion, loadBrand, productName, productRepository } from "./brand.ts";
  
  const dirs: string[] = [];
  const licensed = (feature: string) => feature === "whitelabel";
@@ -131,7 +131,7 @@ index 743097cd3fd1c181fc08df1d6e6abd2972cc2731..64289212655178361527757342639e33
    });
  
    it("applies a valid file on a licensed server", () => {
-@@ -78,6 +78,28 @@ describe("brand.json", () => {
+@@ -78,6 +78,58 @@ describe("brand.json", () => {
    });
  });
  
@@ -157,11 +157,41 @@ index 743097cd3fd1c181fc08df1d6e6abd2972cc2731..64289212655178361527757342639e33
 +  });
 +});
 +
++describe("woowtechbot: the edition's own release number", () => {
++  const repo = "https://github.com/WOOWTECH/Woow_ha_woowtechbot_add_on";
++
++  it("names the release OMB_EDITION_VERSION gives, beside the repository, and nothing otherwise", () => {
++    const file = join(tmpdir(), "omb-brand-missing", "brand.json");
++    expect(loadBrand({ file, isEntitled: licensed, env: { OMB_EDITION_VERSION: " 0.1.8 " } })).toEqual({ brand: DEFAULT_BRAND, source: "default", file, editionVersion: "0.1.8" });
++    expect(loadBrand({ file, isEntitled: licensed, env: { OMB_PRODUCT_REPOSITORY: repo, OMB_EDITION_VERSION: "0.1.8-1" } }))
++      .toEqual({ brand: DEFAULT_BRAND, source: "default", file, repository: repo, editionVersion: "0.1.8-1" });
++    const branded = loadBrand({ file: brandFile(JSON.stringify({ name: "Acme" })), isEntitled: licensed, env: { OMB_EDITION_VERSION: "2.0.0" } });
++    expect(branded).toMatchObject({ source: "file", brand: { name: "Acme" }, editionVersion: "2.0.0" });
++  });
++
++  it("without OMB_EDITION_VERSION, /api/brand answers exactly as rev2 did: the same keys, in the same order", () => {
++    const file = join(tmpdir(), "omb-brand-missing", "brand.json");
++    expect(JSON.stringify(loadBrand({ file, isEntitled: licensed, env: {} }))).toBe(JSON.stringify({ brand: DEFAULT_BRAND, source: "default", file }));
++    expect(JSON.stringify(loadBrand({ file, isEntitled: licensed, env: { OMB_PRODUCT_REPOSITORY: repo } })))
++      .toBe(JSON.stringify({ brand: DEFAULT_BRAND, source: "default", file, repository: repo }));
++    const broken = brandFile("{");
++    expect(Object.keys(loadBrand({ file: broken, isEntitled: licensed, env: {} }))).toEqual(["brand", "source", "file", "notice"]);
++  });
++
++  it("takes only a plain version number", () => {
++    expect(editionVersion({ OMB_EDITION_VERSION: "0.1.8" })).toBe("0.1.8");
++    expect(editionVersion({ OMB_EDITION_VERSION: "1.2.3+build.5" })).toBe("1.2.3+build.5");
++    for (const value of [undefined, "", "  ", "0.1", "v0.1.8", "0.1.8 beta", "0.1.8<script>", "0.1.8\nx", "latest", `1.2.3-${"a".repeat(64)}`]) {
++      expect(editionVersion({ OMB_EDITION_VERSION: value }), String(value)).toBeUndefined();
++    }
++  });
++});
++
  describe("the brand's favicon", () => {
    it("accepts a small data URI or an https URL and refuses anything else", async () => {
      const { brandSchema } = await import("./brand.ts");
 diff --git a/server/brand.ts b/server/brand.ts
-index 222d3741b6d5afee878d5acf23594488a610e93b..fcecc3d6b4d7a09664832f07f512ae5ca437f3f9 100644
+index 222d3741b6d5afee878d5acf23594488a610e93b..4bbcfbf9febc1d6bc3b08c635d86ae2ee38fb395 100644
 --- a/server/brand.ts
 +++ b/server/brand.ts
 @@ -38,9 +38,9 @@ export const brandSchema = z
@@ -176,13 +206,16 @@ index 222d3741b6d5afee878d5acf23594488a610e93b..fcecc3d6b4d7a09664832f07f512ae5c
  
  export interface BrandStatus {
    brand: Brand;
-@@ -50,6 +50,20 @@ export interface BrandStatus {
+@@ -50,6 +50,34 @@ export interface BrandStatus {
    file: string;
    /** Why the file was not applied, in terms of what to change. */
    notice?: string;
 +  /** This edition's own repository (OMB_PRODUCT_REPOSITORY): What's new and Send feedback open its releases and issues.
 +   * Absent where the edition has none to show, and then the page offers neither. */
 +  repository?: string;
++  /** woowtechbot: this edition's own release number (OMB_EDITION_VERSION, for example 0.1.8), which About names with the
++   * OpenMausBot core inside it. Absent where the platform sets none, and About then reads as before. */
++  editionVersion?: string;
 +}
 +
 +/** The edition's own GitHub repository, set by the platform that ships it (the Home Assistant app, the Podman image, the
@@ -194,25 +227,37 @@ index 222d3741b6d5afee878d5acf23594488a610e93b..fcecc3d6b4d7a09664832f07f512ae5c
 +export function productRepository(env: NodeJS.ProcessEnv = process.env): string | undefined {
 +  const value = env[PRODUCT_REPOSITORY_ENV]?.trim().replace(/\/+$/, "");
 +  return value && GITHUB_REPOSITORY.test(value) ? value : undefined;
++}
++
++/** woowtechbot: the release number of the edition that ships this server (the Home Assistant app, the Podman image), set
++ * by its platform. Only a version number passes (1.2.3, optionally -pre or +build, at most 64 characters). */
++export const EDITION_VERSION_ENV = "OMB_EDITION_VERSION";
++const EDITION_VERSION = /^\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?$/;
++
++/** OMB_EDITION_VERSION when it is a plain version number, else undefined. */
++export function editionVersion(env: NodeJS.ProcessEnv = process.env): string | undefined {
++  const value = env[EDITION_VERSION_ENV]?.trim();
++  return value && value.length <= 64 && EDITION_VERSION.test(value) ? value : undefined;
  }
  
  export function brandFile(): string {
-@@ -57,7 +71,13 @@ export function brandFile(): string {
+@@ -57,7 +85,14 @@ export function brandFile(): string {
  }
  
  /** Never throws. */
 -export function loadBrand(options: { file?: string; isEntitled?: (feature: string) => boolean } = {}): BrandStatus {
 +export function loadBrand(options: { file?: string; isEntitled?: (feature: string) => boolean; env?: NodeJS.ProcessEnv } = {}): BrandStatus {
 +  const repository = productRepository(options.env);
++  const edition = editionVersion(options.env);
 +  const status = brandFromFile(options);
-+  return repository ? { ...status, repository } : status;
++  return { ...status, ...(repository ? { repository } : {}), ...(edition ? { editionVersion: edition } : {}) };
 +}
 +
 +function brandFromFile(options: { file?: string; isEntitled?: (feature: string) => boolean }): BrandStatus {
    const file = options.file ?? brandFile();
    const isEntitled = options.isEntitled ?? entitled;
    const fallback = (notice?: string): BrandStatus =>
-@@ -86,7 +106,7 @@ export function describeBrand(status: BrandStatus): string {
+@@ -86,7 +121,7 @@ export function describeBrand(status: BrandStatus): string {
    return `brand: default${status.notice ? ` (${status.notice})` : ""}`;
  }
  
@@ -3000,15 +3045,17 @@ index 7a36da4e2c89110986b7aead354c10c7a4764537..0c2432bc074c4732f7cda37ad859eac5
 +  expect(source).not.toContain("app-icon-tile-128");
 +});
 diff --git a/src/lib/brand.ts b/src/lib/brand.ts
-index 3e6560fec282dcdd7136ccde57a91a43378c3221..c9bb59fdde66085ea0b87a54193ec275e0bfc02d 100644
+index 3e6560fec282dcdd7136ccde57a91a43378c3221..b4230cc9de192f7378b7a645a4ea5b50ba472a78 100644
 --- a/src/lib/brand.ts
 +++ b/src/lib/brand.ts
-@@ -13,11 +13,13 @@ export interface BrandStatus {
+@@ -13,11 +13,15 @@ export interface BrandStatus {
    source: "default" | "file";
    file: string;
    notice?: string;
 +  /** This edition's own GitHub repository, from the server (OMB_PRODUCT_REPOSITORY). */
 +  repository?: string;
++  /** woowtechbot: this edition's own release number, from the server (OMB_EDITION_VERSION). */
++  editionVersion?: string;
  }
  
 -export const DEFAULT_BRAND: Brand = { name: "OpenMausBot" };
@@ -3019,7 +3066,7 @@ index 3e6560fec282dcdd7136ccde57a91a43378c3221..c9bb59fdde66085ea0b87a54193ec275
  
  let current: BrandStatus = { brand: DEFAULT_BRAND, source: "default", file: "" };
  
-@@ -25,7 +27,7 @@ export function brand(): Brand {
+@@ -25,7 +29,7 @@ export function brand(): Brand {
    return current.brand;
  }
  
@@ -3028,7 +3075,7 @@ index 3e6560fec282dcdd7136ccde57a91a43378c3221..c9bb59fdde66085ea0b87a54193ec275
  export function productName(): string {
    return current.source === "file" ? current.brand.name : PRODUCT_NAME;
  }
-@@ -34,6 +36,17 @@ export function brandStatus(): BrandStatus {
+@@ -34,6 +38,33 @@ export function brandStatus(): BrandStatus {
    return current;
  }
  
@@ -3041,6 +3088,22 @@ index 3e6560fec282dcdd7136ccde57a91a43378c3221..c9bb59fdde66085ea0b87a54193ec275
 +  const repository = current.repository;
 +  if (typeof repository !== "string" || !GITHUB_REPOSITORY.test(repository)) return { releases: null, feedback: null };
 +  return { releases: `${repository}/releases`, feedback: `${repository}/issues` };
++}
++
++/** woowtechbot: the edition's own GitHub repository (the one productLinks opens releases and issues of), for About's
++ * GitHub link; null when the server names none, and About then links upstream's project as before. */
++export function productRepositoryLink(): string | null {
++  const repository = current.repository;
++  return typeof repository === "string" && GITHUB_REPOSITORY.test(repository) ? repository : null;
++}
++
++const EDITION_VERSION = /^\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?$/;
++
++/** woowtechbot: the release number of the server edition this page comes from (OMB_EDITION_VERSION), "" when it names
++ * none (PaaS, an older server, a white-label deployment that sets nothing). */
++export function serverEditionVersion(): string {
++  const edition = current.editionVersion;
++  return typeof edition === "string" && edition.length <= 64 && EDITION_VERSION.test(edition) ? edition : "";
 +}
 +
  const HEX = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i;

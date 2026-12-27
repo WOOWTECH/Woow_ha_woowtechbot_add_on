@@ -57,7 +57,8 @@ specs = [spec.rsplit('@', 1) for spec in json.load(open(sys.argv[1]))['engines']
 print(json.dumps({names[name]: version for name, version in specs}))
 PY
 )
-docker exec -i -e "EXPECTED_ENGINES=$expected_engines" "$name" node --input-type=module <<'NODE'
+expected_edition=$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))["version"])' "$root/source.lock.json")
+docker exec -i -e "EXPECTED_ENGINES=$expected_engines" -e "EXPECTED_EDITION=$expected_edition" "$name" node --input-type=module <<'NODE'
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { setTimeout } from 'node:timers/promises';
@@ -111,6 +112,8 @@ assert.equal(edition.edition,'oss');
 // What's new, Send feedback and About's release notes open this add-on's repository (OMB_PRODUCT_REPOSITORY in the image).
 const brand=await (await fetch(base+'/api/brand')).json();
 assert.equal(brand.repository,'https://github.com/WOOWTECH/Woow_ha_woowtechbot_add_on','the server does not name the add-on repository');
+// About's first line names this add-on's version (OMB_EDITION_VERSION, the image's BUILD_VERSION) with the core's.
+assert.equal(brand.editionVersion,process.env.EXPECTED_EDITION,'the server does not report the add-on version');
 // The Claude engine's SDK is part of /app/duckdb. Grok Build's is Cursor's and proprietary: it is not in the image,
 // and the engine then says it is unavailable instead of failing.
 const claudeSdk='/app/duckdb/node_modules/@anthropic-ai/claude-agent-sdk/sdk.mjs';
@@ -135,7 +138,7 @@ for(const command of ['claude','codex']) {
   versions[command]=execFileSync(command,['--version'],{encoding:'utf8',timeout:15000}).trim();
   assert(versions[command].includes(expectedEngines[command]),`${command} is not the locked version ${expectedEngines[command]}`);
 }
-console.log(JSON.stringify({healthy,edition:edition.edition,repository:brand.repository,unpaired:unpaired.status,forgedIngress:forged.status,engines:versions,grokBuild:grokBuild?.snapshot.state??'not listed'}));
+console.log(JSON.stringify({healthy,edition:edition.edition,repository:brand.repository,editionVersion:brand.editionVersion,unpaired:unpaired.status,forgedIngress:forged.status,engines:versions,grokBuild:grokBuild?.snapshot.state??'not listed'}));
 NODE
 # Supervisor credentials are for the add-on's own (root) processes: nothing running as the app user (the upstream server and every
 # command the AI runs) may inherit them. Run as that user: it can read only its own processes' environment, which is the point.
