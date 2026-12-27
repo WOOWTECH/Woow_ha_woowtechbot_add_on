@@ -203,6 +203,7 @@ jobs:
           tail -c 20000 /mnt/haos/serial.log > "$OUT/serial-log-tail.txt" 2>/dev/null || :
           bash scripts/haos-real/vm.sh ssh 'docker exec hassio_cli ha resolution info --raw-json' > "$OUT/resolution-end.json" 2>/dev/null || :
           bash scripts/haos-real/vm.sh ssh 'docker exec hassio_cli ha supervisor logs' 2>/dev/null | tail -n 150 > "$OUT/supervisor-log-tail.txt" || :
+          bash scripts/haos-real/vm.sh ssh 'for c in $(docker ps -a --format "{{.Names}}" | grep -E "^(app|addon)_local_woowtechbot$"); do docker logs --tail 200 $c; done' > "$OUT/addon-log-end-tail.txt" 2>&1 || :
           bash scripts/haos-real/vm.sh stop || :
           rm -f "$HA_CREDS"
           ls -la "$OUT"
@@ -288,6 +289,7 @@ jobs:
         run: |
           tail -c 20000 /mnt/haos/serial.log > "$OUT/serial-log-tail.txt" 2>/dev/null || :
           bash scripts/haos-real/vm.sh ssh 'docker exec hassio_cli ha supervisor logs' 2>/dev/null | tail -n 150 > "$OUT/supervisor-log-tail.txt" || :
+          bash scripts/haos-real/vm.sh ssh 'for c in $(docker ps -a --format "{{.Names}}" | grep -E "^(app|addon)_local_woowtechbot$"); do docker logs --tail 200 $c; done' > "$OUT/addon-log-end-tail.txt" 2>&1 || :
           bash scripts/haos-real/vm.sh stop || :
           ls -la "$OUT"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02

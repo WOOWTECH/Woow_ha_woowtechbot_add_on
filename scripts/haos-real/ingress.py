@@ -131,6 +131,7 @@ with sync_playwright() as p:
             link.click()
         except Exception:
             report['sidebar_href'] = None
+            report['sidebar_links'] = page.locator('ha-sidebar a[href]').evaluate_all('els => els.map(e => e.getAttribute("href")).slice(0, 40)')
             page.goto(ORIGIN + '/hassio/ingress/local_woowtechbot')
         report['checks']['sidebar_panel_link_present'] = bool(report['sidebar_href'])
         iframe = page.locator('iframe').first

@@ -108,8 +108,13 @@ wait_health() {
 wait_state() {
   local want=$1 state=""
   for _ in $(seq 1 90); do
-    state=$(sup_ok GET /addons/$SLUG/info | jq -r .data.state) || state=error
+    state=$(sup_ok GET /addons/$SLUG/info | jq -r .data.state) || state=unknown
     [ "$state" = "$want" ] && return 0
+    if [ "$state" = error ]; then
+      echo "add-on state error; its log:" >&2
+      hs "docker logs --tail 120 $CONTAINER" 2>&1 | tee "$OUT/addon-error-log-tail.txt" >&2 || :
+      return 1
+    fi
     sleep 4
   done
   echo "add-on state $state, wanted $want" >&2

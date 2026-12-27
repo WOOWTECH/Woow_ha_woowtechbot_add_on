@@ -116,6 +116,9 @@ cmd_wait() {
     fi
     if (( (SECONDS - start) % 60 < 10 )); then
       log "waiting: $(ssh_ 'docker ps --format "{{.Names}}" | sort | tr "\n" " "' 2>/dev/null || echo 'docker not ready')"
+      log "  supervisor: $(grep -o '"update_available":[a-z]*' <<<"$sinfo" | head -n 1) state: $(grep -o '"state":"[a-z]*"' <<<"$info" | head -n 1)"
+      log "  core: $(ssh_ 'docker exec hassio_cli ha core info --raw-json' 2>/dev/null | grep -o '"version":"[^"]*"' | head -n 1)" \
+          "onboarding http $(curl -s --max-time 5 -o /dev/null -w '%{http_code}' http://127.0.0.1:8123/api/onboarding || :)"
     fi
     sleep 10
   done
