@@ -1,0 +1,283 @@
+name: HAOS real test (test branch only)
+# Test branch only (test/haos-real-20261228), never merged, nothing pushed or published. Boots the official Home Assistant
+# OS release image (generic-x86-64 / generic-aarch64 18.4, sha256 checked against the GitHub release asset digest) in
+# QEMU on GitHub runners, so the add-on runs under a real Supervisor and HA Core instead of a simulated one:
+#   build-amd64     builds the amd64 0.1.8 candidate from PR #61 head 9d741ca (the same steps as amd64-image.yml)
+#   fresh-amd64     onboarding through the REST API, the candidate as a local add-on that the Supervisor pulls from a
+#                   one-off loopback registry, then through HA's frontend and Ingress: pairing, a bot, fake-model turns,
+#                   generate_file, document_read, About; the tool checks inside the add-on; a Supervisor backup and
+#                   restore; stop and uninstall
+#   upgrade-amd64   the public 0.1.7 (from GHCR) installed first, data written, then the Supervisor update to 0.1.8
+#   lite-aarch64    the aarch64 Lite candidate of run 52124656216 on HAOS generic-aarch64 (KVM if the runner has it)
+on:
+  push:
+    branches:
+      - 'test/haos-real-20261228'
+  workflow_dispatch:
+concurrency:
+  group: haos-real-${{ github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+  actions: read
+env:
+  SOURCE_COMMIT: 9d741ca00e4a3ac266200a1d3b7681abb8c47d59
+  LITE_RUN: '52124656216'
+  VERSION: '0.1.8'
+  CORE_VERSION: '0.1.219'
+jobs:
+  build-amd64:
+    name: build amd64 candidate (9d741ca)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/share/boost /usr/local/julia* \
+            /usr/local/.ghcup /opt/hostedtoolcache/CodeQL 2>/dev/null || true
+          df -h / /mnt | tail -n 2
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ env.SOURCE_COMMIT }}
+          persist-credentials: false
+      - name: Obtain the pinned upstream source and prepare it
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$SOURCE_COMMIT"
+          source_url=$(python3 -c 'import json; print(json.load(open("source.lock.json"))["upstream_repository"])')
+          source_commit=$(python3 -c 'import json; print(json.load(open("source.lock.json"))["upstream_commit"])')
+          git init -q .build/unmodified
+          git -C .build/unmodified fetch -q --depth=1 "$source_url" "$source_commit"
+          git -C .build/unmodified checkout -q --detach FETCH_HEAD
+          python3 scripts/check-release-inputs.py --arch amd64
+          python3 scripts/prepare-source.py --repo .build/unmodified
+      - name: Offline bundle
+        timeout-minutes: 30
+        run: |
+          python3 toolchain/scripts/fetch-vendor.py --arch amd64
+          cmp toolchain/locks/SHA256SUMS toolchain/vendor/SHA256SUMS
+      - name: Build
+        run: |
+          set -euo pipefail
+          bash scripts/build.sh
+          docker image inspect -f '{{.Id}}' "woowtechbot-candidate:$VERSION" | tee candidate.id
+      - name: Save the image
+        run: |
+          set -euo pipefail
+          sudo mkdir -p /mnt/out && sudo chown "$(id -u)" /mnt/out
+          docker builder prune -af >/dev/null || :
+          docker save "woowtechbot-candidate:$VERSION" | gzip -1 > /mnt/out/full-image.tar.gz
+          cp candidate.id /mnt/out/full-image.id
+          (cd /mnt/out && sha256sum full-image.tar.gz > full-image.tar.gz.sha256 && cat full-image.tar.gz.sha256 && ls -l)
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: haos-amd64-candidate
+          path: /mnt/out
+          compression-level: 0
+          retention-days: 3
+
+  haos-amd64:
+    name: HAOS generic-x86-64 ${{ matrix.flow }}
+    needs: build-amd64
+    runs-on: ubuntu-24.04
+    timeout-minutes: 170
+    strategy:
+      fail-fast: false
+      matrix:
+        flow: [fresh, upgrade]
+    env:
+      OUT: ${{ github.workspace }}/haos-real/${{ matrix.flow }}
+      IMAGE: woowtechbot-candidate:0.1.8
+      ADDON_ARCH: amd64
+      VARIANT: full
+      HAOS_ARCH: x86-64
+      HAOS_WORK: /mnt/haos
+      HAOS_MEM_MB: '10240'
+      HAOS_NEED_CORE: '1'
+      HA_CREDS: ${{ github.workspace }}/../ha-creds.json
+      EXPECTED_EDITION: '0.1.8'
+      EXPECTED_CORE: '0.1.219'
+    steps:
+      - name: Runner and KVM
+        run: |
+          set -x
+          uname -a; nproc; free -g; df -h / /mnt | tail -n 2
+          grep -c -E 'vmx|svm' /proc/cpuinfo || :
+          ls -l /dev/kvm || :
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          sleep 1; ls -l /dev/kvm
+          python3 -c 'import os; fd = os.open("/dev/kvm", os.O_RDWR); print("KVM usable: /dev/kvm opened read-write by", os.getuid()); os.close(fd)'
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/share/boost /usr/local/julia* \
+            /usr/local/.ghcup /opt/hostedtoolcache/CodeQL 2>/dev/null || true
+          sudo mkdir -p /mnt/haos /mnt/image && sudo chown "$(id -u)" /mnt/haos /mnt/image
+          df -h / /mnt | tail -n 2
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Tools
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq qemu-system-x86 qemu-utils ovmf dosfstools mtools >/dev/null
+          qemu-system-x86_64 --version | head -n 1
+          pip install -q --break-system-packages pyyaml playwright==1.49.1
+          python3 -m playwright install --with-deps chromium >/dev/null
+      - name: Download HAOS ${{ env.HAOS_ARCH }} and check its sha256
+        run: bash scripts/haos-real/vm.sh fetch && mkdir -p "$OUT" && cp /mnt/haos/image.json "$OUT/haos-image.json"
+      - name: Start HAOS
+        run: bash scripts/haos-real/vm.sh start && cp /mnt/haos/accel "$OUT/accelerator.txt"
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: haos-amd64-candidate
+          path: /mnt/image
+      - name: Load the candidate image
+        run: |
+          set -euo pipefail
+          cd /mnt/image
+          sha256sum -c full-image.tar.gz.sha256
+          gunzip -c full-image.tar.gz | docker load
+          rm -f full-image.tar.gz
+          test "$(docker image inspect -f '{{.Id}}' "$IMAGE")" = "$(cat full-image.id)"
+          docker image inspect -f '{{json .Config.Labels}}' "$IMAGE" | jq '{version: ."org.opencontainers.image.version", arch: ."io.hass.arch", core: ."io.woowtech.core.version"}' | tee "$OUT/candidate-labels.json"
+          cp full-image.id "$OUT/candidate-image-id.txt"
+      - name: Wait for HAOS, the Supervisor and HA Core
+        timeout-minutes: 50
+        run: bash scripts/haos-real/vm.sh wait
+      - name: Record the real system
+        run: bash scripts/haos-real/steps.sh system
+      - name: Onboarding (REST API)
+        if: matrix.flow == 'fresh'
+        run: python3 -I scripts/haos-real/onboard.py "$HA_CREDS" "$OUT/onboarding.json"
+      - name: Install 0.1.8 through the Supervisor
+        if: matrix.flow == 'fresh'
+        timeout-minutes: 30
+        run: bash scripts/haos-real/steps.sh install
+      - name: Ingress (pairing, bot, fake-model turns, generate_file, document_read, About)
+        if: matrix.flow == 'fresh'
+        timeout-minutes: 25
+        run: |
+          mkdir -p "$OUT/ingress"
+          FAKE_MODEL_LOG="$OUT/ingress/fake-model-requests.jsonl" nohup node scripts/haos-real/fake-model.mjs > "$RUNNER_TEMP/fake-model.out" 2>&1 &
+          sleep 1
+          bash scripts/haos-real/steps.sh ingress
+      - name: Tool list and document_read inside the installed add-on
+        if: matrix.flow == 'fresh' && always()
+        timeout-minutes: 20
+        run: bash scripts/haos-real/steps.sh tools
+      - name: Supervisor backup and restore
+        if: matrix.flow == 'fresh' && always()
+        timeout-minutes: 25
+        run: bash scripts/haos-real/steps.sh backup
+      - name: Stop and uninstall
+        if: matrix.flow == 'fresh' && always()
+        timeout-minutes: 15
+        run: bash scripts/haos-real/steps.sh uninstall
+      - name: Install the public 0.1.7 and write data
+        if: matrix.flow == 'upgrade'
+        timeout-minutes: 40
+        run: bash scripts/haos-real/steps.sh install-old
+      - name: Supervisor update 0.1.7 -> 0.1.8
+        if: matrix.flow == 'upgrade'
+        timeout-minutes: 30
+        run: bash scripts/haos-real/steps.sh update
+      - name: Collect
+        if: always()
+        run: |
+          tail -c 20000 /mnt/haos/serial.log > "$OUT/serial-log-tail.txt" 2>/dev/null || :
+          bash scripts/haos-real/vm.sh ssh 'docker exec hassio_cli ha resolution info --raw-json' > "$OUT/resolution-end.json" 2>/dev/null || :
+          bash scripts/haos-real/vm.sh ssh 'docker exec hassio_cli ha supervisor logs' 2>/dev/null | tail -n 150 > "$OUT/supervisor-log-tail.txt" || :
+          bash scripts/haos-real/vm.sh stop || :
+          rm -f "$HA_CREDS"
+          ls -la "$OUT"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: haos-real-amd64-${{ matrix.flow }}
+          path: haos-real/${{ matrix.flow }}
+          retention-days: 7
+
+  lite-aarch64:
+    name: HAOS generic-aarch64 Lite
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 90
+    env:
+      OUT: ${{ github.workspace }}/haos-real/lite-aarch64
+      IMAGE: woowtechbot-candidate:0.1.8-aarch64-lite
+      ADDON_ARCH: aarch64
+      VARIANT: lite
+      HAOS_ARCH: aarch64
+      HAOS_WORK: /mnt/haos
+      HAOS_MEM_MB: '8192'
+      HAOS_NEED_CORE: '0'
+      HAOS_WAIT_MIN: '55'
+    steps:
+      - name: Runner and KVM
+        run: |
+          uname -a; nproc; free -g; df -h / /mnt | tail -n 2
+          ls -l /dev/kvm 2>&1 || :
+          mkdir -p "$OUT"
+          if [ -c /dev/kvm ]; then
+            echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+            sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm; sleep 1; ls -l /dev/kvm
+            echo "kvm device present" > "$OUT/kvm.txt"
+          else
+            echo "no /dev/kvm on this runner: HAOS runs under QEMU TCG (software emulation); only boot, install, start and the tool list are attempted" | tee "$OUT/kvm.txt"
+          fi
+      - name: Free disk space
+        run: |
+          sudo mkdir -p /mnt/haos /mnt/image && sudo chown "$(id -u)" /mnt/haos /mnt/image
+          df -h / /mnt | tail -n 2
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Tools
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq qemu-system-arm qemu-utils qemu-efi-aarch64 dosfstools mtools >/dev/null
+          qemu-system-aarch64 --version | head -n 1
+          pip install -q --break-system-packages pyyaml
+      - name: Download HAOS aarch64 and check its sha256
+        run: bash scripts/haos-real/vm.sh fetch && cp /mnt/haos/image.json "$OUT/haos-image.json"
+      - name: Start HAOS
+        run: bash scripts/haos-real/vm.sh start && cp /mnt/haos/accel "$OUT/accelerator.txt"
+      - name: Download and load the Lite candidate of run ${{ env.LITE_RUN }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh run download "$LITE_RUN" -R "$GITHUB_REPOSITORY" -n aarch64-lite-image -D /mnt/image
+          cd /mnt/image
+          sha256sum -c lite-image.tar.gz.sha256
+          gunzip -c lite-image.tar.gz | docker load
+          rm -f lite-image.tar.gz
+          test "$(docker image inspect -f '{{.Id}}' "$IMAGE")" = "$(cat lite-image.id)"
+          cp lite-image.id "$OUT/candidate-image-id.txt"
+      - name: Wait for HAOS and the Supervisor (at most 55 minutes)
+        timeout-minutes: 57
+        run: bash scripts/haos-real/vm.sh wait
+      - name: Record the real system
+        timeout-minutes: 5
+        run: bash scripts/haos-real/steps.sh system
+      - name: Install 0.1.8 Lite through the Supervisor and start it
+        timeout-minutes: 25
+        run: bash scripts/haos-real/steps.sh install
+      - name: Tool list inside the installed add-on
+        timeout-minutes: 15
+        run: bash scripts/haos-real/steps.sh tools
+      - name: Collect
+        if: always()
+        run: |
+          tail -c 20000 /mnt/haos/serial.log > "$OUT/serial-log-tail.txt" 2>/dev/null || :
+          bash scripts/haos-real/vm.sh ssh 'docker exec hassio_cli ha supervisor logs' 2>/dev/null | tail -n 150 > "$OUT/supervisor-log-tail.txt" || :
+          bash scripts/haos-real/vm.sh stop || :
+          ls -la "$OUT"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: haos-real-lite-aarch64
+          path: haos-real/lite-aarch64
+          retention-days: 7
