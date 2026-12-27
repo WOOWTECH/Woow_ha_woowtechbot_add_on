@@ -882,7 +882,7 @@ index 99b7c861f370c6626322172f3bfec5fee965edb1..d2d4af313e231d7e27bc416badeead3b
  
  /** `none`: answer as if no Range header (absent, malformed, non-bytes, multi-range); `unsatisfiable`: a start at or past EOF, answered 416. */
 diff --git a/server/bot-box/env.test.ts b/server/bot-box/env.test.ts
-index 3d4e4ec39740992ef3d1988ce3068b10356e3fe1..2e8565aaa2f1b7bc07170abc8b16855c70ccdc2a 100644
+index b44c751ca8441c44d69951e30f86e43e8bf024f9..ec826f3dcae173eba5120bf4ba86e3df07d80ea0 100644
 --- a/server/bot-box/env.test.ts
 +++ b/server/bot-box/env.test.ts
 @@ -58,13 +58,14 @@ const SERVER_ONLY_OMB: ReadonlySet<string> = new Set([

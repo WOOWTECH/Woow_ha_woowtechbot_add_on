@@ -18,11 +18,11 @@ ROOT = Path(__file__).resolve().parents[1]
 # independently verifies the complete port before HA-specific transformations.
 # series:begin
 SERIES = (
-    ("0006-brand-code.patch", "b33d3e0d6657745e82256a2ab8e728539704829a288007d0a4e0af82d6d0026e"),
-    ("0007-about-attribution.patch", "b1cfc28b17e81923d51749fd3cdd8a54d22ed58de3eb9cccd72794aef7759e3c"),
+    ("0006-brand-code.patch", "62cc0da5bea5dc7beddde6fbc4a9fcd4f13fae55261f9fe2fdbec7acb6689f91"),
+    ("0007-about-attribution.patch", "9b16d46196ecbb0807f46b2c06229b79bedee5f2b1f9be4a01566d4372a2d26c"),
     ("0020-zh-tw-translations.patch", "54b0a29efb2ced187c755a1480d7f6fdd9514e1a78ac68b84d9c8e5527486a5f"),
-    ("0021-219-integration.patch", "6d352fcf8ec10a3a975dcc588c5baebbd1453d17a36476939dfa5443daaaa3e7"),
-    ("0032-rich-file-generation-and-previews.patch", "05be775c8eae6649c3885a6e470a65187d6948f4a2c3594676ab834fde6d1dcc"),
+    ("0021-219-integration.patch", "475810e627d6a1dbdb1d9bbc9da1a36257e45317f1076727e165d03ce3c25c91"),
+    ("0032-rich-file-generation-and-previews.patch", "3cb451bbd2870e137245e1fb9627beee6c8fee78a91fb9342dc773b4d3621e26"),
     ("0037-workspace-cli-temp.patch", "67407d3e84adf4c084ed7e5ca73045df201cd8cf49c0f18a0f004ca79df26995"),
     ("0038-message-download-sandbox.patch", "6a33b88fa89b0758569d2653e1042cb55ae24a6f77543a358e1087b860453d93"),
 )
