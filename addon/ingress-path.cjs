@@ -35,7 +35,10 @@ function ingressOriginOption(value) {
 
 // Core as every add-on reaches it on the hassio network. Used only to ask Core who a browser's
 // short-lived HA token belongs to when ingress_origin is empty; never derived from a request.
-const INTERNAL_CORE = 'http://homeassistant:8123';
+// Port 8123 first; HA Core 2026.12 on HAOS 18.4 answers 8123 with a redirect to port 80 (seen in
+// the HAOS real test), and a WebSocket does not follow redirects, so port 80 is tried next.
+const INTERNAL_CORES = Object.freeze(['http://homeassistant:8123', 'http://homeassistant']);
+const INTERNAL_CORE = INTERNAL_CORES[0];
 const HOST_HEADER = /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*|\[[0-9a-f:.]+\])(?::\d{1,5})?$/;
 
 // The HA origin of one Ingress request. With ingress_origin set it is that origin. Without it, the
@@ -100,4 +103,4 @@ function rewriteHeaders(headers, prefix, frame) {
   }
   return result;
 }
-module.exports = { INTERNAL_CORE, ingressOrigin, ingressOriginOption, ingressPath, requestIngressOrigin, rewriteHeaders, trustedIngressRequest };
+module.exports = { INTERNAL_CORE, INTERNAL_CORES, ingressOrigin, ingressOriginOption, ingressPath, requestIngressOrigin, rewriteHeaders, trustedIngressRequest };

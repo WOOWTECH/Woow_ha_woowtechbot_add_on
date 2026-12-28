@@ -17,7 +17,8 @@ commit b832de78c43c8d76e92d6f50fb1a8d33be364480.
   defaults, which Supervisor rejects even for optional options). Without ingress_origin the HA address is automatic:
   each Ingress request's Host names it, a browser Origin must be that same host, writes must carry an Origin, Ingress
   pages are framed with frame-ancestors 'self', the pairing link is relative to the Ingress page and the HA
-  administrator check asks Core at the fixed internal http://homeassistant:8123 (never an address from the request);
+  administrator check asks Core at the fixed internal http://homeassistant:8123, then http://homeassistant
+  (HA Core 2026.12 on HAOS 18.4 redirects 8123 to port 80, which a WebSocket does not follow; never an address from the request);
   a malformed ingress_origin falls back to automatic. Without public_url the browser works and only phone pairing
   asks for it (unchanged); a malformed one counts as empty. A feature that is switched on, or partly filled in, but
   misses a field or has a malformed one no longer stops the add-on with exit code 1 (Android push, company sign-in
