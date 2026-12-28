@@ -174,8 +174,15 @@ function start() {
   // A slow start (first boot, a busy or emulated machine) is not a failure:
   // startManagedMcpSync logs a warning and retries in the background, and does
   // not wait at all when no protected Odoo connection is turned on. Only a real
-  // problem (for example a name conflict or a refused change) stops the add-on.
-  managedSync = startManagedMcpSync({ host: '127.0.0.1', port: 8799 }, managedMcp, { firstWindowMs: 60000 });
+  // problem (for example a name conflict or a refused change) stops the add-on,
+  // and only while a protected Odoo connection is turned on: with none turned
+  // on, a failed clean-up of an earlier entry is a warning and the next start
+  // tries again. The pending file (written as the maus user, so it lives in the
+  // add-on's /data and its backup) remembers an entry the add-on created but has
+  // not enabled yet, so the next start finishes it instead of treating it as
+  // turned off by the owner.
+  managedSync = startManagedMcpSync({ host: '127.0.0.1', port: 8799 }, managedMcp,
+    { firstWindowMs: 60000, pendingPath: '/data/.woowtechbot-managed-mcp-pending.json' });
   void managedSync.done.then(result => {
     if (result.changes.length) console.log(`managed MCP: ${result.changes.join(', ')}`);
   }).catch(error => {
