@@ -1,0 +1,201 @@
+name: HAOS real test, 0.1.9 optional options (test branch only)
+# Test branch only (test/haos-real-0.1.9-optional-20261228), never merged, nothing pushed or published. The harness of
+# test/haos-real-0.1.9-mcp-edge-20261228 on the official Home Assistant OS generic-x86-64 18.4 image (sha256 checked) in
+# QEMU/KVM on a GitHub runner, for the 0.1.9 "every option is optional" candidate (feat/optional-options-0.1.9-20261228):
+#   build-amd64   builds the amd64 candidate from SOURCE_COMMIT (the same steps as amd64-image.yml; never pushed)
+#   empty         fresh install, options left empty ({"options": {}}: the Supervisor merges the shipped defaults, no HA
+#                 address, no phone address), press start: started on the first try, still running 75 s later; the HA
+#                 pairing page shows no notice, makes a browser one-time code, the browser pairs and gets admin scope
+#   push          fresh install, Android push switched on with an installation token but no relay URL: started on the
+#                 first try; the log has "settings: android_push is off: ..." and the pairing page lists
+#                 "Android 遠端推播 未啟用：缺少中繼網址"; a browser one-time code still pairs
+on:
+  push:
+    branches:
+      - 'test/haos-real-0.1.9-optional-20261228'
+  workflow_dispatch:
+concurrency:
+  group: haos-real-019-optional-${{ github.sha }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+  actions: read
+env:
+  SOURCE_COMMIT: 484c68d923702c0d01085cf0bfa3f217324a3fd8
+  CANDIDATE_RUN: ''
+  VERSION: '0.1.8'
+  CORE_VERSION: '0.1.219'
+jobs:
+  build-amd64:
+    name: build amd64 candidate (optional options)
+    if: ${{ !contains(github.event.head_commit.message, '[reuse-build]') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/share/boost /usr/local/julia* \
+            /usr/local/.ghcup /opt/hostedtoolcache/CodeQL 2>/dev/null || true
+          df -h / /mnt | tail -n 2
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ env.SOURCE_COMMIT }}
+          persist-credentials: false
+      - name: Obtain the pinned upstream source and prepare it
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$SOURCE_COMMIT"
+          source_url=$(python3 -c 'import json; print(json.load(open("source.lock.json"))["upstream_repository"])')
+          source_commit=$(python3 -c 'import json; print(json.load(open("source.lock.json"))["upstream_commit"])')
+          git init -q .build/unmodified
+          git -C .build/unmodified fetch -q --depth=1 "$source_url" "$source_commit"
+          git -C .build/unmodified checkout -q --detach FETCH_HEAD
+          python3 scripts/check-release-inputs.py --arch amd64
+          python3 scripts/prepare-source.py --repo .build/unmodified
+      - name: Offline bundle
+        timeout-minutes: 30
+        run: |
+          python3 toolchain/scripts/fetch-vendor.py --arch amd64
+          cmp toolchain/locks/SHA256SUMS toolchain/vendor/SHA256SUMS
+      - name: Build
+        run: |
+          set -euo pipefail
+          bash scripts/build.sh
+          docker image inspect -f '{{.Id}}' "woowtechbot-candidate:$VERSION" | tee candidate.id
+      - name: Save the image
+        run: |
+          set -euo pipefail
+          sudo mkdir -p /mnt/out && sudo chown "$(id -u)" /mnt/out
+          docker builder prune -af >/dev/null || :
+          docker save "woowtechbot-candidate:$VERSION" | gzip -1 > /mnt/out/full-image.tar.gz
+          cp candidate.id /mnt/out/full-image.id
+          (cd /mnt/out && sha256sum full-image.tar.gz > full-image.tar.gz.sha256 && cat full-image.tar.gz.sha256 && ls -l)
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: haos-amd64-candidate
+          path: /mnt/out
+          compression-level: 0
+          retention-days: 3
+
+  haos-amd64:
+    name: HAOS generic-x86-64 ${{ matrix.flow }}
+    needs: build-amd64
+    if: ${{ always() && (needs.build-amd64.result == 'success' || needs.build-amd64.result == 'skipped') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - flow: empty
+            options: '{"options": {}, "ingress_panel": true}'
+            expect_notice: ''
+            expect_log: 'settings: ingress_origin is empty'
+            expect_no_off: '1'
+          - flow: push
+            options: '{"options": {"android_push_enabled": true, "android_push_credential": "haos-real-fixture-not-a-real-credential-0000"}, "ingress_panel": true}'
+            expect_notice: 'Android 遠端推播 未啟用：缺少中繼網址'
+            expect_log: 'settings: android_push is off: Android push needs its HTTPS relay URL'
+            expect_no_off: ''
+    env:
+      OUT: ${{ github.workspace }}/haos-real/${{ matrix.flow }}
+      FLOW: ${{ matrix.flow }}
+      IMAGE: woowtechbot-candidate:0.1.8
+      ADDON_ARCH: amd64
+      VARIANT: full
+      HAOS_ARCH: x86-64
+      HAOS_WORK: /mnt/haos
+      HAOS_MEM_MB: '10240'
+      HAOS_NEED_CORE: '1'
+      HA_CREDS: ${{ github.workspace }}/../ha-creds.json
+      EXPECTED_CORE: '0.1.219'
+      OPTIONS_OVERRIDE: ${{ matrix.options }}
+      EXPECT_NOTICE: ${{ matrix.expect_notice }}
+      EXPECT_LOG: ${{ matrix.expect_log }}
+      EXPECT_NO_OFF: ${{ matrix.expect_no_off }}
+    steps:
+      - name: Runner and KVM
+        run: |
+          set -x
+          uname -a; nproc; free -g; df -h / /mnt | tail -n 2
+          grep -c -E 'vmx|svm' /proc/cpuinfo || :
+          ls -l /dev/kvm || :
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          sleep 1; ls -l /dev/kvm
+          python3 -c 'import os; fd = os.open("/dev/kvm", os.O_RDWR); print("KVM usable: /dev/kvm opened read-write by", os.getuid()); os.close(fd)'
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/share/boost /usr/local/julia* \
+            /usr/local/.ghcup /opt/hostedtoolcache/CodeQL 2>/dev/null || true
+          sudo mkdir -p /mnt/haos /mnt/image && sudo chown "$(id -u)" /mnt/haos /mnt/image
+          df -h / /mnt | tail -n 2
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Tools
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq qemu-system-x86 qemu-utils ovmf dosfstools mtools >/dev/null
+          qemu-system-x86_64 --version | head -n 1
+          pip install -q --break-system-packages pyyaml playwright==1.49.1
+          python3 -m playwright install --with-deps chromium >/dev/null
+      - name: Download HAOS ${{ env.HAOS_ARCH }} and check its sha256
+        run: bash scripts/haos-real/vm.sh fetch && mkdir -p "$OUT" && cp /mnt/haos/image.json "$OUT/haos-image.json"
+      - name: Start HAOS
+        run: bash scripts/haos-real/vm.sh start && cp /mnt/haos/accel "$OUT/accelerator.txt"
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        if: ${{ needs.build-amd64.result == 'success' }}
+        with:
+          name: haos-amd64-candidate
+          path: /mnt/image
+      - name: Take the candidate of run ${{ env.CANDIDATE_RUN }} (same commit)
+        if: ${{ needs.build-amd64.result == 'skipped' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download "$CANDIDATE_RUN" -R "$GITHUB_REPOSITORY" -n haos-amd64-candidate -D /mnt/image
+          echo "candidate from run $CANDIDATE_RUN" > "$OUT/candidate-source.txt"
+      - name: Load the candidate image
+        run: |
+          set -euo pipefail
+          cd /mnt/image
+          sha256sum -c full-image.tar.gz.sha256
+          gunzip -c full-image.tar.gz | docker load
+          rm -f full-image.tar.gz
+          test "$(docker image inspect -f '{{.Id}}' "$IMAGE")" = "$(cat full-image.id)"
+          docker image inspect -f '{{json .Config.Labels}}' "$IMAGE" | jq '{version: ."org.opencontainers.image.version", arch: ."io.hass.arch", core: ."io.woowtech.core.version"}' | tee "$OUT/candidate-labels.json"
+          cp full-image.id "$OUT/candidate-image-id.txt"
+      - name: Wait for HAOS, the Supervisor and HA Core
+        timeout-minutes: 50
+        run: |
+          status=0; bash scripts/haos-real/vm.sh wait || status=$?
+          cp /mnt/haos/core-first-answer.txt /mnt/haos/ha-origin "$OUT/" 2>/dev/null || :
+          exit $status
+      - name: Record the real system
+        run: bash scripts/haos-real/steps.sh system
+      - name: Onboarding (REST API)
+        run: bash scripts/haos-real/steps.sh onboard
+      - name: Fresh install of the candidate with the matrix options, one start
+        timeout-minutes: 30
+        run: bash scripts/haos-real/steps.sh install
+      - name: Pairing page (notices, browser one-time code, admin session) and start log
+        timeout-minutes: 15
+        run: bash scripts/haos-real/steps.sh pair
+      - name: Collect
+        if: always()
+        run: |
+          tail -c 20000 /mnt/haos/serial.log > "$OUT/serial-log-tail.txt" 2>/dev/null || :
+          bash scripts/haos-real/vm.sh ssh 'docker exec hassio_cli ha resolution info --raw-json' > "$OUT/resolution-end.json" 2>/dev/null || :
+          bash scripts/haos-real/vm.sh ssh 'docker exec hassio_cli ha supervisor logs' 2>/dev/null | tail -n 150 > "$OUT/supervisor-log-tail.txt" || :
+          bash scripts/haos-real/vm.sh ssh 'for c in $(docker ps -a --format "{{.Names}}" | grep -E "^(app|addon)_local_woowtechbot$"); do docker logs --tail 200 $c; done' > "$OUT/addon-log-end-tail.txt" 2>&1 || :
+          bash scripts/haos-real/vm.sh stop || :
+          rm -f "$HA_CREDS"
+          ls -la "$OUT"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: haos-real-019-optional-amd64-${{ matrix.flow }}
+          path: haos-real/${{ matrix.flow }}
+          retention-days: 7
