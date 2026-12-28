@@ -1,0 +1,234 @@
+name: HAOS final image test (test branch only)
+# Test branch only (test/haos-final-image-20261228), never merged. Boots the official Home Assistant OS 18.4 image in
+# QEMU on a GitHub runner (KVM on amd64; the arm64 runner has no KVM, so aarch64 runs under TCG) and lets its real
+# Supervisor pull the published image ghcr.io/woowtech/<arch>-woowtechbot:<image_tag> from GHCR, the way a store
+# install does: no artifact, no runner registry, nothing built or pushed here. Then it checks the release claims:
+#   fresh    install from the add-on files of source_ref; version; /api/health core version; image digest from GHCR;
+#            first start succeeds and does not restart; no data format notice; real Ingress pairing; fake-model turns
+#            with generate_file and document_read; About's first line and links; 新功能 / 傳送意見回饋; the account
+#            page; Settings -> 資料 -> 儲存空間; the tool list and document_read smokes inside the add-on
+#   upgrade  from_tag from GHCR with data written, then the Supervisor update to image_tag: data kept, data-format.json
+#            unchanged, no data format notice, first start after the update holds
+# Expected values: scripts/haos-final/expect.py (0.1.8 defaults), replaced by the expect input (null = record only).
+# A push runs scripts/haos-final/push-params.json (the public 0.1.7, to prove the harness).
+on:
+  push:
+    branches:
+      - 'test/haos-final-image-20261228'
+  workflow_dispatch:
+    inputs:
+      image_tag:
+        description: 'GHCR tag the Supervisor pulls, for example 0.1.8'
+        required: true
+      arch:
+        description: 'amd64 or aarch64'
+        type: choice
+        options: [amd64, aarch64]
+        default: amd64
+      source_ref:
+        description: 'Tag or commit whose config.yaml carries image_tag (default v<image_tag>)'
+        default: ''
+      flows:
+        description: 'fresh, upgrade or fresh,upgrade'
+        default: 'fresh,upgrade'
+      from_tag:
+        description: 'Version the upgrade flow starts from (GHCR tag)'
+        default: '0.1.7'
+      from_ref:
+        description: 'Tag or commit with the add-on files of from_tag (default v<from_tag>)'
+        default: ''
+      expected_digest:
+        description: 'Optional manifest digest from the release receipt that GHCR must serve for image_tag'
+        default: ''
+      expect:
+        description: 'JSON object replacing expectations of scripts/haos-final/expect.py (null = record only)'
+        default: '{}'
+concurrency:
+  group: haos-final-${{ github.sha }}-${{ github.run_id }}
+  cancel-in-progress: false
+permissions:
+  contents: read
+jobs:
+  params:
+    runs-on: ubuntu-24.04
+    outputs:
+      image_tag: ${{ steps.p.outputs.image_tag }}
+      arch: ${{ steps.p.outputs.arch }}
+      source_ref: ${{ steps.p.outputs.source_ref }}
+      from_tag: ${{ steps.p.outputs.from_tag }}
+      from_ref: ${{ steps.p.outputs.from_ref }}
+      expected_digest: ${{ steps.p.outputs.expected_digest }}
+      flows: ${{ steps.p.outputs.flows }}
+      expect: ${{ steps.p.outputs.expect }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - id: p
+        env:
+          EVENT: ${{ github.event_name }}
+          IN_IMAGE_TAG: ${{ inputs.image_tag }}
+          IN_ARCH: ${{ inputs.arch }}
+          IN_SOURCE_REF: ${{ inputs.source_ref }}
+          IN_FLOWS: ${{ inputs.flows }}
+          IN_FROM_TAG: ${{ inputs.from_tag }}
+          IN_FROM_REF: ${{ inputs.from_ref }}
+          IN_DIGEST: ${{ inputs.expected_digest }}
+          IN_EXPECT: ${{ inputs.expect }}
+        run: |
+          python3 -I - <<'PY'
+          import json, os, re, subprocess
+          if os.environ['EVENT'] == 'workflow_dispatch':
+              p = {k: os.environ['IN_' + v] for k, v in (('image_tag', 'IMAGE_TAG'), ('arch', 'ARCH'), ('source_ref', 'SOURCE_REF'),
+                   ('flows', 'FLOWS'), ('from_tag', 'FROM_TAG'), ('from_ref', 'FROM_REF'), ('expected_digest', 'DIGEST'))}
+              p['expect'] = json.loads(os.environ['IN_EXPECT'] or '{}')
+          else:
+              p = json.load(open('scripts/haos-final/push-params.json'))
+          version = re.compile(r'^\d+\.\d+\.\d+(-[0-9A-Za-z.]+)?$')
+          assert version.match(p['image_tag']), 'image_tag must be a version'
+          assert p['arch'] in ('amd64', 'aarch64')
+          flows = [f.strip() for f in p['flows'].split(',') if f.strip()]
+          assert flows and set(flows) <= {'fresh', 'upgrade'}, 'flows: fresh and/or upgrade'
+          p['source_ref'] = p['source_ref'] or 'v' + p['image_tag']
+          if 'upgrade' in flows:
+              assert version.match(p['from_tag']) and p['from_tag'] != p['image_tag'], 'upgrade needs another from_tag'
+              p['from_ref'] = p['from_ref'] or 'v' + p['from_tag']
+          if p['expected_digest']:
+              assert re.match(r'^sha256:[0-9a-f]{64}$', p['expected_digest']), 'expected_digest: sha256:<64 hex>'
+          expect = subprocess.run(['python3', '-I', 'scripts/haos-final/expect.py', p['image_tag'], json.dumps(p['expect'])],
+                                  check=True, capture_output=True, text=True).stdout
+          with open(os.environ['GITHUB_OUTPUT'], 'a') as out:
+              for k in ('image_tag', 'arch', 'source_ref', 'from_tag', 'from_ref', 'expected_digest'):
+                  out.write(f'{k}={p[k]}\n')
+              out.write(f'flows={json.dumps(flows)}\n')
+              out.write(f'expect={json.dumps(json.loads(expect), ensure_ascii=False)}\n')
+          print(json.dumps({**p, 'flows': flows}, ensure_ascii=False, indent=1)); print(expect)
+          PY
+
+  haos:
+    name: HAOS ${{ needs.params.outputs.arch }} ${{ matrix.flow }} (GHCR ${{ needs.params.outputs.image_tag }})
+    needs: params
+    runs-on: ${{ needs.params.outputs.arch == 'aarch64' && 'ubuntu-24.04-arm' || 'ubuntu-24.04' }}
+    timeout-minutes: 300
+    strategy:
+      fail-fast: false
+      matrix:
+        flow: ${{ fromJSON(needs.params.outputs.flows) }}
+    env:
+      OUT: ${{ github.workspace }}/haos-final/${{ matrix.flow }}
+      ADDON_ARCH: ${{ needs.params.outputs.arch }}
+      VARIANT: full
+      IMAGE_TAG: ${{ needs.params.outputs.image_tag }}
+      SOURCE_REF: ${{ needs.params.outputs.source_ref }}
+      FROM_TAG: ${{ needs.params.outputs.from_tag }}
+      FROM_REF: ${{ needs.params.outputs.from_ref }}
+      EXPECTED_DIGEST: ${{ needs.params.outputs.expected_digest }}
+      EXPECT_JSON: ${{ needs.params.outputs.expect }}
+      HAOS_ARCH: ${{ needs.params.outputs.arch == 'aarch64' && 'aarch64' || 'x86-64' }}
+      HAOS_WORK: /mnt/haos
+      HAOS_MEM_MB: ${{ needs.params.outputs.arch == 'aarch64' && '8192' || '10240' }}
+      HAOS_NEED_CORE: '1'
+      HAOS_WAIT_MIN: ${{ needs.params.outputs.arch == 'aarch64' && '150' || '45' }}
+      HEALTH_WAIT_S: ${{ needs.params.outputs.arch == 'aarch64' && '900' || '300' }}
+      HA_CREDS: ${{ github.workspace }}/../ha-creds.json
+    steps:
+      - name: Runner and KVM
+        run: |
+          uname -a; nproc; free -g; df -h / /mnt | tail -n 2
+          if [ -c /dev/kvm ]; then
+            echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+            sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm; sleep 1; ls -l /dev/kvm
+          else
+            echo "no /dev/kvm on this runner: HAOS runs under QEMU TCG (software emulation, a slow machine)"
+          fi
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/share/boost /usr/local/julia* \
+            /usr/local/.ghcup /opt/hostedtoolcache/CodeQL 2>/dev/null || true
+          sudo mkdir -p /mnt/haos && sudo chown "$(id -u)" /mnt/haos
+          df -h / /mnt | tail -n 2
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Expectations
+        run: |
+          mkdir -p "$OUT"
+          printf '%s' "$EXPECT_JSON" | jq . > "$OUT/expect.json"
+          echo "EXPECT_FILE=$OUT/expect.json" >> "$GITHUB_ENV"
+          jq -n --arg tag "$IMAGE_TAG" --arg arch "$ADDON_ARCH" --arg src "$SOURCE_REF" --arg from "$FROM_TAG" --arg fromref "$FROM_REF" \
+            --arg digest "$EXPECTED_DIGEST" --arg sha "$GITHUB_SHA" --arg event "$GITHUB_EVENT_NAME" \
+            '{image: "ghcr.io/woowtech/\($arch)-woowtechbot:\($tag)", source_ref: $src, from_tag: $from, from_ref: $fromref,
+              expected_digest: $digest, harness_commit: $sha, event: $event}' | tee "$OUT/params.json"
+          cat "$OUT/expect.json"
+      - name: Tools
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          if [ "$HAOS_ARCH" = aarch64 ]; then
+            sudo apt-get install -y -qq qemu-system-arm qemu-utils qemu-efi-aarch64 dosfstools mtools >/dev/null
+          else
+            sudo apt-get install -y -qq qemu-system-x86 qemu-utils ovmf dosfstools mtools >/dev/null
+          fi
+          pip install -q --break-system-packages pyyaml playwright==1.49.1
+          if [ "${{ matrix.flow }}" = fresh ]; then python3 -m playwright install --with-deps chromium >/dev/null; fi
+      - name: Download HAOS ${{ env.HAOS_ARCH }} and check its sha256
+        run: bash scripts/haos-real/vm.sh fetch && cp /mnt/haos/image.json "$OUT/haos-image.json"
+      - name: Start HAOS
+        run: bash scripts/haos-real/vm.sh start && cp /mnt/haos/accel "$OUT/accelerator.txt"
+      - name: Wait for HAOS, the Supervisor and HA Core
+        timeout-minutes: 160
+        run: |
+          status=0; bash scripts/haos-real/vm.sh wait || status=$?
+          cp /mnt/haos/core-first-answer.txt /mnt/haos/ha-origin "$OUT/" 2>/dev/null || :
+          exit $status
+      - name: Record the real system
+        run: bash scripts/haos-real/steps.sh system
+      - name: Onboarding (REST API)
+        if: matrix.flow == 'fresh'
+        run: bash scripts/haos-real/steps.sh onboard
+      - name: Install ${{ env.IMAGE_TAG }} from GHCR through the Supervisor
+        if: matrix.flow == 'fresh'
+        timeout-minutes: 60
+        run: bash scripts/haos-final/steps.sh install
+      - name: Install ${{ env.FROM_TAG }} from GHCR and write data
+        if: matrix.flow == 'upgrade'
+        timeout-minutes: 60
+        run: bash scripts/haos-final/steps.sh install-old
+      - name: Supervisor update ${{ env.FROM_TAG }} -> ${{ env.IMAGE_TAG }} (GHCR)
+        if: matrix.flow == 'upgrade'
+        timeout-minutes: 60
+        run: bash scripts/haos-final/steps.sh update
+      - name: /api/health inside the add-on
+        if: always()
+        timeout-minutes: 10
+        run: bash scripts/haos-final/steps.sh health
+      - name: Ingress (pairing, turns, files, About, Help links, account page, storage)
+        if: matrix.flow == 'fresh' && always()
+        timeout-minutes: 45
+        run: |
+          mkdir -p "$OUT/ingress"
+          FAKE_MODEL_LOG="$OUT/ingress/fake-model-requests.jsonl" nohup node scripts/haos-real/fake-model.mjs > "$RUNNER_TEMP/fake-model.out" 2>&1 &
+          sleep 1
+          bash scripts/haos-final/steps.sh ingress
+      - name: Tool list and document_read inside the installed add-on
+        if: matrix.flow == 'fresh' && always()
+        timeout-minutes: 30
+        run: bash scripts/haos-final/steps.sh tools
+      - name: Verdict per release claim
+        if: always()
+        run: python3 -I scripts/haos-final/summary.py "$OUT" "${{ matrix.flow }}" | tee "$OUT/summary.json"
+      - name: Collect
+        if: always()
+        run: |
+          tail -c 20000 /mnt/haos/serial.log > "$OUT/serial-log-tail.txt" 2>/dev/null || :
+          bash scripts/haos-real/vm.sh ssh 'docker exec hassio_cli ha supervisor logs' 2>/dev/null | tail -n 150 > "$OUT/supervisor-log-tail.txt" || :
+          bash scripts/haos-real/vm.sh ssh 'for c in $(docker ps -a --format "{{.Names}}" | grep -E "^(app|addon)_local_woowtechbot$"); do docker logs --tail 200 $c; done' > "$OUT/addon-log-end-tail.txt" 2>&1 || :
+          bash scripts/haos-real/vm.sh stop || :
+          rm -f "$HA_CREDS"
+          ls -la "$OUT"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: haos-final-${{ needs.params.outputs.arch }}-${{ needs.params.outputs.image_tag }}-${{ matrix.flow }}
+          path: haos-final/${{ matrix.flow }}
+          retention-days: 7

@@ -1,0 +1,12 @@
+{
+ "_why": "What a push to the test branch runs (workflow_dispatch passes its own inputs instead): the public 0.1.7, to prove the harness on an image that already exists. 0.1.7 predates the About edition line, the product links and the storage choices, so those are recorded, not asserted, and its launcher has no no-wait line.",
+ "image_tag": "0.1.7",
+ "arch": "amd64",
+ "source_ref": "v0.1.7",
+ "flows": "fresh",
+ "from_tag": "",
+ "from_ref": "",
+ "expected_digest": "",
+ "expect": {"core_version": "0.1.207", "about_line": null, "product_links": false, "account_page_name": null,
+            "storage_options": null, "storage_default_bytes": null, "no_wait_line": false}
+}
