@@ -408,8 +408,23 @@ with sync_playwright() as p:
                 account = frame.locator('[data-sidebar-account]').first
             account.click(timeout=10000)
             time.sleep(0.5)
-            frame.locator('[role=menuitem],button').filter(has_text=re.compile(r'^\s*(Settings|設定)\b')).first.click(timeout=5000)
+            # Playwright runs has_text regexes in the browser, where \b is ASCII only: '設定\b' never matches. End with \s or $.
+            frame.locator('[role=menuitem],button').filter(has_text=re.compile(r'^\s*(Settings|設定)(\s|$)')).first.click(timeout=5000)
             time.sleep(1.5)
+
+        def advanced_mode_on():
+            """0.1.219 lists the Data page only in Advanced mode (settings-index.ts: advancedOnly), and a fresh browser starts
+            in the simple mode. Records the switch as found, then turns it on if it is off."""
+            switch = frame.locator('[data-settings-advanced-switch]').first
+            if not switch.count():
+                report['recorded']['advanced_mode_switch'] = None
+                return
+            before = switch.get_attribute('aria-checked') or switch.get_attribute('data-state')
+            report['recorded']['advanced_mode_before'] = before
+            if before not in ('true', 'checked'):
+                switch.click(timeout=5000)
+                time.sleep(1.5)
+            report['recorded']['advanced_mode_after'] = switch.get_attribute('aria-checked') or switch.get_attribute('data-state')
 
         def nav(name):
             target = frame.locator('[data-settings-nav] button, [data-settings-nav] a, nav button, nav a, [role=tab], button, a').filter(
@@ -433,6 +448,7 @@ with sync_playwright() as p:
 
         def storage_page():
             open_settings()
+            advanced_mode_on()
             nav('資料')
             select = frame.locator('select[data-attachments-limit]').first
             select.wait_for(state='visible', timeout=15000)
