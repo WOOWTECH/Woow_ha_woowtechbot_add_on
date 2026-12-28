@@ -150,6 +150,13 @@ jobs:
           grep -qF 'Scan a code with the MausBot phone app' <<<"$phone"
           grep -qF '用 MausBot 手機 App 掃描 QR 碼' <<<"$phone"
           if grep -qiE 'woowtechbot|\{app\}' <<<"$phone"; then echo 'phone card names this product'; exit 1; fi
+          # e94a8a8: with no protected Odoo connection turned on (the example env leaves both URLs empty) the
+          # launcher logs that startup does not wait for the managed MCP sync, and the container is still running.
+          want_log='no protected Odoo connection is turned on; startup does not wait'
+          for i in $(seq 1 60); do podman logs "$name" 2>&1 | grep -qF "$want_log" && break; sleep 1; done
+          podman logs "$name" 2>&1 | grep -F 'managed MCP' || :
+          podman logs "$name" 2>&1 | grep -qF "$want_log" || { echo 'startup log line missing'; exit 1; }
+          test "$(podman inspect --format '{{.State.Running}}' "$name")" = true
           podman rm -f "$name" >/dev/null
           podman volume rm -f "$name" >/dev/null
           echo "brand checks passed"
