@@ -68,9 +68,19 @@ source_dir() {
   local ref=$1 version=$2 dir
   dir=$(mktemp -d)
   git -C "$REPO" fetch -q --depth 1 origin "$ref" 2>/dev/null || git -C "$REPO" fetch -q --depth 1 origin "refs/tags/$ref:refs/tags/$ref"
-  git -C "$REPO" archive FETCH_HEAD config.yaml icon.png logo.png DOCS.md README.md CHANGELOG.md translations | tar -x -C "$dir"
+  # Older tags (0.1.7 release candidates) have no DOCS.md or CHANGELOG.md: take the files the tag has, and give
+  # place_addon an empty stand-in for a missing text file (recorded). config.yaml must be there.
+  local want=(config.yaml icon.png logo.png DOCS.md README.md CHANGELOG.md translations) have=() missing=() f
+  for f in "${want[@]}"; do
+    if git -C "$REPO" cat-file -e "FETCH_HEAD:$f" 2>/dev/null; then have+=("$f"); else missing+=("$f"); fi
+  done
+  git -C "$REPO" archive FETCH_HEAD "${have[@]}" | tar -x -C "$dir"
+  [ -f "$dir/config.yaml" ] || { echo "$ref has no config.yaml" >&2; return 1; }
+  for f in "${missing[@]}"; do
+    case $f in DOCS.md|README.md|CHANGELOG.md) : > "$dir/$f" ;; translations) ;; *) echo "$ref has no $f" >&2; return 1 ;; esac
+  done
   grep -q "^version: \"$version\"" "$dir/config.yaml" || { echo "config.yaml of $ref is not version $version" >&2; grep '^version' "$dir/config.yaml" >&2; return 1; }
-  echo "$ref $(git -C "$REPO" rev-parse FETCH_HEAD)" > "$OUT/source-$version.txt"
+  echo "$ref $(git -C "$REPO" rev-parse FETCH_HEAD)${missing[*]:+ (not in this ref, empty stand-in: ${missing[*]})}" > "$OUT/source-$version.txt"
   echo "$dir"
 }
 
