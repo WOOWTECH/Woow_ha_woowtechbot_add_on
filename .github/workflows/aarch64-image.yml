@@ -7,7 +7,11 @@ on:
   workflow_dispatch:
     inputs:
       save_lite_artifact:
-        description: 'Keep the verified Lite image for one day as a workflow artifact, to load it onto a test device'
+        description: 'Keep the verified Lite image for three days as a workflow artifact, to load it onto a test device'
+        type: boolean
+        default: false
+      save_full_artifact:
+        description: 'Keep the verified full image for three days as a workflow artifact, to load it onto a test device'
         type: boolean
         default: false
   push:
@@ -60,15 +64,21 @@ jobs:
         run: |
           set -euo pipefail
           version=$(python3 scripts/check-release-inputs.py --arch aarch64)
+          docker image inspect --format '{{.Id}}' "woowtechbot-candidate:${version}-aarch64-lite" > lite-image.id
           docker save "woowtechbot-candidate:${version}-aarch64-lite" | gzip -1 > lite-image.tar.gz
+          sha256sum lite-image.tar.gz | tee lite-image.tar.gz.sha256
           ls -l lite-image.tar.gz
-      - name: Upload the Lite image artifact (one day)
+          cat lite-image.id
+      - name: Upload the Lite image artifact (three days)
         if: ${{ inputs.save_lite_artifact }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: aarch64-lite-image
-          path: lite-image.tar.gz
-          retention-days: 1
+          path: |
+            lite-image.tar.gz
+            lite-image.tar.gz.sha256
+            lite-image.id
+          retention-days: 3
           compression-level: 0
   full:
     name: aarch64 full image (document and data tool layer)
@@ -126,6 +136,29 @@ jobs:
           start=$(date +%s)
           OMB_ARCH=aarch64 bash scripts/verify-image.sh "woowtechbot-candidate:${version}-aarch64"
           echo "verification took $(( $(date +%s) - start )) s"
+      # Only the image that passed the verification above is saved; nothing is pushed to a registry.
+      - name: Save the verified full image (manual runs only)
+        if: ${{ inputs.save_full_artifact }}
+        run: |
+          set -euo pipefail
+          version=$(python3 scripts/check-release-inputs.py --arch aarch64)
+          docker image inspect --format '{{.Id}}' "woowtechbot-candidate:${version}-aarch64" > full-image.id
+          docker save "woowtechbot-candidate:${version}-aarch64" | gzip -1 > full-image.tar.gz
+          sha256sum full-image.tar.gz | tee full-image.tar.gz.sha256
+          ls -l full-image.tar.gz
+          cat full-image.id
+          df -h / | tail -n 1
+      - name: Upload the full image artifact (three days)
+        if: ${{ inputs.save_full_artifact }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: aarch64-full-image
+          path: |
+            full-image.tar.gz
+            full-image.tar.gz.sha256
+            full-image.id
+          retention-days: 3
+          compression-level: 0
       - name: Largest layers of the add-on image
         if: always()
         run: |
