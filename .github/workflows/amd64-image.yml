@@ -153,9 +153,10 @@ jobs:
           # e94a8a8: with no protected Odoo connection turned on (the example env leaves both URLs empty) the
           # launcher logs that startup does not wait for the managed MCP sync, and the container is still running.
           want_log='no protected Odoo connection is turned on; startup does not wait'
-          for i in $(seq 1 60); do podman logs "$name" 2>&1 | grep -qF "$want_log" && break; sleep 1; done
-          podman logs "$name" 2>&1 | grep -F 'managed MCP' || :
-          podman logs "$name" 2>&1 | grep -qF "$want_log" || { echo 'startup log line missing'; exit 1; }
+          # Read the log into a variable first: grep -q on a pipe would SIGPIPE podman logs under pipefail.
+          for i in $(seq 1 60); do start_log=$(podman logs "$name" 2>&1 || :); grep -qF "$want_log" <<<"$start_log" && break; sleep 1; done
+          grep -F 'managed MCP' <<<"$start_log" || :
+          grep -qF "$want_log" <<<"$start_log" || { echo 'startup log line missing'; exit 1; }
           test "$(podman inspect --format '{{.State.Running}}' "$name")" = true
           podman rm -f "$name" >/dev/null
           podman volume rm -f "$name" >/dev/null
