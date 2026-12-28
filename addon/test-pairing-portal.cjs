@@ -413,3 +413,26 @@ test('automatic HA origin: an unreachable internal Core says which option fixes 
     assert.match(response.body.error, /Home Assistant 網址/);
   } finally { await h.close(); }
 });
+
+test('automatic HA origin: Core is asked at its internal addresses in order; only unreachable moves on', async () => {
+  const { verifyAtInternalCore } = require('./pairing-portal.cjs');
+  const { AccessError } = require('./ha-admin.cjs');
+  const { INTERNAL_CORES } = require('./ingress-path.cjs');
+  assert.deepEqual([...INTERNAL_CORES], ['http://homeassistant:8123', 'http://homeassistant']);
+  const asked = [];
+  const redirecting = async (core, token) => {
+    asked.push(core);
+    if (core.endsWith(':8123')) throw new AccessError(503, 'unreachable');
+    return { id: token };
+  };
+  assert.deepEqual(await verifyAtInternalCore('t1', redirecting), { id: 't1' });
+  assert.deepEqual(asked, ['http://homeassistant:8123', 'http://homeassistant']);
+  asked.length = 0;
+  await verifyAtInternalCore('t2', redirecting);
+  assert.deepEqual(asked, ['http://homeassistant'], 'the address that answered is asked first next time');
+  asked.length = 0;
+  const notAdmin = async core => { asked.push(core); throw new AccessError(403, 'not admin'); };
+  await assert.rejects(verifyAtInternalCore('t3', notAdmin), error => error.status === 403);
+  assert.equal(asked.length, 1, 'an answer from Core is final');
+  await assert.rejects(verifyAtInternalCore('t4', async () => { throw new AccessError(503, 'down'); }), error => error.status === 503);
+});

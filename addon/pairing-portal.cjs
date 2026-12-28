@@ -3,7 +3,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const http = require('node:http');
 const { AccessError, verifyHaAdmin } = require('./ha-admin.cjs');
-const { INTERNAL_CORE, requestIngressOrigin } = require('./ingress-path.cjs');
+const { INTERNAL_CORES, requestIngressOrigin } = require('./ingress-path.cjs');
 const { publicNotices } = require('./option-notices.cjs');
 
 const PORTAL = '/_woowtechbot';
@@ -54,6 +54,26 @@ function localPairing(method, route, body) {
   });
 }
 
+// Without ingress_origin: ask Core at its internal addresses in order and remember the one that
+// answered. Only "Core could not be reached" (503) moves on; an answer (admin, not admin, token
+// invalid) is final.
+let internalCore = 0;
+async function verifyAtInternalCore(token, verifyAt = verifyHaAdmin, cores = INTERNAL_CORES) {
+  let last;
+  for (let n = 0; n < cores.length; n++) {
+    const index = (internalCore + n) % cores.length;
+    try {
+      const user = await verifyAt(cores[index], token);
+      internalCore = index;
+      return user;
+    } catch (error) {
+      if (!(error instanceof AccessError) || error.status !== 503) { internalCore = index; throw error; }
+      last = error;
+    }
+  }
+  throw last;
+}
+
 function send(res, status, data) {
   res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store',
     'referrer-policy': 'no-referrer', 'x-content-type-options': 'nosniff' });
@@ -77,7 +97,7 @@ async function jsonBody(req) {
 // HA administrator check asks Core on the internal hassio network (INTERNAL_CORE).
 // notices are the optional features that are off because their options are incomplete.
 function createPortal({ origin, publicUrl, adminEmailConfigured, seedStatus, emailReady, notices = [],
-  verify = token => verifyHaAdmin(origin || INTERNAL_CORE, token), call = localPairing,
+  verify = token => (origin ? verifyHaAdmin(origin, token) : verifyAtInternalCore(token)), call = localPairing,
   renderQr = require('./qr.cjs').qrSvg, assetRoot = path.join(__dirname, 'pairing-ui'), now = Date.now }) {
   const pending = new Map();
   const locks = new Map();
@@ -195,4 +215,4 @@ function createPortal({ origin, publicUrl, adminEmailConfigured, seedStatus, ema
   };
 }
 
-module.exports = { PORTAL, createPortal, localPairing };
+module.exports = { PORTAL, createPortal, localPairing, verifyAtInternalCore };
