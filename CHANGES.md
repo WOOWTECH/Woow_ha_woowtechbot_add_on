@@ -17,8 +17,9 @@ commit b832de78c43c8d76e92d6f50fb1a8d33be364480.
   shortening for vLLM, OpenRouter and DeepSeek; a team inbox, team usage limits and a spending page, department
   note review (the new team layout of 0.1.219 can be switched back in Settings); page-layout Word previews; a
   larger attachment store: the total space all stored attachments may take on this installation (not the size of
-  one file) is 4 GB by default instead of 512 MB, and can be set in Settings (Data, Storage) from 256 MB to 1 TB;
-  at that ceiling a new upload is refused and nothing is deleted. The store lives in /data, so it is part of the
+  one file) is 4 GB by default instead of 512 MB, and Settings, Data, Storage offers Default (4 GB) or 1, 2, 4,
+  8, 16, 32 or 64 GB; at that ceiling a new upload is refused and nothing is deleted automatically (the same page
+  can clear attachments). The store lives in /data, so it is part of the
   add-on's backup; and several Antigravity fixes. Some of these only appear in particular deployments. The seven patches of 0.1.7 were ported to this upstream version in the same order and
   are shared with the PaaS, Podman and desktop editions (core.lock.json). Clicking a Word file name opens upstream's
   page-layout preview; the plain-text preview stays as a second button. Behind Ingress, 0.1.219's new pairing
@@ -64,6 +65,13 @@ commit b832de78c43c8d76e92d6f50fb1a8d33be364480.
   every 160 seconds, eight retries, about 15 minutes) before giving up until the next start, without stopping. A
   real problem still stops the start as before: an invalid WOOWTECHBOT_MANAGED_MCP_JSON, a name conflict with an MCP
   server the add-on does not manage, or a change the server refuses.
+  Validation: the code review and the tests of this release were done by AI agents, not by a human reviewer. The
+  tests ran on GitHub runners: the official Home Assistant OS 18.4 image in QEMU with its real Supervisor and HA Core
+  covered, on amd64, a fresh install, the sidebar (Ingress), file generation and reading, a backup and restore,
+  uninstalling, and the update from 0.1.7 to 0.1.8 with the data kept; on aarch64 the same official HAOS ran emulated
+  (the runner has no hardware virtualisation) and covered the Lite image's install, first start and tool list; the
+  full aarch64 image was tested as a container on a native arm64 runner (tools, file generation, reading, About).
+  Real hardware such as a Raspberry Pi has not been tested yet; that follows after the release.
 
 - 0.1.7: the base moves from OpenMausBot v0.1.169 to v0.1.207, so everything upstream changed in between reaches the
   add-on. Update only after taking a Home Assistant backup: the first start of this version converts the data folder
