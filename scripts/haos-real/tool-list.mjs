@@ -154,7 +154,18 @@ if (process.env.XLSX_SELF_TEST) { process.stdout.write(xlsx([process.env.XLSX_SE
 async function waitTerminal(threadId, afterCount, timeout = 90000) {
   const deadline = Date.now() + timeout;
   while (Date.now() < deadline) {
-    const { messages } = await api(`/api/threads/${threadId}/messages?limit=200`);
+    // Under QEMU TCG a read of the message list can fail at the connection level ("fetch failed", a reset
+    // keep-alive socket) while the server keeps running; that read is repeated (counted in the report) until the
+    // deadline. Changes (POST/PATCH) are never repeated.
+    let messages;
+    try { ({ messages } = await api(`/api/threads/${threadId}/messages?limit=200`)); }
+    catch (error) {
+      if (!(error instanceof TypeError) && error?.name !== 'TimeoutError') throw error;
+      report.pollRetries = (report.pollRetries ?? 0) + 1;
+      (report.pollErrors ??= []).push(String(error?.cause?.code ?? error?.cause?.message ?? error?.message).slice(0, 120));
+      await sleep(1000);
+      continue;
+    }
     const terminal = messages.slice(afterCount).find(m => m.turnTerminal);
     if (terminal) return { terminal, messages };
     await sleep(300);
@@ -347,7 +358,8 @@ try {
   if (report.result !== 'PASS') process.exitCode = 1;
 } catch (error) {
   report.result = 'FAIL';
-  report.error = { stage, message: String(error?.message ?? error).slice(0, 600) };
+  report.error = { stage, message: String(error?.message ?? error).slice(0, 600),
+    cause: error?.cause ? String(error.cause.code ?? error.cause.message ?? error.cause).slice(0, 200) : null };
   report.providerProblems = problems;
   report.recorded = Object.fromEntries([...seen.entries()].map(([k, v]) => [k, v.map(r => r.tools)]));
   process.exitCode = 1;
