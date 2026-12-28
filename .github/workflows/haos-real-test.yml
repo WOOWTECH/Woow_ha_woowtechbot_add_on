@@ -26,7 +26,7 @@ env:
   SOURCE_COMMIT: 009d2e149dacc823f71df49cb6b4b2337a716d93
   OLD_SOURCE_COMMIT: e94a8a85259f678aa0cd1aaf76dd90e3ed8c1876
   OLD_RUN: '52191515851'
-  CANDIDATE_RUN: ''
+  CANDIDATE_RUN: '52232056741'
   VERSION: '0.1.8'
   CORE_VERSION: '0.1.219'
 jobs:
@@ -143,7 +143,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          mkdir -p /mnt/image-old
+          sudo mkdir -p /mnt/image-old && sudo chown "$(id -u)" /mnt/image-old
           gh run download "$OLD_RUN" -R "$GITHUB_REPOSITORY" -n haos-amd64-candidate -D /mnt/image-old
           cd /mnt/image-old
           sha256sum -c full-image.tar.gz.sha256
