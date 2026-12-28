@@ -17,7 +17,8 @@ commit b832de78c43c8d76e92d6f50fb1a8d33be364480.
   shortening for vLLM, OpenRouter and DeepSeek; a team inbox, team usage limits and a spending page, department
   note review (the new team layout of 0.1.219 can be switched back in Settings); page-layout Word previews; a
   larger attachment store: the total space all stored attachments may take on this installation (not the size of
-  one file) is 4 GB by default instead of 512 MB, and Settings, Data, Storage offers Default (4 GB) or 1, 2, 4,
+  one file) is 4 GB by default instead of 512 MB, and Settings, Data, Storage (shown once Advanced mode, at the
+  bottom of the Settings list, is on) offers Default (4 GB) or 1, 2, 4,
   8, 16, 32 or 64 GB; at that ceiling a new upload is refused and nothing is deleted automatically (the same page
   can clear attachments). The store lives in /data, so it is part of the
   add-on's backup; and several Antigravity fixes. Some of these only appear in particular deployments. The seven patches of 0.1.7 were ported to this upstream version in the same order and
