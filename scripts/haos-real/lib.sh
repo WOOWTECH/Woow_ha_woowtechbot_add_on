@@ -132,14 +132,24 @@ save_logs() { sup GET /addons/$SLUG/logs > "$RUNNER_TEMP/addon-$1.log" 2>&1 || :
 # in_addon "DOCKER_EXEC_FLAGS" SCRIPT [ARGS...]: run a repo script inside the add-on container through stdin.
 in_addon() { local flags=$1 script=$2; shift 2; hs "docker exec -i $flags $CONTAINER node --input-type=module - $*" < "$script"; }
 
-# block_upstream: inside HAOS, the add-on network (hassio, 172.30.32.0/23) may not open any outside HTTPS connection
-# (REJECT with a TCP reset, counted), so a protected Odoo connection turned on with a made-up private path never
-# reaches a real Odoo MCP service. Loopback, the hassio network itself and private ranges stay open.
+# block_upstream: inside HAOS, the add-on network (hassio, 172.30.32.0/23) may not reach any outside address, so a
+# protected Odoo connection turned on with a made-up private path never reaches a real Odoo MCP service. The HAOS 18.4
+# kernel has no REJECT target (iptables: "Extension REJECT revision 0 not supported") and DROP would turn every attempt
+# into a slow timeout, so this uses policy routing: traffic from the hassio network to a non-private address is routed
+# to an "unreachable" table (the connection fails at once with EHOSTUNREACH). The Supervisor (172.30.32.2) and the DNS
+# plugin (172.30.32.3) keep the main table, private ranges stay on it, and the runner-side registry is reached by the
+# host network forwarder, which is not affected.
 block_upstream() {
   hs 'set -e
-    chain=FORWARD; iptables -S DOCKER-USER >/dev/null 2>&1 && chain=DOCKER-USER
-    iptables -C $chain -s 172.30.32.0/23 ! -d 172.16.0.0/12 -p tcp --dport 443 -m comment --comment haos-real-block -j REJECT --reject-with tcp-reset 2>/dev/null ||
-      iptables -I $chain 1 -s 172.30.32.0/23 ! -d 172.16.0.0/12 -p tcp --dport 443 -m comment --comment haos-real-block -j REJECT --reject-with tcp-reset
-    echo "chain $chain"; iptables -L $chain -v -n --line-numbers | head -n 6'
+    ip route show table 4711 | grep -q unreachable || ip route add unreachable default table 4711
+    add() { ip rule show | grep -q "^$1:" || ip rule add priority "$@"; }
+    add 4700 from 172.30.32.2 lookup main
+    add 4701 from 172.30.32.3 lookup main
+    add 4702 from 172.30.32.0/23 to 10.0.0.0/8 lookup main
+    add 4703 from 172.30.32.0/23 to 172.16.0.0/12 lookup main
+    add 4704 from 172.30.32.0/23 to 192.168.0.0/16 lookup main
+    add 4705 from 172.30.32.0/23 to 127.0.0.0/8 lookup main
+    add 4710 from 172.30.32.0/23 lookup 4711
+    ip rule show | grep -E "^47[01][0-9]:"; echo "table 4711:"; ip route show table 4711'
 }
-upstream_block_counters() { hs 'for c in DOCKER-USER FORWARD; do iptables -L $c -v -n -x 2>/dev/null | grep haos-real-block | sed "s/^/$c /"; done' || :; }
+upstream_block_counters() { hs 'ip rule show | grep -E "^47[01][0-9]:"; ip route show table 4711' || :; }

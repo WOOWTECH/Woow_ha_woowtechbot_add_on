@@ -262,6 +262,8 @@ case $step in
   mcp-on)   # 2. turn on the protected Apporo Odoo connection (made-up endpoint), restart: added and enabled, record cleared
     edge_check mcp-before-on mcp state
     block_upstream | tee "$OUT/upstream-block.txt"
+    # The block must hold before the connection is turned on; otherwise stop here.
+    mcp upstream-blocked "$FAKE_UPSTREAM_HOST" | tee "$OUT/upstream-blocked-before-on.json"
     set_mcp_option "$FAKE_UPSTREAM_URL"
     restart_addon mcp-on 0 || exit 1
     edge_check mcp-on-enabled mcp wait-enabled "$MCP_NAME" 120
@@ -295,10 +297,13 @@ case $step in
     ;;
 
   mcp-off)   # turn the connection off again, restart: startup does not wait, the entry is removed in the background
+    edge_check mcp-off-before mcp state
+    had_entry=$(jq '[.managed[] | select(.name == "'"$MCP_NAME"'")] | length' "$OUT/mcp-off-before.json")
     set_mcp_option ''
     restart_addon mcp-off 1 || exit 1
     edge_check mcp-off-removed mcp wait-absent "$MCP_NAME" 120
     grep -E 'managed MCP' "$OUT/addon-log-mcp-off.txt" > "$OUT/mcp-off-log-lines.txt" || :
+    [ "$had_entry" = 0 ] && log "no $MCP_NAME entry before (nothing to remove)" ||
     grep -q "managed MCP: removed $MCP_NAME" "$OUT/addon-log-mcp-off.txt" || { hs "docker logs $CONTAINER" > "$OUT/addon-log-mcp-off.txt" 2>&1 || :; grep -q "managed MCP: removed $MCP_NAME" "$OUT/addon-log-mcp-off.txt" || { log "no 'removed $MCP_NAME' line"; edge_status=1; }; }
     upstream_block_counters | tee "$OUT/upstream-block-counters-end.txt"
     exit $edge_status
@@ -320,6 +325,7 @@ case $step in
     addon_info | tee "$OUT/addon-info-0.1.8.json"
     check_image image-0.1.8 "$OLD_IMAGE" 0.1.8
     block_upstream | tee "$OUT/upstream-block.txt"
+    mcp upstream-blocked "$FAKE_UPSTREAM_HOST" | tee "$OUT/upstream-blocked-before-on.json"
     set_mcp_option "$FAKE_UPSTREAM_URL"
     restart_addon old-018-mcp-on 0
     mcp wait-enabled "$MCP_NAME" 120 | tee "$OUT/mcp-0.1.8-enabled.json"
