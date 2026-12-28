@@ -1,7 +1,7 @@
 name: HAOS real test, 0.1.9 optional options (test branch only)
 # Test branch only (test/haos-real-0.1.9-optional-20261228), never merged, nothing pushed or published. The harness of
 # test/haos-real-0.1.9-mcp-edge-20261228 on the official Home Assistant OS generic-x86-64 18.4 image (sha256 checked) in
-# QEMU/KVM on a GitHub runner, for the 0.1.9 "every option is optional" candidate (feat/optional-options-0.1.9-20261228):
+# QEMU/KVM on a GitHub runner, for the 0.1.9 "every option is optional" candidate (feat/optional-options-0.1.9-20261228, b6ae7ae):
 #   build-amd64   builds the amd64 candidate from SOURCE_COMMIT (the same steps as amd64-image.yml; never pushed)
 #   empty         fresh install, options left empty ({"options": {}}: the Supervisor merges the shipped defaults, no HA
 #                 address, no phone address), press start: started on the first try, still running 75 s later; the HA
@@ -21,7 +21,7 @@ permissions:
   contents: read
   actions: read
 env:
-  SOURCE_COMMIT: 484c68d923702c0d01085cf0bfa3f217324a3fd8
+  SOURCE_COMMIT: b6ae7ae92337db16cfbb72c8a6f96d522d80f29b
   CANDIDATE_RUN: ''
   VERSION: '0.1.8'
   CORE_VERSION: '0.1.219'
