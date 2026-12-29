@@ -13,7 +13,10 @@ commit b832de78c43c8d76e92d6f50fb1a8d33be364480.
   check is shown and signed deliveries update the status, the disconnect confirmation explains a plain disconnect,
   counters reload twice a minute. Customers' messages are captioned "Sent through LINE" (an optional message field;
   messages stored earlier keep the Bot API caption). Reconnecting the same account no longer takes this server's
-  own earlier address for another service. The core is still OpenMausBot 0.1.219; the data format is unchanged.
+  own earlier address for another service. Webhook ownership is stricter: checks of one channel run one at a time,
+  the check a delivery starts only reads, the service given back is the one replaced last and LINE's address is read
+  first (an address the owner has since pointed elsewhere is left alone), and no give-back is offered while another
+  service holds the account. The card's reloads are background reads, and "ready" is said only of a checked account. The core is still OpenMausBot 0.1.219; the data format is unchanged.
 - 0.1.10: a LINE channel. A bot can answer the customers of a LINE Official Account directly. In the bot's Connect
   page (Bot settings: Access), the LINE card takes the account's Channel ID and Channel secret, stores the webhook
   address at LINE and has LINE call it once. It needs `public_url` to be an https address LINE can reach, with

@@ -1,6 +1,6 @@
 diff --git a/apps/docs/content/docs/connected-apps/line.mdx b/apps/docs/content/docs/connected-apps/line.mdx
 new file mode 100644
-index 0000000000000000000000000000000000000000..ddc01bd72ca35cd7873043f28ba3a35c3ccb72fb
+index 0000000000000000000000000000000000000000..e7ac6d28a2decbae4459efd4a24e45e2055075b3
 --- /dev/null
 +++ b/apps/docs/content/docs/connected-apps/line.mdx
 @@ -0,0 +1,67 @@
@@ -58,7 +58,7 @@ index 0000000000000000000000000000000000000000..ddc01bd72ca35cd7873043f28ba3a35c
 +| **Send late answers as push messages** | What the customer gets |
 +|---|---|
 +| Off | A short line asking them to write again |
-+| On | The answer, as a push message. It counts against your account’s monthly messages. The card shows how many were sent this month and stops at the **Monthly limit** you set (200 to begin with), and at 20 a day for one customer. Once a limit is reached, the customer gets the short line instead. An answer that takes longer than five minutes is not sent: the customer gets the line for a failed answer, also as a push message. The month and the day are those of the time zone of whoever connected the account. |
++| On | The answer, as a push message. It counts against your account’s monthly messages. The card shows how many were sent this month and stops at the **Monthly limit** you set (200 to begin with), and at 20 a day for one customer. Once a limit is reached, later messages get the short line instead. An answer that takes longer than five minutes is not sent: the customer gets the line for a failed answer, also as a push message while the limits allow. The month and the day are those of the time zone of whoever connected the account (for an account connected before push limits went by a time zone, of whoever first presses **Check again**). |
 +
 +Under **What customers read when there is no answer** you can change that line, and the ones for a busy bot and for a failed answer.
 +
@@ -1083,10 +1083,10 @@ index 0000000000000000000000000000000000000000..6a2f089e7c1c439b070c275b96368620
 +});
 diff --git a/server/line.e2e.test.ts b/server/line.e2e.test.ts
 new file mode 100644
-index 0000000000000000000000000000000000000000..62da1397876bd980aad2d2e9cd81689cb7533902
+index 0000000000000000000000000000000000000000..fec0368ce7f0cec03a8e7295a482944464bd85ff
 --- /dev/null
 +++ b/server/line.e2e.test.ts
-@@ -0,0 +1,130 @@
+@@ -0,0 +1,139 @@
 +// A bot's LINE channel on a real server with the fake engine and a fake LINE: connected from the app with the channel's
 +// ID and secret, called by signed deliveries as LINE sends them, each customer answered in a conversation of their own
 +// that is the Bot API's kind (confined, outside) and that no Bot API key reaches.
@@ -1097,6 +1097,7 @@ index 0000000000000000000000000000000000000000..62da1397876bd980aad2d2e9cd81689c
 +
 +import { launchVerificationServer, runControlOmb, type VerificationServer } from "../scripts/control-omb.ts";
 +import type { LineStatus } from "../shared/line.ts";
++import { lineStore } from "./line-store.ts";
 +import { hostTimeout } from "./testing/host-timeout.ts";
 +
 +const channelId = "2001234567", channelSecret = "0123456789abcdef0123456789abcdef", account = "U" + "a".repeat(32);
@@ -1216,13 +1217,21 @@ index 0000000000000000000000000000000000000000..62da1397876bd980aad2d2e9cd81689c
 +  expect(await app("DELETE", path)).toMatchObject({ state: "off" });
 +  expect((await deliver([event(ada, "anyone?")])).status).toBe(404);
 +  expect(existsSync(join(dataDir, "line.json.enc"))).toBe(false);
++
++  // A channel connected without a time zone takes the zone of whoever first checks it, through the app's route.
++  expect(await app("POST", path, { action: "connect", channelId, channelSecret })).toMatchObject({ state: "connected" });
++  expect(lineStore(dataDir).load().connections[0]!.timeZone).toBeUndefined();
++  expect(await app("POST", path, { action: "check", timeZone: "x".repeat(65) }, 400)).toMatchObject({ error: "unavailable" });
++  expect(await app("POST", path, { action: "check", timeZone: "Asia/Taipei" })).toMatchObject({ state: "connected" });
++  expect(lineStore(dataDir).load().connections[0]!.timeZone).toBe("Asia/Taipei");
++  expect(await app("DELETE", path)).toMatchObject({ state: "off" });
 +}, hostTimeout(240_000));
 diff --git a/server/line.test.ts b/server/line.test.ts
 new file mode 100644
-index 0000000000000000000000000000000000000000..a2ee71a8092f574986bbf3f2fa9034bbb0ce01a7
+index 0000000000000000000000000000000000000000..e6433721a1c67a058a5eb34dd4700cb9a48ecf9f
 --- /dev/null
 +++ b/server/line.test.ts
-@@ -0,0 +1,902 @@
+@@ -0,0 +1,1103 @@
 +import { createHmac } from "node:crypto";
 +import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 +import { tmpdir } from "node:os";
@@ -2112,6 +2121,9 @@ index 0000000000000000000000000000000000000000..a2ee71a8092f574986bbf3f2fa9034bb
 +  expect(vi.mocked(f.api.endpoint).mock.calls.length).toBe(reads + 1);
 +  expect(f.line.status("bot", true).issue).toBeUndefined();
 +  expect(f.line.status("bot", true).webhookTaken).toBeUndefined();
++  // The other service's address is still known, so it can be given back on disconnect.
++  expect(f.line.status("bot", true).previousWebhook).toBe("odoo.example");
++  expect(f.api.setEndpoint).not.toHaveBeenCalled();
 +  // Connected without a zone (as before push limits went by one): the first check with one sets it, a later one does not change it.
 +  const g = fixture();
 +  await g.line.connect("bot", channelId, channelSecret);
@@ -2122,15 +2134,213 @@ index 0000000000000000000000000000000000000000..a2ee71a8092f574986bbf3f2fa9034bb
 +  const h = fixture();
 +  await h.line.connect("bot", channelId, channelSecret);
 +  await h.line.check("bot", false, "Not/AZone");
++  // Not kept, in memory either: the channel still answers how it stands, and takes the next good zone.
++  expect(h.line.status("bot", true).state).toBe("connected");
++  await h.line.check("bot", false, "Asia/Taipei");
 +  h.line.stop();
-+  expect(lineStore(h.dir).load().connections[0]!.timeZone).toBeUndefined();
++  expect(lineStore(h.dir).load().connections[0]!.timeZone).toBe("Asia/Taipei");
++});
++
++it("stores nothing at LINE on a check that a delivery started, and lets no slow check undo a later one", async () => {
++  const odoo = "https://odoo.example/line/webhook/abc";
++  const f = fixture({ atLine: odoo });
++  await f.line.connect("bot", channelId, channelSecret);
++  expect(f.line.status("bot", true).issue).toBe("taken");
++  // The owner cleared the address in LINE's console; the other service still forwards one signed delivery.
++  vi.mocked(f.api.endpoint).mockResolvedValue({});
++  f.deliver([f.message(ada, "forwarded")]);
++  await f.settle();
++  await new Promise(resolve => setTimeout(resolve, 20));
++  expect(f.api.setEndpoint).not.toHaveBeenCalled();
++  expect(f.api.testEndpoint).not.toHaveBeenCalled();
++
++  // A check a delivery started reads slowly; meanwhile the owner takes the account over. The takeover waits its
++  // turn and reads afresh, so the slow read's old answer changes nothing.
++  const g = fixture({ atLine: odoo });
++  await g.line.connect("bot", channelId, channelSecret);
++  let slow!: (value: { endpoint?: string; active?: boolean }) => void;
++  vi.mocked(g.api.endpoint).mockImplementationOnce(() => new Promise(resolve => { slow = resolve; }));
++  g.deliver([g.message(ada, "hello")]);
++  await new Promise(resolve => setTimeout(resolve, 20));
++  const takeover = g.line.check("bot", true);
++  await new Promise(resolve => setTimeout(resolve, 20));
++  expect(g.api.setEndpoint).not.toHaveBeenCalled();
++  slow({ endpoint: odoo, active: true });
++  await takeover;
++  await g.settle();
++  expect(g.line.status("bot", true)).toMatchObject({ issue: "inactive", previousWebhook: "odoo.example" });
++  expect(g.line.status("bot", true).webhookTaken).toBeUndefined();
++
++  // A plain check asked for while a takeover is storing the address reads only after it: the takeover stands.
++  const h = fixture({ atLine: odoo });
++  await h.line.connect("bot", channelId, channelSecret);
++  let stored!: () => void;
++  const set = vi.mocked(h.api.setEndpoint).getMockImplementation()!;
++  vi.mocked(h.api.setEndpoint).mockImplementationOnce(async (...args) => { await new Promise<void>(resolve => { stored = resolve; }); return set(...args); });
++  const taking = h.line.check("bot", true);
++  await new Promise(resolve => setTimeout(resolve, 20));
++  const reads = vi.mocked(h.api.endpoint).mock.calls.length;
++  const plain = h.line.check("bot");
++  h.deliver([h.message(ada, "forwarded meanwhile")]);
++  await new Promise(resolve => setTimeout(resolve, 20));
++  expect(vi.mocked(h.api.endpoint).mock.calls.length).toBe(reads);
++  stored();
++  await Promise.all([taking, plain]);
++  await h.settle();
++  // The takeover's own reading back, then the plain check's one reading: the delivery started none.
++  expect(vi.mocked(h.api.endpoint).mock.calls.length).toBe(reads + 2);
++  expect(h.line.status("bot", true)).toMatchObject({ issue: "inactive", previousWebhook: "odoo.example" });
++  expect(h.line.status("bot", true).webhookTaken).toBeUndefined();
++});
++
++it("gives back the service replaced last, and offers no give-back while another service holds the account", async () => {
++  const odoo = "https://odoo.example/line/webhook/abc", desk = "https://desk.example/hook";
++  const f = fixture({ atLine: odoo });
++  await f.line.connect("bot", channelId, channelSecret);
++  await f.line.check("bot", true);
++  expect(f.line.status("bot", true).previousWebhook).toBe("odoo.example");
++  // The owner moves the account to a help desk; a check sees it.
++  vi.mocked(f.api.endpoint).mockResolvedValueOnce({ endpoint: desk, active: true });
++  await f.line.check("bot");
++  const taken = f.line.status("bot", true);
++  expect(taken).toMatchObject({ issue: "taken", webhookTaken: "desk.example" });
++  expect(taken.previousWebhook).toBeUndefined();
++  // Disconnecting now writes nothing at LINE: the desk keeps the account.
++  const writes = vi.mocked(f.api.setEndpoint).mock.calls.length;
++  const g = fixture({ atLine: odoo });
++  await g.line.connect("bot", channelId, channelSecret);
++  await g.line.check("bot", true);
++  vi.mocked(g.api.endpoint).mockResolvedValueOnce({ endpoint: desk, active: true });
++  await g.line.check("bot");
++  const before = vi.mocked(g.api.setEndpoint).mock.calls.length;
++  await g.line.disconnectRestoring("bot");
++  expect(vi.mocked(g.api.setEndpoint).mock.calls.length).toBe(before);
++  expect(g.line.status("bot", true).state).toBe("off");
++  // Taking it over again from the desk: the desk is what can be given back, not the service left earlier.
++  vi.mocked(f.api.endpoint).mockResolvedValueOnce({ endpoint: desk, active: true });
++  await f.line.check("bot", true);
++  expect(vi.mocked(f.api.setEndpoint).mock.calls.length).toBe(writes + 1);
++  expect(f.line.status("bot", true).previousWebhook).toBe("desk.example");
++  await f.line.disconnectRestoring("bot");
++  expect(f.api.setEndpoint).toHaveBeenLastCalledWith(expect.any(String), desk, expect.anything());
++});
++
++it("writes nothing at LINE for a channel disconnected while its check waited, and gives back only after a takeover under way", async () => {
++  const odoo = "https://odoo.example/line/webhook/abc", desk = "https://desk.example/hook";
++  // A takeover queued behind a slow check, then the channel is disconnected: the address stays the other service's.
++  const f = fixture({ atLine: odoo });
++  await f.line.connect("bot", channelId, channelSecret);
++  let read!: (value: { endpoint?: string; active?: boolean }) => void;
++  vi.mocked(f.api.endpoint).mockImplementationOnce(() => new Promise(resolve => { read = resolve; }));
++  const plain = f.line.check("bot"), takeover = f.line.check("bot", true);
++  await new Promise(resolve => setTimeout(resolve, 20));
++  f.line.disconnect("bot");
++  read({ endpoint: odoo, active: true });
++  await Promise.all([plain, takeover]);
++  expect(f.api.setEndpoint).not.toHaveBeenCalled();
++
++  // Dropped while its own takeover was reading LINE: nothing is stored either.
++  const g = fixture({ atLine: odoo });
++  await g.line.connect("bot", channelId, channelSecret);
++  vi.mocked(g.api.endpoint).mockImplementationOnce(() => new Promise(resolve => { read = resolve; }));
++  const alone = g.line.check("bot", true);
++  await new Promise(resolve => setTimeout(resolve, 20));
++  g.line.disconnect("bot");
++  read({ endpoint: odoo, active: true });
++  await alone;
++  expect(g.api.setEndpoint).not.toHaveBeenCalled();
++
++  // Took over from odoo; the owner moved the account to a desk and a check saw it. While a second takeover has
++  // stored our address and LINE is still testing it, someone presses "give the webhook back": the desk gets it.
++  const h = fixture({ atLine: odoo });
++  await h.line.connect("bot", channelId, channelSecret);
++  await h.line.check("bot", true);
++  vi.mocked(h.api.endpoint).mockResolvedValueOnce({ endpoint: desk, active: true });
++  await h.line.check("bot");
++  vi.mocked(h.api.endpoint).mockResolvedValueOnce({ endpoint: desk, active: true });
++  let tested!: (value: boolean) => void;
++  vi.mocked(h.api.testEndpoint).mockImplementationOnce(() => new Promise(resolve => { tested = resolve; }));
++  const second = h.line.check("bot", true);
++  await new Promise(resolve => setTimeout(resolve, 20));
++  const giving = h.line.disconnectRestoring("bot");
++  await new Promise(resolve => setTimeout(resolve, 20));
++  expect(h.line.status("bot", true).state).toBe("connected");
++  tested(true);
++  await Promise.all([second, giving]);
++  expect(h.api.setEndpoint).toHaveBeenLastCalledWith(expect.any(String), desk, expect.anything());
++  expect(h.line.status("bot", true).state).toBe("off");
++});
++
++it("reads LINE before giving a webhook back or calling a takeover failed, and never offers its own old address", async () => {
++  const odoo = "https://odoo.example/line/webhook/abc", desk = "https://desk.example/hook";
++  // Took over from odoo; the owner has since pointed LINE at a desk by hand, and no check has seen it.
++  const f = fixture({ atLine: odoo });
++  await f.line.connect("bot", channelId, channelSecret);
++  await f.line.check("bot", true);
++  const ours = f.line.status("bot", true).webhookUrl!;
++  vi.mocked(f.api.endpoint).mockResolvedValueOnce({ endpoint: desk, active: true });
++  const writes = vi.mocked(f.api.setEndpoint).mock.calls.length;
++  await f.line.disconnectRestoring("bot");
++  expect(vi.mocked(f.api.setEndpoint).mock.calls.length).toBe(writes);
++  expect(f.line.status("bot", true).state).toBe("off");
++  // Still ours at LINE: odoo gets it back. A read that fails keeps the channel.
++  const g = fixture({ atLine: odoo });
++  await g.line.connect("bot", channelId, channelSecret);
++  await g.line.check("bot", true);
++  vi.mocked(g.api.endpoint).mockRejectedValueOnce(new LineError("network"));
++  await expect(g.line.disconnectRestoring("bot")).rejects.toMatchObject({ issue: "network" });
++  expect(g.line.status("bot", true).state).toBe("connected");
++  await g.line.disconnectRestoring("bot");
++  expect(g.api.setEndpoint).toHaveBeenLastCalledWith(expect.any(String), odoo, expect.anything());
++  expect(ours).toContain("/hooks/line/");
++
++  // A takeover whose write landed although its answer was lost counts: the replaced service is recorded.
++  const h = fixture({ atLine: odoo });
++  await h.line.connect("bot", channelId, channelSecret);
++  const set = vi.mocked(h.api.setEndpoint).getMockImplementation()!;
++  vi.mocked(h.api.setEndpoint).mockImplementationOnce(async (...args) => { await set(...args); throw new LineError("network"); });
++  await h.line.check("bot", true);
++  expect(h.line.status("bot", true)).toMatchObject({ issue: "inactive", previousWebhook: "odoo.example" });
++  // One that did not land fails as before, and odoo keeps the account.
++  const k = fixture({ atLine: odoo });
++  await k.line.connect("bot", channelId, channelSecret);
++  vi.mocked(k.api.setEndpoint).mockRejectedValueOnce(new LineError("network"));
++  await expect(k.line.check("bot", true)).rejects.toMatchObject({ issue: "network" });
++  expect(k.line.status("bot", true)).toMatchObject({ issue: "taken", webhookTaken: "odoo.example" });
++
++  // A give-back for a channel someone else dropped meanwhile says so.
++  const m = fixture({ atLine: odoo });
++  await m.line.connect("bot", channelId, channelSecret);
++  await m.line.check("bot", true);
++  let read!: (value: { endpoint?: string; active?: boolean }) => void;
++  vi.mocked(m.api.endpoint).mockImplementationOnce(() => new Promise(resolve => { read = resolve; }));
++  const checking = m.line.check("bot");
++  await new Promise(resolve => setTimeout(resolve, 20));
++  const giving = m.line.disconnectRestoring("bot");
++  m.line.disconnect("bot");
++  read({ endpoint: m.line.status("bot", true).webhookUrl, active: true });
++  await checking;
++  await expect(giving).rejects.toMatchObject({ issue: "unavailable" });
++
++  // An address of this server's own, recorded as another service's by an earlier version, is never offered back.
++  const n = fixture();
++  await n.line.connect("bot", channelId, channelSecret);
++  const old = "https://bots.example/hooks/line/" + "o".repeat(24);
++  n.line.stop();
++  const disk = lineStore(n.dir), saved = disk.load();
++  saved.connections[0]!.foreignWebhookUrl = old;
++  disk.save(saved);
++  const again = fixture({ dir: n.dir, atLine: old });
++  await again.line.check("bot");
++  expect(again.line.status("bot", true).previousWebhook).toBeUndefined();
++  expect(again.line.status("bot", true).webhookTaken).toBeUndefined();
 +});
 diff --git a/server/line.ts b/server/line.ts
 new file mode 100644
-index 0000000000000000000000000000000000000000..452d9f6192ade7ea03fe0fda5ccb44d0f53f3917
+index 0000000000000000000000000000000000000000..4d38abeb93311a27a13b6f52ff143c11c0426503
 --- /dev/null
 +++ b/server/line.ts
-@@ -0,0 +1,548 @@
+@@ -0,0 +1,585 @@
 +// A bot's LINE channel: a LINE Official Account whose customers write to one bot. Each customer has a conversation of
 +// their own with it, which no other customer's words reach.
 +// Security: every customer is a stranger. A delivery counts only when LINE signed its bytes with the channel's secret,
@@ -2227,6 +2437,7 @@ index 0000000000000000000000000000000000000000..452d9f6192ade7ea03fe0fda5ccb44d0
 +  const saveSoon = () => { dirty = true; soon ??= setTimeout(() => { soon = undefined; if (dirty && !stopped.signal.aborted) saveQuietly(); }, SAVE_SOON_MS); soon.unref?.(); };
 +  const refused = new Map<LineConnection, number>();
 +  const rechecked = new WeakMap<LineConnection, number>();
++  const checking = new WeakMap<LineConnection, Promise<void>>();
 +
 +  const renewing = new Map<LineConnection, Promise<string>>();
 +  function token(c: LineConnection): Promise<string> {
@@ -2284,7 +2495,8 @@ index 0000000000000000000000000000000000000000..452d9f6192ade7ea03fe0fda5ccb44d0
 +      ...shown, issue: issueOf(c), settingsUrl: "https://manager.line.biz/account/" + encodeURIComponent(c.basicId) + "/setting/response",
 +      webhookUrl: c.webhookUrl, webhookActive: c.webhookActive, lastCheckedAt: c.lastCheckedAt, pushWhenLate: c.pushWhenLate, notices: c.notices,
 +      ...(c.foreignWebhookUrl ? { webhookTaken: hostOf(c.foreignWebhookUrl) ?? "?" } : {}),
-+      ...(c.previousWebhookUrl ? { previousWebhook: hostOf(c.previousWebhookUrl) ?? "?" } : {}),
++      // Not offered while another service holds the account: giving an older address back would silence that one.
++      ...(c.previousWebhookUrl && !c.foreignWebhookUrl ? { previousWebhook: hostOf(c.previousWebhookUrl) ?? "?" } : {}),
 +      pushLimit: c.pushLimit ?? LINE_PUSH_LIMIT_DEFAULT, pushedThisMonth: c.pushed?.month === month(c) ? c.pushed.count : 0,
 +      customers: Object.keys(c.customers).length, received: c.received, answered: c.answered, undelivered: c.undelivered, lastMessageAt: c.lastMessageAt,
 +    };
@@ -2332,7 +2544,20 @@ index 0000000000000000000000000000000000000000..452d9f6192ade7ea03fe0fda5ccb44d0
 +  /** Stores the webhook's address at LINE, has LINE call it once, and reads LINE's own "Use webhook" switch.
 +   * An account that already sends its deliveries to another service (an Odoo LINE module, a help desk) is left as it
 +   * is: one account has one webhook address, so taking it silences that service. `takeOver`: the owner said to. */
-+  async function check(c: LineConnection, takeOver = false) {
++  function check(c: LineConnection, takeOver = false, readOnly = false): Promise<void> {
++    // One check of a channel at a time, in the order they were asked for (a person's press, and one a delivery
++    // started, may come together): each reads LINE's address only after the one before it is done, so a slow read
++    // never undoes what a takeover found, and a takeover's own result is never dropped.
++    const before = checking.get(c);
++    // Nobody asked for the read-only one: it does not queue behind a check already under way, which will read anyway.
++    if (readOnly && before) return before;
++    const run = (before ?? Promise.resolve()).then(() => checkNow(c, takeOver, readOnly));
++    const settled = run.then(() => {}, () => {}).then(() => { if (checking.get(c) === settled) checking.delete(c); });
++    checking.set(c, settled);
++    return run;
++  }
++  async function checkNow(c: LineConnection, takeOver: boolean, readOnly: boolean) {
++    if (!live(c)) return;
 +    const base = chat.base();
 +    if (base === undefined) throw new LineError("address");
 +    const url = base + "/hooks/line/" + c.slug;
@@ -2348,11 +2573,23 @@ index 0000000000000000000000000000000000000000..452d9f6192ade7ea03fe0fda5ccb44d0
 +        if (live(c)) { c.webhookUrl = url; c.foreignWebhookUrl = stored.endpoint; c.webhookWorks = undefined; c.webhookActive = stored.active; c.lastCheckedAt = now(); }
 +        return;
 +      }
-+      if (stored.endpoint !== url) await api.setEndpoint(t, url, stopped.signal);
++      // A check nobody asked for (a delivery started it) only reads: it never stores an address at LINE.
++      if (readOnly && stored.endpoint !== url) return;
++      // Dropped while LINE was being read: its address must not be stored there now.
++      if (!live(c)) return;
++      // A write whose answer was lost may have landed all the same: LINE is read again, and only an address that
++      // is still not ours is a failure. Otherwise the replaced service would never be recorded for giving back.
++      if (stored.endpoint !== url) await api.setEndpoint(t, url, stopped.signal).catch(async (error) => {
++        if ((await api.endpoint(t, stopped.signal).catch(() => stored)).endpoint !== url) throw error;
++      });
 +      const works = await api.testEndpoint(t, stopped.signal).catch(() => false);
 +      const after = stored.endpoint === url ? stored : await api.endpoint(t, stopped.signal).catch(() => stored);
 +      if (!live(c)) return;
-+      if (others) c.previousWebhookUrl ??= stored.endpoint;
++      // The address this one replaces, or the one last seen before the owner pointed LINE here by hand, is the one
++      // that can be given back: the service replaced last, not one the owner had already left.
++      const replaced = others ? stored.endpoint : c.foreignWebhookUrl;
++      // (never an address of this server's own: an earlier version recorded its own old one as another service's).
++      if (replaced && !replaced.startsWith(base + "/hooks/line/")) c.previousWebhookUrl = replaced;
 +      delete c.foreignWebhookUrl;
 +      c.webhookUrl = url; c.webhookWorks = works; c.webhookActive = after.active; c.lastCheckedAt = now();
 +    });
@@ -2411,8 +2648,17 @@ index 0000000000000000000000000000000000000000..452d9f6192ade7ea03fe0fda5ccb44d0
 +  async function disconnectRestoring(botId: string) {
 +    const c = byBot(botId);
 +    if (!c) return;
-+    const previous = c.previousWebhookUrl;
-+    if (previous) await withToken(c, t => api.setEndpoint(t, previous, stopped.signal));
++    // After any check under way: a takeover in progress has stored our address before it records what it replaced.
++    await checking.get(c);
++    // Dropped by someone else meanwhile: nothing was given back, and this press must not say it was.
++    if (!state.connections.includes(c)) throw new LineError("unavailable");
++    const previous = c.foreignWebhookUrl ? undefined : c.previousWebhookUrl;
++    // Only an address that is still ours (or none) is replaced: one the owner has since pointed elsewhere by hand,
++    // which no check has seen yet, is a live service's and stays.
++    if (previous) await withToken(c, async (t) => {
++      const at = (await api.endpoint(t, stopped.signal)).endpoint;
++      if (!at || at === c.webhookUrl || at.startsWith(c.webhookUrl.slice(0, c.webhookUrl.lastIndexOf("/") + 1))) await api.setEndpoint(t, previous, stopped.signal);
++    });
 +    // Also when the server began to stop meanwhile: the account is the other service's again.
 +    if (state.connections.includes(c)) { drop(c); save(); }
 +  }
@@ -2665,8 +2911,9 @@ index 0000000000000000000000000000000000000000..452d9f6192ade7ea03fe0fda5ccb44d0
 +      // LINE's test of the address carries no event; a real one comes only while its "Use webhook" switch is on.
 +      if (events.length && c.webhookActive !== true) { c.webhookActive = true; saveSoon(); }
 +      // A customer's message arriving here while the last check saw another service's address: LINE is asked again
-+      // (the other service may be forwarding, so the address is read, never assumed), at most once in five minutes.
-+      if (events.length && c.foreignWebhookUrl && now() - (rechecked.get(c) ?? 0) > 5 * 60_000) { rechecked.set(c, now()); void check(c).catch(() => {}); }
++      // (the other service may be forwarding, so the address is read, never assumed, and nothing is stored there),
++      // at most once in five minutes.
++      if (events.length && c.foreignWebhookUrl && !checking.has(c) && now() - (rechecked.get(c) ?? 0) > 5 * 60_000) { rechecked.set(c, now()); void check(c, false, true).catch(() => {}); }
 +      for (const event of events.slice(0, 100)) if (event && typeof event === "object") receive(c, event as Record<string, unknown>);
 +      return 200;
 +    },
@@ -2953,7 +3200,7 @@ index 8ada442a5fc752e8f859b1c6c2d2b892dcf42da7..93e4cf0c8718c8d24f2ff27752733252
    return <span data-via-call className="mt-1 text-[11px] text-ink-tertiary" title={t("chat.viaCall")}>{t("chat.viaCall")}</span>;
  }
 diff --git a/src/components/bot-panel/SettingsPage.tsx b/src/components/bot-panel/SettingsPage.tsx
-index 4662d39dbf5f02c7c1c964beb47630de7486fe9f..3a7369f714642f0486522b72179bc6edca30fd7e 100644
+index 4662d39dbf5f02c7c1c964beb47630de7486fe9f..c008d05bd0318c34510bc5a99e8e05bc5b42f847 100644
 --- a/src/components/bot-panel/SettingsPage.tsx
 +++ b/src/components/bot-panel/SettingsPage.tsx
 @@ -25,6 +25,7 @@ import { Layer } from "../Layer";
@@ -2968,12 +3215,12 @@ index 4662d39dbf5f02c7c1c964beb47630de7486fe9f..3a7369f714642f0486522b72179bc6ed
                </Card>
              )}
              <BotApiCard bot={bot} webhooksLink={!placed} />
-+            <LineCard key={bot.id} bot={bot} />
++            <LineCard bot={bot} />
            </>,
          };
        default:
 diff --git a/src/components/bot-settings/AccessSection.tsx b/src/components/bot-settings/AccessSection.tsx
-index e644144defa6faedb30d768004805c6e9059acc5..3b0dda750d81dc401bd58727ada3ef60a1f69cc0 100644
+index e644144defa6faedb30d768004805c6e9059acc5..b2be07c8dcf10205129c9ae169448caf352caf42 100644
 --- a/src/components/bot-settings/AccessSection.tsx
 +++ b/src/components/bot-settings/AccessSection.tsx
 @@ -25,6 +25,7 @@ import { ProposalStatus } from "./ProposalStatus";
@@ -2988,17 +3235,17 @@ index e644144defa6faedb30d768004805c6e9059acc5..3b0dda750d81dc401bd58727ada3ef60
  
        {!draft && shows("webhooks") && <BotApiCard bot={bot} />}
  
-+      {!draft && shows("webhooks") && <LineCard key={bot.id} bot={bot} />}
++      {!draft && shows("webhooks") && <LineCard bot={bot} />}
 +
        {!draft && shows("webhooks") && <div className="rounded-xl bg-card p-4">
          <div className="text-[15px] font-medium text-ink">{t("botAccess.webhooks.title")}</div>
          <div className="mt-0.5 text-[13px] text-ink-secondary">{t("botAccess.webhooks.description")}</div>
 diff --git a/src/components/bot-settings/LineCard.dom.test.ts b/src/components/bot-settings/LineCard.dom.test.ts
 new file mode 100644
-index 0000000000000000000000000000000000000000..8fe41818e6fa17840c0c40b43850bd01690c1e78
+index 0000000000000000000000000000000000000000..3b295ccf7344cd28004c340c9a8ece7d60d5f57c
 --- /dev/null
 +++ b/src/components/bot-settings/LineCard.dom.test.ts
-@@ -0,0 +1,268 @@
+@@ -0,0 +1,387 @@
 +// @vitest-environment happy-dom
 +// The LINE card in a real DOM against the harness's answers: two values in, the account's standing out, and the secret
 +// nowhere once it is sent.
@@ -3015,16 +3262,17 @@ index 0000000000000000000000000000000000000000..8fe41818e6fa17840c0c40b43850bd01
 +  settingsUrl: "https://manager.line.biz/account/%40578test/setting/response", webhookUrl: "https://bots.example/hooks/line/abc", webhookActive: false, issue: "inactive",
 +  pushWhenLate: false, notices: { busy: "busy", late: "late", failed: "failed" }, customers: 0, received: 0, answered: 0, undelivered: 0,
 +};
-+const fixture = vi.hoisted(() => ({ status: null as Record<string, unknown> | null, sent: [] as Array<{ method: string; body?: any }>, refuse: null as string | null, reads: 0, hold: null as Promise<void> | null }));
++const fixture = vi.hoisted(() => ({ status: null as Record<string, unknown> | null, sent: [] as Array<{ method: string; body?: any }>, refuse: null as string | null, reads: 0, hold: null as Promise<void> | null, slow: null as Promise<void> | null, background: [] as boolean[] }));
 +vi.mock("@/lib/copy-text", () => ({ copyText: async () => "copied" }));
 +vi.mock("@/state/store", async (importOriginal) => {
 +  const original = await importOriginal<typeof import("@/state/store")>();
 +  return {
 +    ...original,
 +    api: async (_path: string, init?: { method?: string; body?: string }) => {
-+      if (!init?.method) { fixture.reads++; const read = fixture.status; await fixture.hold; return read; }
++      if (!init?.method) { fixture.reads++; fixture.background.push((init as { background?: boolean } | undefined)?.background === true); const read = fixture.status; await fixture.hold; return read; }
 +      const body = init.body ? JSON.parse(init.body) : undefined;
 +      fixture.sent.push({ method: init.method, body });
++      if (fixture.slow) { const answer = fixture.status; await fixture.slow; return answer; }
 +      if (fixture.refuse) throw new original.ApiError(fixture.refuse, 400, { error: fixture.refuse, ...fixture.status });
 +      if (init.method === "DELETE") fixture.status = { state: "off", canManage: true };
 +      else if (body.action === "connect") fixture.status = { ...CONNECTED, notices: body.notices };
@@ -3054,7 +3302,7 @@ index 0000000000000000000000000000000000000000..8fe41818e6fa17840c0c40b43850bd01
 +
 +beforeEach(() => {
 +  setLocale("en");
-+  Object.assign(fixture, { status: { state: "off", canManage: true }, sent: [], refuse: null, reads: 0, hold: null });
++  Object.assign(fixture, { status: { state: "off", canManage: true }, sent: [], refuse: null, reads: 0, hold: null, slow: null, background: [] });
 +  host = document.createElement("div");
 +  document.body.append(host);
 +  root = createRoot(host);
@@ -3266,13 +3514,131 @@ index 0000000000000000000000000000000000000000..8fe41818e6fa17840c0c40b43850bd01
 +    expect(fixture.sent.at(-1)).toEqual({ method: "POST", body: { action: "settings", pushLimit: 500 } });
 +    expect(find("bot-line-pushed")!.textContent).toBe("37 of 500 push messages sent this month");
 +  });
++
++  it("sends the browser's time zone with a check, and keeps what a press said went wrong unless that press was a check", async () => {
++    fixture.status = { ...CONNECTED, issue: "taken", webhookTaken: "odoo.example" };
++    await mount();
++    await click("bot-line-check");
++    expect(fixture.sent.at(-1)).toEqual({ method: "POST", body: { action: "check", timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone } });
++    // A takeover that failed stays on the card when the window comes back into focus.
++    fixture.status = { ...CONNECTED, issue: "taken", webhookTaken: "odoo.example" };
++    window.dispatchEvent(new Event("focus"));
++    await settle();
++    fixture.refuse = "network";
++    await click("bot-line-takeover");
++    expect(find("bot-line-issue")!.textContent).toBe("Could not reach LINE. Try again in a moment.");
++    fixture.refuse = null;
++    window.dispatchEvent(new Event("focus"));
++    await settle();
++    expect(find("bot-line-issue")!.textContent).toBe("Could not reach LINE. Try again in a moment.");
++    // A failed check gives way to what the next reading says.
++    fixture.refuse = "network";
++    await click("bot-line-check");
++    expect(find("bot-line-issue")!.textContent).toBe("Could not reach LINE. Try again in a moment.");
++    fixture.refuse = null;
++    window.dispatchEvent(new Event("focus"));
++    await settle();
++    expect(find("bot-line-issue")!.textContent).toContain("already sends its messages to odoo.example");
++  });
++
++  it("shows another bot its own standing though a request for the bot shown before is still out", async () => {
++    fixture.status = { ...CONNECTED, webhookActive: true, issue: undefined };
++    await mount();
++    let answer!: () => void;
++    fixture.slow = new Promise<void>((resolve) => { answer = resolve; });
++    flushSync(() => find("bot-line-check")!.click());
++    await settle();
++    // Another bot is picked while that check is out: its account is a different one.
++    fixture.status = { ...CONNECTED, displayName: "Other shop", basicId: "@other", webhookActive: true, issue: undefined };
++    flushSync(() => root.render(createElement(LineCard, { bot: { id: "b2", name: "Other" } as Bot })));
++    await settle();
++    expect(find("bot-line-account")!.textContent).toBe("Connected to Other shop (@other)");
++    expect((find("bot-line-check") as HTMLButtonElement).disabled).toBe(false);
++    fixture.slow = null;
++    const others = fixture.status;
++    fixture.status = { ...CONNECTED, webhookActive: true, issue: undefined };
++    answer();
++    await settle();
++    fixture.status = others;
++    // The first bot's answer is not shown on the second bot's card, and its buttons are not left disabled.
++    expect(find("bot-line-account")!.textContent).toBe("Connected to Other shop (@other)");
++    expect((find("bot-line-check") as HTMLButtonElement).disabled).toBe(false);
++  });
++
++  it("drops what a takeover or a connect said went wrong once the status shows it took effect after all", async () => {
++    fixture.status = { ...CONNECTED, issue: "taken", webhookTaken: "odoo.example" };
++    await mount();
++    // The answer to the press is lost on the way, but the server did take the account over.
++    fixture.refuse = "network";
++    await click("bot-line-takeover");
++    expect(find("bot-line-issue")!.textContent).toBe("Could not reach LINE. Try again in a moment.");
++    fixture.refuse = null;
++    fixture.status = { ...CONNECTED, webhookActive: true, issue: undefined, previousWebhook: "odoo.example" };
++    window.dispatchEvent(new Event("focus"));
++    await settle();
++    expect(find("bot-line-issue")).toBeNull();
++    expect(find("bot-line-ready")).not.toBeNull();
++  });
++
++  it("ends a connect's or a disconnect's error only when the status shows the press took effect", async () => {
++    await mount();
++    type("bot-line-channel-id", "2001234567");
++    type("bot-line-channel-secret", SECRET);
++    // The answer to Connect is lost; the server has saved the channel but its first check is not in yet.
++    fixture.refuse = "network";
++    await click("bot-line-connect");
++    fixture.refuse = null;
++    const { issue: _issue, ...unchecked } = CONNECTED;
++    fixture.status = { ...unchecked, webhookActive: undefined };
++    window.dispatchEvent(new Event("focus"));
++    await settle();
++    expect(find("bot-line-account")).not.toBeNull();
++    expect(find("bot-line-issue")!.textContent).toBe("Could not reach LINE. Try again in a moment.");
++    expect(find("bot-line-ready")).toBeNull();
++    // The check is in: the press took effect, and the status speaks for itself.
++    fixture.status = { ...unchecked, webhookActive: true, lastCheckedAt: Date.now() };
++    window.dispatchEvent(new Event("focus"));
++    await settle();
++    expect(find("bot-line-issue")).toBeNull();
++    expect(find("bot-line-ready")).not.toBeNull();
++    // A disconnect whose answer is lost: still connected means it did not happen, so the error stays.
++    fixture.refuse = "network";
++    await click("bot-line-disconnect");
++    await click("bot-line-disconnect-confirm");
++    fixture.refuse = null;
++    window.dispatchEvent(new Event("focus"));
++    await settle();
++    expect(find("bot-line-issue")!.textContent).toBe("Could not reach LINE. Try again in a moment.");
++    // Gone at the server after all: the form, without the error.
++    fixture.status = { state: "off", canManage: true };
++    window.dispatchEvent(new Event("focus"));
++    await settle();
++    expect(find("bot-line-connect")).not.toBeNull();
++    expect(find("bot-line-issue")).toBeNull();
++  });
++
++  it("asks for its reloads as background reads, and says ready only of an account that was checked", async () => {
++    const { issue: _issue, ...unchecked } = CONNECTED;
++    // Connected, but the first check never finished: nothing proves LINE reaches the bot.
++    fixture.status = { ...unchecked, webhookActive: undefined };
++    await mount();
++    expect(find("bot-line-ready")).toBeNull();
++    expect(find("bot-line-unchecked")!.textContent).toBe("Not stored at LINE yet.");
++    fixture.status = { ...unchecked, webhookActive: true, lastCheckedAt: Date.now() };
++    window.dispatchEvent(new Event("focus"));
++    await settle();
++    expect(find("bot-line-ready")).not.toBeNull();
++    expect(find("bot-line-unchecked")).toBeNull();
++    // The first reading is the person's own; every later one is a background read.
++    expect(fixture.background).toEqual([false, true]);
++  });
 +});
 diff --git a/src/components/bot-settings/LineCard.tsx b/src/components/bot-settings/LineCard.tsx
 new file mode 100644
-index 0000000000000000000000000000000000000000..763201a179dae017694343a7bccc20fba278e977
+index 0000000000000000000000000000000000000000..7e120ba72e605d9000805d902ed57cbc4d47bf50
 --- /dev/null
 +++ b/src/components/bot-settings/LineCard.tsx
-@@ -0,0 +1,263 @@
+@@ -0,0 +1,277 @@
 +import { useCallback, useEffect, useRef, useState } from "react";
 +import { Copy, ExternalLink } from "lucide-react";
 +
@@ -3313,20 +3679,30 @@ index 0000000000000000000000000000000000000000..763201a179dae017694343a7bccc20fb
 +  const [busy, setBusy] = useState<"connect" | "check" | "takeover" | "save" | "disconnect" | null>(null);
 +  const [error, setError] = useState<string | null>(null);
 +  const path = `/api/bots/${bot.id}/line`;
-+  /** The card's own requests: how many are out, and how many there have been, so that no reload's older answer
-+   * replaces what one of them said. */
-+  const own = useRef({ out: 0, made: 0 });
++  /** The card's own requests for one bot: how many are out, how many there have been (so that no reload's older answer
++   * replaces what one of them said), and what the last one was. Another bot gets a record of its own, so that a
++   * request still out for the bot shown before neither holds up this bot's first reading nor shows its answer here. */
++  const own = useRef({ out: 0, made: 0, last: null as string | null });
 +
 +  useEffect(() => {
 +    let cancelled = false;
++    const mine = own.current = { out: 0, made: 0, last: null };
 +    setStatus(null);
 +    setError(null);
++    setBusy(null);
 +    const load = (first: boolean) => {
-+      if (own.current.out) return;
-+      const made = own.current.made, current = () => !cancelled && own.current.made === made;
-+      // A reload that fails leaves what is shown: the next one is due soon.
-+      // A later reading that succeeds also ends what the last press said went wrong: the status has its own word for it.
-+      api<LineStatus>(path).then((loaded) => { if (current()) { setStatus(loaded); if (!first) setError(null); } }).catch(() => { if (first && current()) setStatus({ state: "unavailable" }); });
++      if (mine.out) return;
++      const made = mine.made, current = () => !cancelled && mine.made === made;
++      // A reload that fails leaves what is shown: the next one is due soon. One that succeeds ends what a failed
++      // "Check again" said, since the status now says how the check stands, and what a connect or a takeover said
++      // when the status shows it took effect after all (its answer was lost on the way). What any other press said
++      // went wrong (a refused connect, a webhook not given back) has no word in the status and stays until the next press.
++      const tookEffect = (loaded: LineStatus) => mine.last === "check"
++        || (mine.last === "disconnect" && loaded.state === "off")
++        // A connect has taken effect once its first check is in; a takeover once no other service is named.
++        || (loaded.state === "connected" && ((mine.last === "connect" && (loaded.lastCheckedAt !== undefined || loaded.issue !== undefined)) || (mine.last === "takeover" && !loaded.webhookTaken)));
++      // Nobody asked for a reload just now: it waits while the page is hidden, and never wakes a server that sleeps.
++      api<LineStatus>(path, first ? undefined : { background: true }).then((loaded) => { if (current()) { setStatus(loaded); if (!first && tookEffect(loaded)) setError(null); } }).catch(() => { if (first && current()) setStatus({ state: "unavailable" }); });
 +    };
 +    load(true);
 +    // Customers write, and LINE's switches change, while the card is open.
@@ -3336,19 +3712,22 @@ index 0000000000000000000000000000000000000000..763201a179dae017694343a7bccc20fb
 +  }, [path]);
 +
 +  const change = async (kind: NonNullable<typeof busy>, init: RequestInit): Promise<boolean> => {
-+    own.current.out++; own.current.made++;
++    const mine = own.current, shown = () => own.current === mine;
++    mine.out++; mine.made++; mine.last = kind;
 +    setBusy(kind);
 +    setError(null);
 +    try {
-+      setStatus(await api<LineStatus>(path, init));
-+      return true;
++      const answer = await api<LineStatus>(path, init);
++      if (shown()) setStatus(answer);
++      return shown();
 +    } catch (failure) {
++      if (!shown()) return false;
 +      const body = failure instanceof ApiError ? failure.body : undefined;
 +      // A refusal carries how the channel stands now, so the card never shows a stale state beside the reason.
 +      if (body && typeof body.state === "string") { const { error: _reason, ...rest } = body; setStatus(rest as unknown as LineStatus); }
 +      setError(typeof body?.error === "string" ? body.error : "network");
 +      return false;
-+    } finally { own.current.out--; setBusy(null); }
++    } finally { mine.out--; if (shown()) setBusy(null); }
 +  };
 +  const post = (kind: NonNullable<typeof busy>, body: Record<string, unknown>) =>
 +    change(kind, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
@@ -3438,12 +3817,13 @@ index 0000000000000000000000000000000000000000..763201a179dae017694343a7bccc20fb
 +          </div>
 +          {canManage && (
 +            <>
-+              {issueLine || (
++              {/* Ready is said only of an account that was checked: a first check that never finished proves nothing. */}
++              {issueLine || (stored ? (
 +                <div className="flex flex-wrap items-baseline gap-x-2">
 +                  <span className="text-[13px] text-success" data-testid="bot-line-ready">{t("botLine.ready")}</span>
 +                  {status.lastCheckedAt !== undefined && <span className="text-[12px] text-ink-secondary" data-testid="bot-line-checked">{t("botLine.lastChecked", { when: relativeTime(status.lastCheckedAt) })}</span>}
 +                </div>
-+              )}
++              ) : <div className="text-[13px] text-warning" data-testid="bot-line-unchecked">{t("botLine.webhookNotSet")}</div>)}
 +              <div className="text-[12px] text-ink-secondary">{t("botLine.reminder")}</div>
 +              <div className="flex flex-wrap items-center gap-2">
 +                {status.settingsUrl && (

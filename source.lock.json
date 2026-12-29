@@ -10,7 +10,7 @@
     "aarch64"
   ],
   "port_base_commit": "8272d0db8a60989348767f5546c5df16beae98b3",
-  "port_commit": "5d38f5401f72b5f1c0f4ffa0415d43cdd2adbfd1",
-  "port_tree": "faf878d2dff1f4c3ba88a36fa0f97e7dd9bb8c30",
-  "port_listing_sha256": "ce7b0bce0812c4f3692b1ca2b959d34a50352ba977af478798176336651c620b"
+  "port_commit": "c67eb7108f0dd8db3bd08aeaf1f11bf9513d10c8",
+  "port_tree": "d445870c92a784c0867858f32b4c667f0bed3316",
+  "port_listing_sha256": "e6897942317cab9425a5fbbf12b17586c6548309a04613d968ee510d08aa4ae3"
 }
