@@ -105,6 +105,30 @@ index 957b724ff8ecbdda29a6fcbcd7988d9c6f1e359f..b478ad8aec9914416bdfa89a95355159
    /** The Live call a "call" line was spoken on (LiveCallState.callId); user messages with `via: "call"` only. A turn's own messages point at their request through `requestMessageId`. */
    callId?: string;
    /** A user line an external interface relayed through the guarded send
+diff --git a/scripts/ci-scope.mjs b/scripts/ci-scope.mjs
+index da71e526d68a69821e0c2e974f6471cd869ed365..f03ba34d7b0da90d3bc4e48611bc6efc74f29e86 100644
+--- a/scripts/ci-scope.mjs
++++ b/scripts/ci-scope.mjs
+@@ -178,6 +178,7 @@ export const VITEST_SUBSETS = {
+       "server/host/brief-words.test.ts",
+       "server/host/lending-lifts.test.ts",
+       "server/lent-folders.e2e.test.ts",
++      "server/line-team.e2e.test.ts",
+       "server/move-back.e2e.test.ts",
+       "server/move-chosen-bots.e2e.test.ts",
+       "server/one-home-keep.e2e.test.ts",
+diff --git a/scripts/ci-scope.test.ts b/scripts/ci-scope.test.ts
+index 6a3acd161c72b79068d8c81ae0049ae31f029353..a0c96161deb15311a12f7a5f2ae784cc26c8ddfa 100644
+--- a/scripts/ci-scope.test.ts
++++ b/scripts/ci-scope.test.ts
+@@ -499,6 +499,7 @@ describe("CI outputs", () => {
+       "server/host/brief-words.test.ts",
+       "server/host/lending-lifts.test.ts",
+       "server/lent-folders.e2e.test.ts",
++      "server/line-team.e2e.test.ts",
+       "server/move-back.e2e.test.ts",
+       "server/move-chosen-bots.e2e.test.ts",
+       "server/one-home-keep.e2e.test.ts",
 diff --git a/scripts/control-omb.ts b/scripts/control-omb.ts
 index 2dd722e3ec42b723fe1fac72166d6e03e4054169..6140ed3abdb9ba273484c75a148b48c6f05627fa 100644
 --- a/scripts/control-omb.ts
