@@ -4,14 +4,14 @@ Derived from OpenMausBot v0.1.219, commit 134287231845c07d3a8129e413a1346f06d968
 v0.1.207, commit 9bb446bd024cec72cb7fc635a034b8de3aa86ae6, and the release candidates before 0.1.7 on v0.1.169,
 commit b832de78c43c8d76e92d6f50fb1a8d33be364480.
 
-- Unreleased (planned for 0.1.9): two edge cases of the protected Odoo MCP sync. With no protected Odoo connection
+- 0.1.9: two edge cases of the protected Odoo MCP sync. With no protected Odoo connection
   turned on, a clean-up of an entry left from an earlier setting that times out or is refused (or finds a server of
   the same name that the add-on does not manage) is now a warning: the add-on keeps running, keeps the entry and tries
   again on the next start, instead of exiting with code 1. With a connection turned on, the add-on records an entry it
   created but has not enabled yet in /data/.woowtechbot-managed-mcp-pending.json (OpenMausBot creates new MCP servers
   disabled, so adding takes a second request); if that second request timed out or was refused, the next start
   enables the entry instead of keeping it off as if the owner had turned it off. An entry the owner turns off stays off.
-- Unreleased (planned for 0.1.9): every add-on option is optional, so a fresh installation starts with nothing filled
+- 0.1.9: every add-on option is optional, so a fresh installation starts with nothing filled
   in (options.json can be {}). ingress_origin, public_url, llm_gw_enabled, llm_gw_upstream, llm_gw_max_tokens,
   android_push_enabled and android_push_relay_url are now optional in the schema (str?, bool?, int(...)?; no null
   defaults, which Supervisor rejects even for optional options). Without ingress_origin the HA address is automatic:
