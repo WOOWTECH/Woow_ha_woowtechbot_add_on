@@ -1,6 +1,6 @@
 diff --git a/apps/docs/content/docs/connected-apps/line.mdx b/apps/docs/content/docs/connected-apps/line.mdx
 new file mode 100644
-index 0000000000000000000000000000000000000000..1f643d5060c95bdd0dc07a62a3eeb649af3de714
+index 0000000000000000000000000000000000000000..485319b3d099d1eb74a094c556b4d7bbe5830851
 --- /dev/null
 +++ b/apps/docs/content/docs/connected-apps/line.mdx
 @@ -0,0 +1,67 @@
@@ -40,7 +40,7 @@ index 0000000000000000000000000000000000000000..1f643d5060c95bdd0dc07a62a3eeb649
 +
 +## Know what a customer can do
 +
-+A customer’s message is treated like a [Bot API](/docs/developers/bot-api) call. The bot answers from its instructions and its memory. It has no tools: it can’t open files, browse, run commands or use your apps. So write what it must know into its instructions.
++A customer’s message is treated like a [Bot API](/docs/developers/bot-api) call. The bot answers from its instructions and its memory. It may search the web. It can’t read your files, use your apps, your browser or your computer, or run commands. So write what it must know into its instructions.
 +
 +<Callout type="warn" title="Every customer can learn what the bot knows">
 +Put nothing in this bot’s instructions or memory that one customer must not learn about another, or about you.
@@ -453,10 +453,10 @@ index 6ae729cad0e7d837273bc763ffbe9086757bc40b..d0c6fe60fc87a1147fd6230bda1858db
        cacheKeepWarm.dispose(); warmSummaries.dispose();
 diff --git a/server/line-api.ts b/server/line-api.ts
 new file mode 100644
-index 0000000000000000000000000000000000000000..989b56b0cb487ab12051a69848890126fe7a82fb
+index 0000000000000000000000000000000000000000..06ab2a043194087340a35d10d8cef511c2d213b6
 --- /dev/null
 +++ b/server/line-api.ts
-@@ -0,0 +1,114 @@
+@@ -0,0 +1,117 @@
 +// LINE Messaging API, as much of it as a bot's LINE channel needs: a channel access token from the channel's ID and
 +// secret, the account's own facts, its webhook address, and text out by reply token or push.
 +import { createHmac, timingSafeEqual } from "node:crypto";
@@ -555,7 +555,10 @@ index 0000000000000000000000000000000000000000..989b56b0cb487ab12051a69848890126
 +    info: (token: string, signal?: AbortSignal) => call(request, base, "GET", "/v2/bot/info", infoSchema, { token, signal }),
 +    setEndpoint: (token: string, endpoint: string, signal?: AbortSignal) =>
 +      call(request, base, "PUT", "/v2/bot/channel/webhook/endpoint", done, { token, json: { endpoint }, signal }).then(() => {}),
-+    endpoint: (token: string, signal?: AbortSignal) => call(request, base, "GET", "/v2/bot/channel/webhook/endpoint", endpointSchema, { token, signal }),
++    /** The webhook address LINE holds for the account; none set is an empty answer. Any other failure throws, so that
++     * a caller never takes "could not read" for "nothing there". */
++    endpoint: (token: string, signal?: AbortSignal) => call(request, base, "GET", "/v2/bot/channel/webhook/endpoint", endpointSchema, { token, signal })
++      .catch((error): z.infer<typeof endpointSchema> => { if (error instanceof LineError && error.status === 404) return {}; throw error; }),
 +    /** LINE calls the stored address once with no events and says whether it answered 200. */
 +    testEndpoint: (token: string, signal?: AbortSignal) =>
 +      call(request, base, "POST", "/v2/bot/channel/webhook/test", testSchema, { token, json: {}, signal }).then(result => result.success === true),
@@ -879,10 +882,10 @@ index 0000000000000000000000000000000000000000..1a21636b8ec1934ff8e352c032fbdc5d
 +}, hostTimeout(240_000));
 diff --git a/server/line.test.ts b/server/line.test.ts
 new file mode 100644
-index 0000000000000000000000000000000000000000..f8aa24ecb9d6c3bec215bfeba9e9411a6d3d6f3a
+index 0000000000000000000000000000000000000000..3584469dcd0467e3b94e423b97e000283876c990
 --- /dev/null
 +++ b/server/line.test.ts
-@@ -0,0 +1,540 @@
+@@ -0,0 +1,570 @@
 +import { createHmac } from "node:crypto";
 +import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 +import { tmpdir } from "node:os";
@@ -1423,12 +1426,42 @@ index 0000000000000000000000000000000000000000..f8aa24ecb9d6c3bec215bfeba9e9411a
 +  await again.line.connect("bot", channelId, channelSecret);
 +  expect(again.line.status("bot", true).state).toBe("connected");
 +});
++
++it("writes no webhook address when it could not read the one LINE holds", async () => {
++  const f = fixture({ atLine: "https://odoo.example/line/webhook/abc" });
++  vi.mocked(f.api.endpoint).mockRejectedValue(new LineError("network"));
++  await f.line.connect("bot", channelId, channelSecret);
++  expect(f.api.setEndpoint).not.toHaveBeenCalled();
++  expect(f.line.status("bot", true)).toMatchObject({ state: "connected", issue: "webhook" });
++  await expect(f.line.check("bot")).rejects.toMatchObject({ issue: "network" });
++  vi.mocked(f.api.endpoint).mockRejectedValue(new LineError("limit", 429));
++  await expect(f.line.check("bot")).rejects.toMatchObject({ issue: "limit" });
++  expect(f.api.setEndpoint).not.toHaveBeenCalled();
++  expect(f.api.testEndpoint).not.toHaveBeenCalled();
++  // Read again: another service's, still left alone.
++  vi.mocked(f.api.endpoint).mockResolvedValue({ endpoint: "https://odoo.example/line/webhook/abc", active: true });
++  await f.line.check("bot");
++  expect(f.api.setEndpoint).not.toHaveBeenCalled();
++  expect(f.line.status("bot", true)).toMatchObject({ issue: "taken", webhookTaken: "odoo.example" });
++});
++
++it("asks nothing for a delivery too old for an answer to matter, repeated or not", async () => {
++  const f = fixture();
++  await f.line.connect("bot", channelId, channelSecret);
++  f.line.settings("bot", { pushWhenLate: true });
++  f.deliver([f.message(ada, "from last week", { timestamp: f.clock.now - 7 * 86_400_000, deliveryContext: { isRedelivery: true } })]);
++  await f.settle();
++  expect(f.sent).toEqual([]);
++  expect(f.replies).toEqual([]);
++  expect(f.pushes).toEqual([]);
++  expect(f.line.status("bot", true)).toMatchObject({ undelivered: 1 });
++});
 diff --git a/server/line.ts b/server/line.ts
 new file mode 100644
-index 0000000000000000000000000000000000000000..354cc732658e569fffbed32362212a92aef198c7
+index 0000000000000000000000000000000000000000..97c68ed13f8be5216398f87db1cb9b4dc95a5aec
 --- /dev/null
 +++ b/server/line.ts
-@@ -0,0 +1,477 @@
+@@ -0,0 +1,482 @@
 +// A bot's LINE channel: a LINE Official Account whose customers write to one bot. Each customer has a conversation of
 +// their own with it, which no other customer's words reach.
 +// Security: every customer is a stranger. A delivery counts only when LINE signed its bytes with the channel's secret,
@@ -1601,7 +1634,9 @@ index 0000000000000000000000000000000000000000..354cc732658e569fffbed32362212a92
 +    if (base === undefined) throw new LineError("address");
 +    const url = base + "/hooks/line/" + c.slug;
 +    await withToken(c, async (t) => {
-+      const stored = await api.endpoint(t, stopped.signal).catch(() => ({ endpoint: undefined, active: undefined }));
++      // Read first, and nothing is written when the read fails: an address LINE could not show for a moment may be
++      // another service's, and writing over it unseen could not be undone.
++      const stored = await api.endpoint(t, stopped.signal);
 +      // An address of this channel's own, left from another address of this server, is not another service's.
 +      const others = !!stored.endpoint && stored.endpoint !== url && !stored.endpoint.endsWith("/hooks/line/" + c.slug);
 +      if (others && !takeOver) {
@@ -1673,7 +1708,8 @@ index 0000000000000000000000000000000000000000..354cc732658e569fffbed32362212a92
 +    if (!c) return;
 +    const previous = c.previousWebhookUrl;
 +    if (previous) await withToken(c, t => api.setEndpoint(t, previous, stopped.signal));
-+    if (live(c)) { drop(c); save(); }
++    // Also when the server began to stop meanwhile: the account is the other service's again.
++    if (state.connections.includes(c)) { drop(c); save(); }
 +  }
 +
 +  function forget(c: LineConnection, userId: string) {
@@ -1714,6 +1750,8 @@ index 0000000000000000000000000000000000000000..354cc732658e569fffbed32362212a92
 +      dirty = true;
 +    };
 +    const deadline = item.at + REPLY_WINDOW_MS;
++    // Too old for any answer to matter, whatever the delivery says of itself: a repeated one can be replayed for ever.
++    if (now() >= item.at + LATE_LIMIT_MS) { c.undelivered++; dirty = true; return; }
 +    // Past the reply token with no push to fall back on: an answer could not reach the customer, so none is asked for.
 +    const pushes = () => c.pushWhenLate && pushFits(c, userId);
 +    if (now() >= deadline && !pushes()) return say(c.notices.late, false);
@@ -1812,7 +1850,7 @@ index 0000000000000000000000000000000000000000..354cc732658e569fffbed32362212a92
 +      void deliver(c, userId, item, c.notices.busy, false).finally(() => { if (live(c)) { c.undelivered++; dirty = true; } });
 +      return;
 +    }
-+    if (!admitChannel(c.slug)) { c.undelivered++; return; }
++    if (!admitChannel(c.slug)) { c.undelivered++; dirty = true; return; }
 +    lane.recent.push(now());
 +    lane.queue.push(item);
 +    if (!lane.running) void work(c, userId, lane);
@@ -2536,7 +2574,7 @@ index 0000000000000000000000000000000000000000..c71f63de633f7868b8c0c412af1964ac
 +  );
 +}
 diff --git a/src/locales/en.json b/src/locales/en.json
-index 36172c7f5f4060e1365e17be3d795ec8116adacb..7709825f5dba591b6f4ab3e515636df5e48bdd0c 100644
+index 36172c7f5f4060e1365e17be3d795ec8116adacb..a0e2fda42781619bf8ff25bdf0b7f9750e5c3a09 100644
 --- a/src/locales/en.json
 +++ b/src/locales/en.json
 @@ -15788,5 +15788,63 @@
@@ -2547,7 +2585,7 @@ index 36172c7f5f4060e1365e17be3d795ec8116adacb..7709825f5dba591b6f4ab3e515636df5
 +  "activity.tool.team.generateFile": "Generate file",
 +  "settings.vault.masked.scrubber.line": "LINE",
 +  "botLine.title": "LINE",
-+  "botLine.lede": "Customers who write to your LINE Official Account get their answers from {name}. Each customer has a conversation of their own, and {name} answers from its instructions and memory, without any tools.",
++  "botLine.lede": "Customers who write to your LINE Official Account get their answers from {name}. Each customer has a conversation of their own, and {name} answers from its instructions and memory. It may search the web, but it can't read your files, use your apps or run commands.",
 +  "botLine.notAllowed": "Only someone who can edit {name} can connect it to LINE.",
 +  "botLine.channelId": "Channel ID",
 +  "botLine.channelSecret": "Channel secret",
@@ -2605,7 +2643,7 @@ index 36172c7f5f4060e1365e17be3d795ec8116adacb..7709825f5dba591b6f4ab3e515636df5
 +  "activity.action.bot-api.line.takeover": "Moved a LINE Official Account's webhook to a bot"
  }
 diff --git a/src/locales/zh-tw.json b/src/locales/zh-tw.json
-index 19f1cd532992598bebae62e57270ba3145479afe..ec00ea51d527eae20d526ade1714e7b491f7d271 100644
+index 19f1cd532992598bebae62e57270ba3145479afe..5ad72c4bac2d735482e83743534a203547a9beab 100644
 --- a/src/locales/zh-tw.json
 +++ b/src/locales/zh-tw.json
 @@ -15788,5 +15788,63 @@
@@ -2616,7 +2654,7 @@ index 19f1cd532992598bebae62e57270ba3145479afe..ec00ea51d527eae20d526ade1714e7b4
 +  "activity.tool.team.generateFile": "產生檔案",
 +  "settings.vault.masked.scrubber.line": "LINE",
 +  "botLine.title": "LINE",
-+  "botLine.lede": "客人傳訊息到你的 LINE 官方帳號，由{name}回答。每位客人各有自己的對話，{name}只根據自己的指示和記憶回答，不使用任何工具。",
++  "botLine.lede": "客人傳訊息到你的 LINE 官方帳號，由{name}回答。每位客人各有自己的對話，{name}根據自己的指示和記憶回答，可能會搜尋網路，但讀不到你的檔案，也不能使用你的應用程式或執行指令。",
 +  "botLine.notAllowed": "只有可以編輯{name}的人才能把它接上 LINE。",
 +  "botLine.channelId": "Channel ID",
 +  "botLine.channelSecret": "Channel secret",

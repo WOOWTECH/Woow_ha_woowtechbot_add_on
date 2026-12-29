@@ -9,7 +9,8 @@ commit b832de78c43c8d76e92d6f50fb1a8d33be364480.
   address at LINE and has LINE call it once. It needs `public_url` to be an https address LINE can reach, with
   `/hooks/` open to the internet, and the add-on must reach api.line.me. Every delivery is checked against LINE's
   signature before anything is read from it. Each customer has a conversation of their own, handled like a Bot API
-  call: the bot answers from its instructions and memory, without tools, and reads no other conversation. Only
+  call: the bot answers from its instructions and memory, may search the web, and cannot read files or other
+  conversations, use connected apps or run commands. Only
   one-to-one text is answered. An answer that takes longer than LINE's reply token lasts asks the customer to write
   again, or is sent as a push message where the owner switches that on, up to a monthly limit shown on the card (200
   to begin with) and 20 a day for one customer. An account whose webhook already points at another service is left
