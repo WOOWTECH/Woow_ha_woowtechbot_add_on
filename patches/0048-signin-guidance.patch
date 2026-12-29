@@ -12,10 +12,18 @@ index d280bcc8c93602cc52d04b997958f693991ce7fb..ed6cb108b870bff8bd98513d449cf63c
    "serverError.auth.sessionRevoked": "unauthorized: this session has expired or was revoked",
    "serverError.auth.roleChanged": "unauthorized: your role in this team changed; pair this device again",
 diff --git a/src/locales/ar.json b/src/locales/ar.json
-index cd72fa16151e2c0525a177524c2108e65262b2ef..8bcbacf068d685c2ba707c504dab0837f0a6b889 100644
+index cd72fa16151e2c0525a177524c2108e65262b2ef..ebc1424b28d70a66791ffbe806d1d2ffc7b0a402 100644
 --- a/src/locales/ar.json
 +++ b/src/locales/ar.json
-@@ -11023,7 +11023,7 @@
+@@ -10790,6 +10790,7 @@
+   "pair.noCode": "ليس لديك رمز؟ شغّل على الخادم",
+   "pair.noCode.app": "ليس لديك رمز؟ افتح {app} على ذلك الكمبيوتر وأنشئ رمزًا من الإعدادات → الأجهزة.",
+   "pair.noCode.reopen": "لا يزال يطلب رمزًا؟ أغلق {app} وافتحه مجددًا.",
++  "pair.noCode.admin": "ليس لديك رمز؟ أنشئ رمزًا من الإعدادات → الأجهزة على جهاز مسجّل الدخول بالفعل، أو اطلبه ممن يدير هذا الخادم.",
+   "pair.invitedByEmail": "هل تلقيت دعوة بالبريد الإلكتروني؟",
+   "pair.notEncrypted": "هذا الاتصال غير مشفّر.",
+   "pairing.worksOnceUntil": "يعمل مرة واحدة حتى {time}",
+@@ -11023,7 +11024,7 @@
    "newBot.notShared": "أُنشئ {name}، لكنه لم يُشارك بعد. افتح «مشاركة» للمحاولة مجددًا.",
    "pair.browser.signInFailed": "انتهت صلاحية رابط تسجيل الدخول هذا أو سبق استخدامه. في سحابتي، اختر «الاستخدام في متصفحك» مرة أخرى.",
    "pair.serviceTrust": "لا يعتبر هذا الخادم هذا الحاسوب مالكًا له. سجّل الدخول أو أقرن هذا المتصفح للمتابعة.",
@@ -98,10 +106,18 @@ index 6b63c3bfb6225e27601ce1e43e9cd54286d6f424..b7a4dee2bc468dc047ca328549bc8bf7
    "serverError.auth.sessionRevoked": "अनधिकृत: यह सत्र समाप्त हो गया या रद्द कर दिया गया; इस डिवाइस को फिर से जोड़ें",
    "serverError.auth.crossOrigin": "निषिद्ध: क्रॉस-ओरिजिन अनुरोध",
 diff --git a/src/locales/id.json b/src/locales/id.json
-index 47bdff14961742051fffebea1acf0d41394cff14..691cdfed80e30d2fab276be124c99aa9a77b2c6d 100644
+index 47bdff14961742051fffebea1acf0d41394cff14..43ec96754ee3f67084f84316f106f70c0cf398cc 100644
 --- a/src/locales/id.json
 +++ b/src/locales/id.json
-@@ -11067,7 +11067,7 @@
+@@ -10832,6 +10832,7 @@
+   "pair.noCode": "Tidak punya kode? Di server, jalankan",
+   "pair.noCode.app": "Tidak punya kode? Buka {app} di komputer tersebut dan buat kode di Pengaturan → Perangkat.",
+   "pair.noCode.reopen": "Masih diminta kode? Tutup {app} lalu buka lagi.",
++  "pair.noCode.admin": "Tidak punya kode? Buat kode di Pengaturan → Perangkat pada perangkat yang sudah masuk, atau mintalah kepada pengelola server ini.",
+   "pair.invitedByEmail": "Diundang lewat email?",
+   "pair.notEncrypted": "Koneksi ini tidak dienkripsi.",
+   "pairing.worksOnceUntil": "Berlaku sekali, hingga {time}",
+@@ -11067,7 +11068,7 @@
    "newBot.notShared": "{name} sudah dibuat, tetapi belum dibagikan. Buka Bagikan untuk mencoba lagi.",
    "pair.browser.signInFailed": "Tautan masuk ini sudah kedaluwarsa atau sudah digunakan. Di My Cloud, pilih “Gunakan di browser Anda” lagi.",
    "pair.serviceTrust": "Server ini tidak menganggap komputer ini sebagai pemiliknya. Masuk atau pasangkan browser ini untuk melanjutkan.",
@@ -111,23 +127,32 @@ index 47bdff14961742051fffebea1acf0d41394cff14..691cdfed80e30d2fab276be124c99aa9
    "serverError.auth.sessionRevoked": "tidak diizinkan: sesi ini sudah kedaluwarsa atau dicabut",
    "serverError.auth.roleChanged": "tidak diizinkan: peran Anda di tim ini berubah; pasangkan lagi perangkat ini",
 diff --git a/src/locales/it.json b/src/locales/it.json
-index fe4ab89b042db5d9dfa03d18ffbfe69b0c0e6c16..df68bcf279608d8916af5563be9f943c89bc5dd0 100644
+index fe4ab89b042db5d9dfa03d18ffbfe69b0c0e6c16..2fe4a76cffb40e9c3874d3f4f87fb44d98c2d351 100644
 --- a/src/locales/it.json
 +++ b/src/locales/it.json
-@@ -13300,7 +13300,7 @@
+@@ -13300,7 +13300,8 @@
    "pair.deviceOs.linux": "Linux",
    "pair.noCode.app": "Nessun codice? Apri {app} sull'altro computer e generane uno in Impostazioni → Dispositivi.",
    "pair.noCode.reopen": "Chiede ancora un codice? Chiudi {app} e aprilo di nuovo.",
 -  "serverError.auth.browserNotSignedIn": "non autorizzato: questo browser non ha effettuato l'accesso. Apri il link di accesso che openmausbot serve o openmausbot pair stampa su questo computer, oppure abbinalo con un codice da Impostazioni → Dispositivi",
++  "pair.noCode.admin": "Nessun codice? Generane uno in Impostazioni → Dispositivi su un dispositivo che ha già effettuato l'accesso, oppure chiedilo a chi gestisce questo server.",
 +  "serverError.auth.browserNotSignedIn": "non autorizzato: questo browser non ha ancora effettuato l'accesso. Accedi con l'indirizzo email con cui sei stato invitato, oppure con un codice di abbinamento creato in Impostazioni → Dispositivi su un dispositivo che ha già effettuato l'accesso. Non hai ancora accesso? Chiedi a chi gestisce questo server",
    "serverError.auth.sessionExpired": "non autorizzato: questa sessione è scaduta o è stata revocata; abbina di nuovo questo dispositivo",
    "serverError.auth.sessionRevoked": "non autorizzato: questa sessione è scaduta o è stata revocata",
    "serverError.auth.crossOrigin": "vietato: richiesta cross-origin",
 diff --git a/src/locales/ja.json b/src/locales/ja.json
-index f0674a694b6ab0c54295b40313687c10476a5916..95aad21d388f68d38a3265bb13c72f61b470a1b8 100644
+index f0674a694b6ab0c54295b40313687c10476a5916..615fb6c96e270136a8c8e25dbad1c7e92013efea 100644
 --- a/src/locales/ja.json
 +++ b/src/locales/ja.json
-@@ -10455,7 +10455,7 @@
+@@ -10225,6 +10225,7 @@
+   "pair.noCode": "コードがない場合は、サーバーで次を実行",
+   "pair.noCode.app": "コードがありませんか？そのコンピューターで {app} を開き、「設定 → デバイス」で作成してください。",
+   "pair.noCode.reopen": "まだコードを求められますか？{app} を終了して、もう一度開いてください。",
++  "pair.noCode.admin": "コードがありませんか？サインイン済みのデバイスの「設定 → デバイス」で作成するか、このサーバーの管理者に問い合わせてください。",
+   "pair.invitedByEmail": "メールで招待されましたか?",
+   "pair.notEncrypted": "この接続は暗号化されていません。",
+   "pairing.worksOnceUntil": "1 回だけ、{time} まで有効",
+@@ -10455,7 +10456,7 @@
    "newBot.notShared": "{name} を作成しましたが、まだ共有されていません。「共有」を開いてもう一度お試しください。",
    "pair.browser.signInFailed": "このサインインリンクは期限切れか、すでに使用されています。My Cloud で「ブラウザーで使う」をもう一度選んでください。",
    "pair.serviceTrust": "このサーバーは、このコンピューターをオーナーとして扱っていません。続けるには、サインインするか、このブラウザーをペアリングしてください。",
@@ -137,7 +162,7 @@ index f0674a694b6ab0c54295b40313687c10476a5916..95aad21d388f68d38a3265bb13c72f61
    "serverError.auth.sessionRevoked": "認証されていません：このセッションは期限切れか取り消されています",
    "serverError.auth.crossOrigin": "禁止されています：クロスオリジンのリクエストです",
 diff --git a/src/locales/ko.json b/src/locales/ko.json
-index 4ea066d53030abd7b3814b4cf7eb9ad6a621870d..24ecc3dbee8a09bbd2c32e948abcf8d77fb7d97a 100644
+index 4ea066d53030abd7b3814b4cf7eb9ad6a621870d..380bd57004983590bc0a9468eb08f8d933e9c885 100644
 --- a/src/locales/ko.json
 +++ b/src/locales/ko.json
 @@ -8897,7 +8897,7 @@
@@ -149,11 +174,27 @@ index 4ea066d53030abd7b3814b4cf7eb9ad6a621870d..24ecc3dbee8a09bbd2c32e948abcf8d7
    "serverError.auth.sessionExpired": "인증되지 않음: 이 세션이 만료되었거나 취소되었어요. 이 기기를 다시 페어링하세요",
    "serverError.auth.sessionRevoked": "인증되지 않음: 이 세션이 만료되었거나 취소되었어요. 이 기기를 다시 페어링하세요",
    "serverError.auth.crossOrigin": "금지됨: 교차 출처 요청이에요",
+@@ -12034,6 +12034,7 @@
+   "pair.openApp": "앱 열기",
+   "pair.noCode.app": "코드가 없나요? 그 컴퓨터에서 {app}을(를) 열고 설정 → 기기에서 만드세요.",
+   "pair.noCode.reopen": "계속 코드를 물어보나요? {app}을(를) 종료했다가 다시 여세요.",
++  "pair.noCode.admin": "코드가 없나요? 이미 로그인된 기기의 설정 → 기기에서 만들거나, 이 서버를 운영하는 사람에게 요청하세요.",
+   "readyBots.bot.assistant.title": "범용 비서",
+   "readyBots.bot.assistant.description": "질문에 답하고, 글 초안을 쓰고, 맡기는 일은 무엇이든 처리해요.",
+   "readyBots.bot.assistant.try": "이 할 일 목록으로 이번 주 계획을 세워 주세요",
 diff --git a/src/locales/nl.json b/src/locales/nl.json
-index 32fedc5b0fc4f3508c17cf144709745a8a4795ac..ad79902ab45fa72b363628a7e6b49c1ae038256b 100644
+index 32fedc5b0fc4f3508c17cf144709745a8a4795ac..ea35596f185fc11ed62a518973c37e7bc845441d 100644
 --- a/src/locales/nl.json
 +++ b/src/locales/nl.json
-@@ -11016,7 +11016,7 @@
+@@ -10783,6 +10783,7 @@
+   "pair.noCode": "Geen code? Voer op de server uit:",
+   "pair.noCode.app": "Geen code? Open {app} op die computer en maak er een aan via Instellingen → Apparaten.",
+   "pair.noCode.reopen": "Wordt er nog steeds om een code gevraagd? Sluit {app} af en open de app opnieuw.",
++  "pair.noCode.admin": "Geen code? Maak er een aan via Instellingen → Apparaten op een apparaat dat al is aangemeld, of vraag er een aan degene die deze server beheert.",
+   "pair.invitedByEmail": "Uitgenodigd per e-mail?",
+   "pair.notEncrypted": "Deze verbinding is niet versleuteld.",
+   "pairing.worksOnceUntil": "Werkt één keer, tot {time}",
+@@ -11016,7 +11017,7 @@
    "newBot.notShared": "{name} is gemaakt, maar nog niet gedeeld. Open Delen om het opnieuw te proberen.",
    "pair.browser.signInFailed": "Deze inloglink is verlopen of al gebruikt. Kies bij Mijn Cloud opnieuw ‘Gebruiken in je browser’.",
    "pair.serviceTrust": "Deze server ziet deze computer niet als eigenaar. Log in of koppel deze browser om door te gaan.",
@@ -176,10 +217,18 @@ index fdbe80e00b6b6805b64485639af60c478d43505a..336ff4e20ed9ad666efa92289d50cea7
    "serverError.auth.sessionRevoked": "brak autoryzacji: ta sesja wygasła lub została unieważniona; sparuj to urządzenie ponownie",
    "serverError.auth.crossOrigin": "zabronione: żądanie cross-origin",
 diff --git a/src/locales/pt-br.json b/src/locales/pt-br.json
-index 13b866612d22892b04de48b4458ee32d81b87733..307bad1046647876ec81400be7f6c4b60a10ea76 100644
+index 13b866612d22892b04de48b4458ee32d81b87733..89be51d39518c887d7c51e9330f4dd8d74d194b1 100644
 --- a/src/locales/pt-br.json
 +++ b/src/locales/pt-br.json
-@@ -14075,7 +14075,7 @@
+@@ -12421,6 +12421,7 @@
+   "pair.noCode": "Sem código? No servidor, rode",
+   "pair.noCode.app": "Sem código? Abra o {app} nesse computador e crie um em Configurações → Dispositivos.",
+   "pair.noCode.reopen": "Ainda pedindo um código? Feche o {app} e abra de novo.",
++  "pair.noCode.admin": "Sem código? Crie um em Configurações → Dispositivos em um dispositivo que já entrou, ou peça a quem administra este servidor.",
+   "pair.invitedByEmail": "Convidado por e-mail?",
+   "pair.notEncrypted": "Esta conexão não é criptografada.",
+   "pairing.worksOnceUntil": "Funciona uma vez, até {time}",
+@@ -14075,7 +14076,7 @@
    "pair.deviceOs.mac": "Mac",
    "pair.deviceOs.windows": "Windows",
    "pair.deviceOs.linux": "Linux",
@@ -202,7 +251,7 @@ index 8c1c9364058d3f60004fdac2ac775c804ad95623..3e35f6c622b979be7a6cffb8e775c4dc
    "serverError.auth.sessionRevoked": "нет авторизации: срок этой сессии истёк или она отозвана; сопрягите это устройство заново",
    "serverError.auth.crossOrigin": "запрещено: межсайтовый запрос",
 diff --git a/src/locales/source-hashes.json b/src/locales/source-hashes.json
-index f371c547b3905ba709bc50d2f3a9e5c5b17e5e7c..eaa8ab58085b3b4b043e8b1bad1d63b93951efcf 100644
+index f371c547b3905ba709bc50d2f3a9e5c5b17e5e7c..cb678cc8af22c77936d4dd0ab004dfa66adddade 100644
 --- a/src/locales/source-hashes.json
 +++ b/src/locales/source-hashes.json
 @@ -4633,7 +4633,7 @@
@@ -241,7 +290,15 @@ index f371c547b3905ba709bc50d2f3a9e5c5b17e5e7c..eaa8ab58085b3b4b043e8b1bad1d63b9
        "serverError.auth.sessionExpired": "c9c973bccaf543bc62f43017089a126fed53dd4b0213b74a163978bcabd6d8ec",
        "serverError.auth.sessionRevoked": "83f80d99af85fe7a3e99318db2f9f755be8274f3ecf3195b037edebd2ed27d2f",
        "serverError.auth.crossOrigin": "7b41a7ba9ad913fb093364c866c0ebb33fbcd9786847cdfc26e3ed277ec48ac4",
-@@ -37064,7 +37064,7 @@
+@@ -36848,6 +36848,7 @@
+       "pair.noCode": "1b206510b50ba46a5ada2bb240bc4a8e0b24dfca793b7a3cc93d890c6332cc46",
+       "pair.noCode.app": "c973d0d9eda08da3f7a84de1c49c1b0627ed7ad17bd94482cf1c6ad211dd8bec",
+       "pair.noCode.reopen": "74d9970855122fbe9fc32603e6ea9c9a7afc3d15d1670c6aaac67e7270f45aeb",
++      "pair.noCode.admin": "4440296da64dc513a2a9348e81b482b5ea302262cfa85ed3f1546d191393bd86",
+       "pair.invitedByEmail": "9ca8c859198fcd02607a4bada9956c81ce6fe8e7aff293889902aeed0739710b",
+       "pair.notEncrypted": "1b0489066c525fad4839564422cb75bb8040352ee56feee3fc6cfd51c0913d9c",
+       "pairing.worksOnceUntil": "963fabc865d8e4dd0cb9c87096d78285f95dfb6b8bacc5b7c52e37a84f4919b1",
+@@ -37064,7 +37065,7 @@
        "newBot.warning.routine": "5ce46ee549c5fa82e25799d3f99bd6b13285dac2b6568bc00187bf2b42586241",
        "pair.browser.signInFailed": "eef267ded6bb4745bf4bae406f6813ce1e0bf3eedd5c94bb9a626495aa641c6f",
        "pair.serviceTrust": "fea037f391129e1df606c3948c1ba987b22f1830a9cb01d7744f99448d037e8b",
@@ -250,7 +307,15 @@ index f371c547b3905ba709bc50d2f3a9e5c5b17e5e7c..eaa8ab58085b3b4b043e8b1bad1d63b9
        "serverError.auth.sessionExpired": "c9c973bccaf543bc62f43017089a126fed53dd4b0213b74a163978bcabd6d8ec",
        "serverError.auth.sessionRevoked": "83f80d99af85fe7a3e99318db2f9f755be8274f3ecf3195b037edebd2ed27d2f",
        "serverError.auth.crossOrigin": "7b41a7ba9ad913fb093364c866c0ebb33fbcd9786847cdfc26e3ed277ec48ac4",
-@@ -54036,7 +54036,7 @@
+@@ -52527,6 +52528,7 @@
+       "pair.noCode": "1b206510b50ba46a5ada2bb240bc4a8e0b24dfca793b7a3cc93d890c6332cc46",
+       "pair.noCode.app": "c973d0d9eda08da3f7a84de1c49c1b0627ed7ad17bd94482cf1c6ad211dd8bec",
+       "pair.noCode.reopen": "74d9970855122fbe9fc32603e6ea9c9a7afc3d15d1670c6aaac67e7270f45aeb",
++      "pair.noCode.admin": "4440296da64dc513a2a9348e81b482b5ea302262cfa85ed3f1546d191393bd86",
+       "pair.invitedByEmail": "9ca8c859198fcd02607a4bada9956c81ce6fe8e7aff293889902aeed0739710b",
+       "pair.notEncrypted": "1b0489066c525fad4839564422cb75bb8040352ee56feee3fc6cfd51c0913d9c",
+       "pairing.worksOnceUntil": "963fabc865d8e4dd0cb9c87096d78285f95dfb6b8bacc5b7c52e37a84f4919b1",
+@@ -54036,7 +54038,7 @@
        "pair.deviceOs.mac": "8b3795aa25390811064d8e7276e56384b720d78e3ab2780e415c7dc9d4e9522b",
        "pair.deviceOs.windows": "d598026a9cbc60505f138ce53ac78088d582100c196d0f70c7e2538d4a8d7e10",
        "pair.deviceOs.linux": "4828e60247c1636f57b7446a314e7f599c12b53d40061cc851a1442004354fed",
@@ -259,7 +324,7 @@ index f371c547b3905ba709bc50d2f3a9e5c5b17e5e7c..eaa8ab58085b3b4b043e8b1bad1d63b9
        "serverError.auth.sessionExpired": "c9c973bccaf543bc62f43017089a126fed53dd4b0213b74a163978bcabd6d8ec",
        "serverError.auth.sessionRevoked": "83f80d99af85fe7a3e99318db2f9f755be8274f3ecf3195b037edebd2ed27d2f",
        "serverError.auth.crossOrigin": "7b41a7ba9ad913fb093364c866c0ebb33fbcd9786847cdfc26e3ed277ec48ac4",
-@@ -68612,7 +68612,7 @@
+@@ -68612,7 +68614,7 @@
        "pair.deviceOs.mac": "8b3795aa25390811064d8e7276e56384b720d78e3ab2780e415c7dc9d4e9522b",
        "pair.deviceOs.windows": "d598026a9cbc60505f138ce53ac78088d582100c196d0f70c7e2538d4a8d7e10",
        "pair.deviceOs.linux": "4828e60247c1636f57b7446a314e7f599c12b53d40061cc851a1442004354fed",
@@ -268,7 +333,7 @@ index f371c547b3905ba709bc50d2f3a9e5c5b17e5e7c..eaa8ab58085b3b4b043e8b1bad1d63b9
        "serverError.auth.sessionExpired": "c9c973bccaf543bc62f43017089a126fed53dd4b0213b74a163978bcabd6d8ec",
        "serverError.auth.sessionRevoked": "83f80d99af85fe7a3e99318db2f9f755be8274f3ecf3195b037edebd2ed27d2f",
        "serverError.auth.crossOrigin": "7b41a7ba9ad913fb093364c866c0ebb33fbcd9786847cdfc26e3ed277ec48ac4",
-@@ -81168,7 +81168,7 @@
+@@ -81168,7 +81170,7 @@
        "pair.deviceOs.mac": "8b3795aa25390811064d8e7276e56384b720d78e3ab2780e415c7dc9d4e9522b",
        "pair.deviceOs.windows": "d598026a9cbc60505f138ce53ac78088d582100c196d0f70c7e2538d4a8d7e10",
        "pair.deviceOs.linux": "4828e60247c1636f57b7446a314e7f599c12b53d40061cc851a1442004354fed",
@@ -277,7 +342,15 @@ index f371c547b3905ba709bc50d2f3a9e5c5b17e5e7c..eaa8ab58085b3b4b043e8b1bad1d63b9
        "serverError.auth.sessionExpired": "c9c973bccaf543bc62f43017089a126fed53dd4b0213b74a163978bcabd6d8ec",
        "serverError.auth.sessionRevoked": "83f80d99af85fe7a3e99318db2f9f755be8274f3ecf3195b037edebd2ed27d2f",
        "serverError.auth.crossOrigin": "7b41a7ba9ad913fb093364c866c0ebb33fbcd9786847cdfc26e3ed277ec48ac4",
-@@ -90725,7 +90725,7 @@
+@@ -83827,6 +83829,7 @@
+       "pair.deviceOnOs": "84d4aac6be0f8388d7aa20d0fe19d534be998fe04477f904bb1211905f6f9b12",
+       "pair.noCode.app": "c973d0d9eda08da3f7a84de1c49c1b0627ed7ad17bd94482cf1c6ad211dd8bec",
+       "pair.noCode.reopen": "74d9970855122fbe9fc32603e6ea9c9a7afc3d15d1670c6aaac67e7270f45aeb",
++      "pair.noCode.admin": "4440296da64dc513a2a9348e81b482b5ea302262cfa85ed3f1546d191393bd86",
+       "serverError.sideQuestion.noText": "38db26b4e386789bd698a6eba28d62783f3f746ce42fbb9509a193db5bb70843",
+       "serverError.sideQuestion.unavailable": "aebd99782bed96dc4123619eb4ef651e2122725dfadb6dc910176af0ecca6bc7",
+       "serverError.sideQuestion.failed": "e90ba159ec565e66bd572f7369d57e2ac69ec35d6ee8f13d908cfbe743582dbe",
+@@ -90725,7 +90728,7 @@
        "pair.deviceOs.mac": "8b3795aa25390811064d8e7276e56384b720d78e3ab2780e415c7dc9d4e9522b",
        "pair.deviceOs.windows": "d598026a9cbc60505f138ce53ac78088d582100c196d0f70c7e2538d4a8d7e10",
        "pair.deviceOs.linux": "4828e60247c1636f57b7446a314e7f599c12b53d40061cc851a1442004354fed",
@@ -286,7 +359,7 @@ index f371c547b3905ba709bc50d2f3a9e5c5b17e5e7c..eaa8ab58085b3b4b043e8b1bad1d63b9
        "serverError.auth.sessionExpired": "c9c973bccaf543bc62f43017089a126fed53dd4b0213b74a163978bcabd6d8ec",
        "serverError.auth.sessionRevoked": "83f80d99af85fe7a3e99318db2f9f755be8274f3ecf3195b037edebd2ed27d2f",
        "serverError.auth.crossOrigin": "7b41a7ba9ad913fb093364c866c0ebb33fbcd9786847cdfc26e3ed277ec48ac4",
-@@ -98952,7 +98952,7 @@
+@@ -98952,7 +98955,7 @@
        "pair.deviceOs.mac": "8b3795aa25390811064d8e7276e56384b720d78e3ab2780e415c7dc9d4e9522b",
        "pair.deviceOs.windows": "d598026a9cbc60505f138ce53ac78088d582100c196d0f70c7e2538d4a8d7e10",
        "pair.deviceOs.linux": "4828e60247c1636f57b7446a314e7f599c12b53d40061cc851a1442004354fed",
@@ -295,7 +368,7 @@ index f371c547b3905ba709bc50d2f3a9e5c5b17e5e7c..eaa8ab58085b3b4b043e8b1bad1d63b9
        "serverError.auth.sessionExpired": "c9c973bccaf543bc62f43017089a126fed53dd4b0213b74a163978bcabd6d8ec",
        "serverError.auth.sessionRevoked": "83f80d99af85fe7a3e99318db2f9f755be8274f3ecf3195b037edebd2ed27d2f",
        "serverError.auth.crossOrigin": "7b41a7ba9ad913fb093364c866c0ebb33fbcd9786847cdfc26e3ed277ec48ac4",
-@@ -106891,7 +106891,7 @@
+@@ -106891,7 +106894,7 @@
        "pair.deviceOs.mac": "8b3795aa25390811064d8e7276e56384b720d78e3ab2780e415c7dc9d4e9522b",
        "pair.deviceOs.windows": "d598026a9cbc60505f138ce53ac78088d582100c196d0f70c7e2538d4a8d7e10",
        "pair.deviceOs.linux": "4828e60247c1636f57b7446a314e7f599c12b53d40061cc851a1442004354fed",
@@ -304,7 +377,15 @@ index f371c547b3905ba709bc50d2f3a9e5c5b17e5e7c..eaa8ab58085b3b4b043e8b1bad1d63b9
        "serverError.auth.sessionExpired": "c9c973bccaf543bc62f43017089a126fed53dd4b0213b74a163978bcabd6d8ec",
        "serverError.auth.sessionRevoked": "83f80d99af85fe7a3e99318db2f9f755be8274f3ecf3195b037edebd2ed27d2f",
        "serverError.auth.crossOrigin": "7b41a7ba9ad913fb093364c866c0ebb33fbcd9786847cdfc26e3ed277ec48ac4",
-@@ -122699,7 +122699,7 @@
+@@ -112289,6 +112292,7 @@
+       "pair.continue": "31fbef162594de01bab0cd525c51f74de7bcb15063029fa1a54b2cf5944c80d8",
+       "pair.noCode.app": "c973d0d9eda08da3f7a84de1c49c1b0627ed7ad17bd94482cf1c6ad211dd8bec",
+       "pair.noCode.reopen": "74d9970855122fbe9fc32603e6ea9c9a7afc3d15d1670c6aaac67e7270f45aeb",
++      "pair.noCode.admin": "4440296da64dc513a2a9348e81b482b5ea302262cfa85ed3f1546d191393bd86",
+       "readyBots.bot.assistant.title": "018926ef5408cb381a354a1646d1795c8c8b21ce1f7964970b686e234159e2cd",
+       "readyBots.bot.assistant.description": "6e21f308a2d4a47f3d0ffd6ef325f8618e9be45927b05306a81f2087d1863b74",
+       "readyBots.bot.assistant.try": "e4fef76c2dadff26e793467362debc1b083d88683f97e1a54b6f03fd46def0ec",
+@@ -122699,7 +122703,7 @@
        "pair.deviceOs.mac": "8b3795aa25390811064d8e7276e56384b720d78e3ab2780e415c7dc9d4e9522b",
        "pair.deviceOs.windows": "d598026a9cbc60505f138ce53ac78088d582100c196d0f70c7e2538d4a8d7e10",
        "pair.deviceOs.linux": "4828e60247c1636f57b7446a314e7f599c12b53d40061cc851a1442004354fed",
@@ -313,7 +394,7 @@ index f371c547b3905ba709bc50d2f3a9e5c5b17e5e7c..eaa8ab58085b3b4b043e8b1bad1d63b9
        "serverError.auth.sessionExpired": "c9c973bccaf543bc62f43017089a126fed53dd4b0213b74a163978bcabd6d8ec",
        "serverError.auth.sessionRevoked": "83f80d99af85fe7a3e99318db2f9f755be8274f3ecf3195b037edebd2ed27d2f",
        "serverError.auth.crossOrigin": "7b41a7ba9ad913fb093364c866c0ebb33fbcd9786847cdfc26e3ed277ec48ac4",
-@@ -131839,7 +131839,7 @@
+@@ -131839,7 +131843,7 @@
        "pair.deviceOs.mac": "8b3795aa25390811064d8e7276e56384b720d78e3ab2780e415c7dc9d4e9522b",
        "pair.deviceOs.windows": "d598026a9cbc60505f138ce53ac78088d582100c196d0f70c7e2538d4a8d7e10",
        "pair.deviceOs.linux": "4828e60247c1636f57b7446a314e7f599c12b53d40061cc851a1442004354fed",
@@ -322,16 +403,17 @@ index f371c547b3905ba709bc50d2f3a9e5c5b17e5e7c..eaa8ab58085b3b4b043e8b1bad1d63b9
        "serverError.auth.sessionExpired": "c9c973bccaf543bc62f43017089a126fed53dd4b0213b74a163978bcabd6d8ec",
        "serverError.auth.sessionRevoked": "83f80d99af85fe7a3e99318db2f9f755be8274f3ecf3195b037edebd2ed27d2f",
        "serverError.auth.crossOrigin": "7b41a7ba9ad913fb093364c866c0ebb33fbcd9786847cdfc26e3ed277ec48ac4",
-@@ -145879,7 +145879,7 @@
+@@ -145879,7 +145883,8 @@
        "pair.deviceOs.linux": "4828e60247c1636f57b7446a314e7f599c12b53d40061cc851a1442004354fed",
        "pair.noCode.app": "c973d0d9eda08da3f7a84de1c49c1b0627ed7ad17bd94482cf1c6ad211dd8bec",
        "pair.noCode.reopen": "74d9970855122fbe9fc32603e6ea9c9a7afc3d15d1670c6aaac67e7270f45aeb",
 -      "serverError.auth.browserNotSignedIn": "8957b77af98f1d0c01fb028f4f2f137bdcb06419b848df7adb72414d2dc6f32e",
++      "pair.noCode.admin": "4440296da64dc513a2a9348e81b482b5ea302262cfa85ed3f1546d191393bd86",
 +      "serverError.auth.browserNotSignedIn": "9479701351c734e7a65398b23be1b64e4970621a0b8d6a4138f607954c1b8a8c",
        "serverError.auth.sessionExpired": "c9c973bccaf543bc62f43017089a126fed53dd4b0213b74a163978bcabd6d8ec",
        "serverError.auth.sessionRevoked": "83f80d99af85fe7a3e99318db2f9f755be8274f3ecf3195b037edebd2ed27d2f",
        "serverError.auth.crossOrigin": "7b41a7ba9ad913fb093364c866c0ebb33fbcd9786847cdfc26e3ed277ec48ac4",
-@@ -155852,7 +155852,7 @@
+@@ -155852,7 +155857,7 @@
        "pair.deviceOs.mac": "8b3795aa25390811064d8e7276e56384b720d78e3ab2780e415c7dc9d4e9522b",
        "pair.deviceOs.windows": "d598026a9cbc60505f138ce53ac78088d582100c196d0f70c7e2538d4a8d7e10",
        "pair.deviceOs.linux": "4828e60247c1636f57b7446a314e7f599c12b53d40061cc851a1442004354fed",
@@ -340,7 +422,23 @@ index f371c547b3905ba709bc50d2f3a9e5c5b17e5e7c..eaa8ab58085b3b4b043e8b1bad1d63b9
        "serverError.auth.sessionExpired": "c9c973bccaf543bc62f43017089a126fed53dd4b0213b74a163978bcabd6d8ec",
        "serverError.auth.sessionRevoked": "83f80d99af85fe7a3e99318db2f9f755be8274f3ecf3195b037edebd2ed27d2f",
        "serverError.auth.crossOrigin": "7b41a7ba9ad913fb093364c866c0ebb33fbcd9786847cdfc26e3ed277ec48ac4",
-@@ -191201,7 +191201,7 @@
+@@ -160173,6 +160178,7 @@
+       "pair.continue": "31fbef162594de01bab0cd525c51f74de7bcb15063029fa1a54b2cf5944c80d8",
+       "pair.noCode.app": "c973d0d9eda08da3f7a84de1c49c1b0627ed7ad17bd94482cf1c6ad211dd8bec",
+       "pair.noCode.reopen": "74d9970855122fbe9fc32603e6ea9c9a7afc3d15d1670c6aaac67e7270f45aeb",
++      "pair.noCode.admin": "4440296da64dc513a2a9348e81b482b5ea302262cfa85ed3f1546d191393bd86",
+       "readyBots.bot.assistant.title": "018926ef5408cb381a354a1646d1795c8c8b21ce1f7964970b686e234159e2cd",
+       "readyBots.bot.assistant.description": "6e21f308a2d4a47f3d0ffd6ef325f8618e9be45927b05306a81f2087d1863b74",
+       "readyBots.bot.assistant.try": "e4fef76c2dadff26e793467362debc1b083d88683f97e1a54b6f03fd46def0ec",
+@@ -190985,6 +190991,7 @@
+       "pair.noCode": "1b206510b50ba46a5ada2bb240bc4a8e0b24dfca793b7a3cc93d890c6332cc46",
+       "pair.noCode.app": "c973d0d9eda08da3f7a84de1c49c1b0627ed7ad17bd94482cf1c6ad211dd8bec",
+       "pair.noCode.reopen": "74d9970855122fbe9fc32603e6ea9c9a7afc3d15d1670c6aaac67e7270f45aeb",
++      "pair.noCode.admin": "4440296da64dc513a2a9348e81b482b5ea302262cfa85ed3f1546d191393bd86",
+       "pair.invitedByEmail": "9ca8c859198fcd02607a4bada9956c81ce6fe8e7aff293889902aeed0739710b",
+       "pair.notEncrypted": "1b0489066c525fad4839564422cb75bb8040352ee56feee3fc6cfd51c0913d9c",
+       "pairing.worksOnceUntil": "963fabc865d8e4dd0cb9c87096d78285f95dfb6b8bacc5b7c52e37a84f4919b1",
+@@ -191201,7 +191208,7 @@
        "newBot.warning.routine": "5ce46ee549c5fa82e25799d3f99bd6b13285dac2b6568bc00187bf2b42586241",
        "pair.browser.signInFailed": "eef267ded6bb4745bf4bae406f6813ce1e0bf3eedd5c94bb9a626495aa641c6f",
        "pair.serviceTrust": "fea037f391129e1df606c3948c1ba987b22f1830a9cb01d7744f99448d037e8b",
@@ -349,7 +447,15 @@ index f371c547b3905ba709bc50d2f3a9e5c5b17e5e7c..eaa8ab58085b3b4b043e8b1bad1d63b9
        "serverError.auth.sessionExpired": "c9c973bccaf543bc62f43017089a126fed53dd4b0213b74a163978bcabd6d8ec",
        "serverError.auth.sessionRevoked": "83f80d99af85fe7a3e99318db2f9f755be8274f3ecf3195b037edebd2ed27d2f",
        "serverError.auth.crossOrigin": "7b41a7ba9ad913fb093364c866c0ebb33fbcd9786847cdfc26e3ed277ec48ac4",
-@@ -207267,7 +207267,7 @@
+@@ -207046,6 +207053,7 @@
+       "pair.noCode": "1b206510b50ba46a5ada2bb240bc4a8e0b24dfca793b7a3cc93d890c6332cc46",
+       "pair.noCode.app": "c973d0d9eda08da3f7a84de1c49c1b0627ed7ad17bd94482cf1c6ad211dd8bec",
+       "pair.noCode.reopen": "74d9970855122fbe9fc32603e6ea9c9a7afc3d15d1670c6aaac67e7270f45aeb",
++      "pair.noCode.admin": "4440296da64dc513a2a9348e81b482b5ea302262cfa85ed3f1546d191393bd86",
+       "pair.invitedByEmail": "9ca8c859198fcd02607a4bada9956c81ce6fe8e7aff293889902aeed0739710b",
+       "pair.notEncrypted": "1b0489066c525fad4839564422cb75bb8040352ee56feee3fc6cfd51c0913d9c",
+       "pairing.worksOnceUntil": "963fabc865d8e4dd0cb9c87096d78285f95dfb6b8bacc5b7c52e37a84f4919b1",
+@@ -207267,7 +207275,7 @@
        "newBot.warning.routine": "5ce46ee549c5fa82e25799d3f99bd6b13285dac2b6568bc00187bf2b42586241",
        "pair.browser.signInFailed": "eef267ded6bb4745bf4bae406f6813ce1e0bf3eedd5c94bb9a626495aa641c6f",
        "pair.serviceTrust": "fea037f391129e1df606c3948c1ba987b22f1830a9cb01d7744f99448d037e8b",
@@ -358,7 +464,15 @@ index f371c547b3905ba709bc50d2f3a9e5c5b17e5e7c..eaa8ab58085b3b4b043e8b1bad1d63b9
        "serverError.auth.sessionExpired": "c9c973bccaf543bc62f43017089a126fed53dd4b0213b74a163978bcabd6d8ec",
        "serverError.auth.sessionRevoked": "83f80d99af85fe7a3e99318db2f9f755be8274f3ecf3195b037edebd2ed27d2f",
        "serverError.auth.roleChanged": "bcd41378c11dae363753dbdd7c1772fea054bf06f515b20d835668a642f7a936",
-@@ -222355,7 +222355,7 @@
+@@ -222134,6 +222142,7 @@
+       "pair.noCode": "1b206510b50ba46a5ada2bb240bc4a8e0b24dfca793b7a3cc93d890c6332cc46",
+       "pair.noCode.app": "c973d0d9eda08da3f7a84de1c49c1b0627ed7ad17bd94482cf1c6ad211dd8bec",
+       "pair.noCode.reopen": "74d9970855122fbe9fc32603e6ea9c9a7afc3d15d1670c6aaac67e7270f45aeb",
++      "pair.noCode.admin": "4440296da64dc513a2a9348e81b482b5ea302262cfa85ed3f1546d191393bd86",
+       "pair.invitedByEmail": "9ca8c859198fcd02607a4bada9956c81ce6fe8e7aff293889902aeed0739710b",
+       "pair.notEncrypted": "1b0489066c525fad4839564422cb75bb8040352ee56feee3fc6cfd51c0913d9c",
+       "pairing.worksOnceUntil": "963fabc865d8e4dd0cb9c87096d78285f95dfb6b8bacc5b7c52e37a84f4919b1",
+@@ -222355,7 +222364,7 @@
        "newBot.warning.routine": "5ce46ee549c5fa82e25799d3f99bd6b13285dac2b6568bc00187bf2b42586241",
        "pair.browser.signInFailed": "eef267ded6bb4745bf4bae406f6813ce1e0bf3eedd5c94bb9a626495aa641c6f",
        "pair.serviceTrust": "fea037f391129e1df606c3948c1ba987b22f1830a9cb01d7744f99448d037e8b",
@@ -368,10 +482,18 @@ index f371c547b3905ba709bc50d2f3a9e5c5b17e5e7c..eaa8ab58085b3b4b043e8b1bad1d63b9
        "serverError.auth.sessionRevoked": "83f80d99af85fe7a3e99318db2f9f755be8274f3ecf3195b037edebd2ed27d2f",
        "serverError.auth.roleChanged": "bcd41378c11dae363753dbdd7c1772fea054bf06f515b20d835668a642f7a936",
 diff --git a/src/locales/tr.json b/src/locales/tr.json
-index bfe3973723eeff566ef202b746e586a99d5f3334..25a540e1406fb8217c8fcfb92d016168055e3a7d 100644
+index bfe3973723eeff566ef202b746e586a99d5f3334..4462bfc01c379161c9d33ddaca1116eb6d2ba920 100644
 --- a/src/locales/tr.json
 +++ b/src/locales/tr.json
-@@ -13686,7 +13686,7 @@
+@@ -9053,6 +9053,7 @@
+   "pair.noCode": "Kod yok mu? Sunucuda şunu çalıştırın",
+   "pair.noCode.app": "Kod yok mu? Bu bilgisayarda {app}'yi açın ve Ayarlar → Cihazlar'da bir tane oluşturun.",
+   "pair.noCode.reopen": "Uygulama hâlâ kod istiyorsa {app} uygulamasından çıkıp yeniden açın.",
++  "pair.noCode.admin": "Kod yok mu? Oturum açmış bir cihazda Ayarlar → Cihazlar'da bir tane oluşturun ya da bu sunucuyu yöneten kişiden isteyin.",
+   "pair.invitedByEmail": "E-postayla mı davet edildiniz?",
+   "pair.notEncrypted": "Bu bağlantı şifreli değil.",
+   "pairing.worksOnceUntil": "Bir kez çalışır, {time} saatine kadar",
+@@ -13686,7 +13687,7 @@
    "pair.code": "Eşleştirme kodu",
    "pair.connecting": "Bağlanıyor…",
    "pair.connect": "Bağlan",
