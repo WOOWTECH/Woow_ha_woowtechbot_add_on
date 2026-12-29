@@ -1,20 +1,20 @@
-name: HAOS real test, 0.1.9 managed MCP edge cases (test branch only)
-# Test branch only (test/haos-real-0.1.9-mcp-edge-20261228), never merged, nothing pushed or published. The harness of
+name: HAOS real test, released 0.1.8 (GHCR) -> 0.1.9 candidate (test branch only)
+# Test branch only (test/haos-real-0.1.9-from-release-20261229), never merged, nothing pushed or published. The harness of
 # test/haos-real-20261228 on the official Home Assistant OS generic-x86-64 18.4 image (sha256 checked) in QEMU/KVM on a
-# GitHub runner, for the 0.1.9 candidate of PR #62 (head 009d2e1):
-#   build-amd64   builds the amd64 candidate from 009d2e1 (the same steps as amd64-image.yml; never pushed)
+# GitHub runner, for the 0.1.9 candidate of PR #63 (head be50879, includes PR #62):
+#   build-amd64   builds the amd64 candidate from be50879 (the same steps as amd64-image.yml; never pushed)
 #   edge          fresh install, first start (no restart, "startup does not wait"); the protected Apporo Odoo connection
 #                 turned on with a made-up private path (the guest rejects every outside HTTPS connection of the add-on
 #                 network first, so no real service is reached): added and enabled, record cleared; the owner turns it
 #                 off, restart: stays off; the state a timed-out enable leaves (off + in the record), restart: enabled;
 #                 connection off again: startup does not wait, entry removed
-#   upgrade       the 0.1.8 candidate (PR #61 head e94a8a8, image of run OLD_RUN) installed, connection on, data written,
+#   upgrade       the RELEASED 0.1.8 (ghcr.io/woowtech/amd64-woowtechbot@sha256:b3e143fa…, main 6514d5a) installed, connection on, data written,
 #                 then the Supervisor update to the 0.1.9 candidate (placed as version 0.1.9 so the Supervisor offers it)
 # Every start must succeed on the first try and the add-on must still be running 75 s after it answered its health check.
 on:
   push:
     branches:
-      - 'test/haos-real-0.1.9-mcp-edge-20261228'
+      - 'test/haos-real-0.1.9-from-release-20261229'
   workflow_dispatch:
 concurrency:
   group: haos-real-019-${{ github.sha }}
@@ -23,15 +23,16 @@ permissions:
   contents: read
   actions: read
 env:
-  SOURCE_COMMIT: 009d2e149dacc823f71df49cb6b4b2337a716d93
-  OLD_SOURCE_COMMIT: e94a8a85259f678aa0cd1aaf76dd90e3ed8c1876
+  SOURCE_COMMIT: be5087921f2079edbc4e3e6961a2b745d55df744
+  OLD_SOURCE_COMMIT: 6514d5a31324ba5f87659c812f8d28870f2d8980
+  OLD_GHCR: ghcr.io/woowtech/amd64-woowtechbot@sha256:b3e143fa22d76d5b6e2e3713679a06c1cc962a615290f7811ab84a77124a5ea2
   OLD_RUN: '52191515851'
   CANDIDATE_RUN: '52232056741'
   VERSION: '0.1.8'
   CORE_VERSION: '0.1.219'
 jobs:
   build-amd64:
-    name: build amd64 candidate (009d2e1)
+    name: build amd64 candidate (be50879)
     if: ${{ !contains(github.event.head_commit.message, '[reuse-build]') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 120
@@ -137,23 +138,17 @@ jobs:
         run: bash scripts/haos-real/vm.sh fetch && mkdir -p "$OUT" && cp /mnt/haos/image.json "$OUT/haos-image.json"
       - name: Start HAOS
         run: bash scripts/haos-real/vm.sh start && cp /mnt/haos/accel "$OUT/accelerator.txt"
-      - name: Take the 0.1.8 candidate (e94a8a8) of run ${{ env.OLD_RUN }}
+      - name: Pull the released 0.1.8 from GHCR (by digest)
         if: matrix.flow == 'upgrade'
-        env:
-          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          sudo mkdir -p /mnt/image-old && sudo chown "$(id -u)" /mnt/image-old
-          gh run download "$OLD_RUN" -R "$GITHUB_REPOSITORY" -n haos-amd64-candidate -D /mnt/image-old
-          cd /mnt/image-old
-          sha256sum -c full-image.tar.gz.sha256
-          gunzip -c full-image.tar.gz | docker load
-          rm -f full-image.tar.gz
-          test "$(docker image inspect -f '{{.Id}}' woowtechbot-candidate:0.1.8)" = "$(cat full-image.id)"
-          docker tag woowtechbot-candidate:0.1.8 "$OLD_IMAGE"
-          docker rmi woowtechbot-candidate:0.1.8 >/dev/null
-          docker image inspect -f '{{json .Config.Labels}}' "$OLD_IMAGE" | jq '{version: ."org.opencontainers.image.version", core: ."io.woowtech.core.version", revision: ."org.opencontainers.image.revision"}' | tee "$OUT/old-image-labels.json"
-          echo "run $OLD_RUN artifact haos-amd64-candidate, image id $(cat full-image.id)" | tee "$OUT/old-image-source.txt"
+          docker pull "$OLD_GHCR"
+          docker tag "$OLD_GHCR" "$OLD_IMAGE"
+          docker image inspect -f '{{json .Config.Labels}}' "$OLD_IMAGE" | jq '{version: ."io.hass.version", core: ."io.woowtech.core.version", revision: ."org.opencontainers.image.revision"}' | tee "$OUT/old-labels.json"
+          test "$(jq -r .version "$OUT/old-labels.json")" = 0.1.8
+          test "$(jq -r .core "$OUT/old-labels.json")" = 0.1.219
+          case "$(jq -r .revision "$OUT/old-labels.json")" in 6514d5a*) ;; *) echo "revision is not main 6514d5a"; exit 1;; esac
+          echo "released $OLD_GHCR, image id $(docker image inspect -f '{{.Id}}' "$OLD_IMAGE")" | tee "$OUT/old-image-source.txt"
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         if: ${{ needs.build-amd64.result == 'success' }}
         with:
@@ -208,7 +203,7 @@ jobs:
         if: matrix.flow == 'edge' && always()
         timeout-minutes: 15
         run: bash scripts/haos-real/steps.sh mcp-off
-      - name: 4a. Install the 0.1.8 candidate (e94a8a8), connection on, write data
+      - name: 4a. Install the released 0.1.8 (6514d5a), connection on, write data
         if: matrix.flow == 'upgrade'
         timeout-minutes: 40
         run: bash scripts/haos-real/steps.sh install-018

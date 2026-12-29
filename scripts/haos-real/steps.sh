@@ -309,7 +309,7 @@ case $step in
     exit $edge_status
     ;;
 
-  install-018)   # 4. upgrade path: the 0.1.8 candidate (PR #61 head e94a8a8) installed, connection on, data written
+  install-018)   # 4. upgrade path: the released 0.1.8 (main 6514d5a) installed, connection on, data written
     git -C "$REPO" fetch -q --depth 1 origin "$OLD_SOURCE_COMMIT"
     old=$(mktemp -d)
     git -C "$REPO" archive "$OLD_SOURCE_COMMIT" config.yaml icon.png logo.png DOCS.md README.md CHANGELOG.md translations | tar -x -C "$old"
