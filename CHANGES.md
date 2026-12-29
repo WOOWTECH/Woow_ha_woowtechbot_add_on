@@ -11,8 +11,11 @@ commit b832de78c43c8d76e92d6f50fb1a8d33be364480.
   signature before anything is read from it. Each customer has a conversation of their own, handled like a Bot API
   call: the bot answers from its instructions and memory, without tools, and reads no other conversation. Only
   one-to-one text is answered. An answer that takes longer than LINE's reply token lasts asks the customer to write
-  again, or is sent as a push message where the owner switches that on. The Channel secret is sealed at rest and is
-  left out of woowtechbot's own workspace backups. Shared patch 0039-line-channel.patch; OpenMausBot itself has no
+  again, or is sent as a push message where the owner switches that on, up to a monthly limit shown on the card (200
+  to begin with) and 20 a day for one customer. An account whose webhook already points at another service is left
+  alone until the owner presses "Use this bot instead", and disconnecting can give the webhook back. The Channel
+  secret is sealed at rest and is left out of woowtechbot's own workspace backups; a Home Assistant backup is the
+  whole of /data, sealed file and key together, so it does hold the secret. Shared patch 0039-line-channel.patch; OpenMausBot itself has no
   LINE channel. The core is still OpenMausBot 0.1.219 and the data format is unchanged.
 - 0.1.9: two edge cases of the protected Odoo MCP sync. With no protected Odoo connection
   turned on, a clean-up of an entry left from an earlier setting that times out or is refused (or finds a server of
