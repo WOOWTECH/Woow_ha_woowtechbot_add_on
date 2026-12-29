@@ -2,7 +2,7 @@
 """Test branch only (test/haos-final-image-20261228): the expected values of the final image test.
 
 Usage: expect.py IMAGE_TAG [OVERRIDES_JSON] > expect.json
-The defaults are the 0.1.8 release claims (CHANGELOG.md 0.1.8 / the release notes). OVERRIDES_JSON replaces any of them;
+The defaults are the 0.1.10 release claims (CHANGELOG.md 0.1.10 / the release notes; 0.1.8 and 0.1.9 claims still hold). OVERRIDES_JSON replaces any of them;
 a value of null means "record what the image shows, do not assert it" (for example the 0.1.7 image, which predates
 the About edition line and the storage choices). Unknown keys are refused so a typo cannot silently skip a check.
 """
@@ -36,6 +36,10 @@ expect = {
     'data_format_unchanged_on_update': True,
     # the in-add-on tool list and document_read smokes of the HAOS harness
     'tools_smoke': True,
+    # 0.1.10 LINE channel without a LINE account: POST /hooks/line/<unknown address> (no signature) through the add-on's
+    # 8080 edge answers 404 "Unknown LINE channel", GET answers 405, and the server and app bundles carry the LINE door
+    # and the card's strings (scripts/haos-final/line-door.mjs)
+    'line_channel': True,
 }
 unknown = sorted(set(overrides) - set(expect))
 if unknown:

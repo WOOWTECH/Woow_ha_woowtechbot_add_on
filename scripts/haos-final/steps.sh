@@ -161,6 +161,15 @@ case $step in
     exit $status
     ;;
 
+  line)   # 0.1.10 LINE channel, no LINE account: the webhook door through the add-on edge, and the card strings
+    [ "$(expect line_channel)" = null ] && rec=1 || rec=0
+    status=0
+    in_addon "$APP_ENV" "$FINAL/line-door.mjs" > "$OUT/line-door.json" || status=1
+    cat "$OUT/line-door.json"
+    [ "$rec" = 1 ] && exit 0
+    exit $status
+    ;;
+
   install-old)   # update flow: FROM_TAG from GHCR with the add-on files of FROM_REF, and data written
     src=$(source_dir "$FROM_REF" "$FROM_TAG")
     place_addon "$src" "ghcr.io/woowtech/{arch}-woowtechbot"

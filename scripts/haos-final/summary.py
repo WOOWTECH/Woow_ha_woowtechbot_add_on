@@ -58,6 +58,8 @@ if flow == 'fresh':
     tools = load('tool-list.json')
     claim('tools_smoke', {'tool_list': (tools or {}).get('result')},
           None if not expect.get('tools_smoke') else bool(tools and tools.get('result') == 'PASS'))
+    line = load('line-door.json')
+    claim('line_channel', line, None if expect.get('line_channel') is None else bool(line and line.get('result') == 'PASS'))
     claim('ingress_all_checks', {'result': ingress.get('result'), 'check_errors': ingress.get('check_errors')}, ingress.get('result') == 'PASS')
 elif flow == 'upgrade':
     up = load('upgrade.json') or {}

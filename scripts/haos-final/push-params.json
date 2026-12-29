@@ -8,5 +8,6 @@
  "from_ref": "",
  "expected_digest": "",
  "expect": {"core_version": "0.1.207", "about_line": null, "product_links": false, "account_page_name": null, "account_page_without_mausbot_title": null,
-            "storage_options": null, "storage_default_bytes": null, "no_wait_line": false}
+            "storage_options": null, "storage_default_bytes": null, "no_wait_line": false,
+            "line_channel": null}
 }

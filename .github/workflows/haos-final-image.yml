@@ -6,10 +6,12 @@ name: HAOS final image test (test branch only)
 #   fresh    install from the add-on files of source_ref; version; /api/health core version; image digest from GHCR;
 #            first start succeeds and does not restart; no data format notice; real Ingress pairing; fake-model turns
 #            with generate_file and document_read; About's first line and links; 新功能 / 傳送意見回饋; the account
-#            page; Settings -> 資料 -> 儲存空間; the tool list and document_read smokes inside the add-on
+#            page; Settings -> 資料 -> 儲存空間; the tool list and document_read smokes inside the add-on; the LINE
+#            webhook door (0.1.10: an unknown address answers 404, GET answers 405, through the add-on's own edge) and
+#            the LINE card strings in the bundle (no LINE account needed)
 #   upgrade  from_tag from GHCR with data written, then the Supervisor update to image_tag: data kept, data-format.json
 #            unchanged, no data format notice, first start after the update holds
-# Expected values: scripts/haos-final/expect.py (0.1.8 defaults), replaced by the expect input (null = record only).
+# Expected values: scripts/haos-final/expect.py (0.1.10 defaults), replaced by the expect input (null = record only).
 # A push runs scripts/haos-final/push-params.json (the public 0.1.7, to prove the harness).
 on:
   push:
@@ -18,7 +20,7 @@ on:
   workflow_dispatch:
     inputs:
       image_tag:
-        description: 'GHCR tag the Supervisor pulls, for example 0.1.8'
+        description: 'GHCR tag the Supervisor pulls, for example 0.1.10'
         required: true
       arch:
         description: 'amd64 or aarch64'
@@ -33,7 +35,7 @@ on:
         default: 'fresh,upgrade'
       from_tag:
         description: 'Version the upgrade flow starts from (GHCR tag)'
-        default: '0.1.7'
+        default: '0.1.9'
       from_ref:
         description: 'Tag or commit with the add-on files of from_tag (default v<from_tag>)'
         default: ''
@@ -214,6 +216,10 @@ jobs:
         if: matrix.flow == 'fresh' && always()
         timeout-minutes: 30
         run: bash scripts/haos-final/steps.sh tools
+      - name: LINE webhook door and card strings inside the installed add-on (no LINE account)
+        if: matrix.flow == 'fresh' && always()
+        timeout-minutes: 15
+        run: bash scripts/haos-final/steps.sh line
       - name: Verdict per release claim
         if: always()
         run: python3 -I scripts/haos-final/summary.py "$OUT" "${{ matrix.flow }}" | tee "$OUT/summary.json"
