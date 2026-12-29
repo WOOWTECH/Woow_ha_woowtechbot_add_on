@@ -1,0 +1,649 @@
+diff --git a/server/user-errors.ts b/server/user-errors.ts
+index d280bcc8c93602cc52d04b997958f693991ce7fb..ed6cb108b870bff8bd98513d449cf63cf1938834 100644
+--- a/server/user-errors.ts
++++ b/server/user-errors.ts
+@@ -5,7 +5,7 @@ import { formatServerText, type ServerErrorBody, type ServerTextParams } from ".
+ /** The client translates by key and falls back to this English, which the server keeps sending for older clients. */
+ export const USER_ERROR = {
+   "serverError.auth.browserNotSignedIn":
+-    "unauthorized: this browser is not signed in. Open the sign-in link that openmausbot serve or openmausbot pair prints on this computer, or pair it with a code from Settings → Devices",
++    "unauthorized: this browser is not signed in yet. Sign in with the email address you were invited with, or with a pairing code made in Settings → Devices on a device that is already signed in. No access yet? Ask whoever runs this server",
+   "serverError.auth.sessionExpired": "unauthorized: this session has expired or was revoked; pair this device again",
+   "serverError.auth.sessionRevoked": "unauthorized: this session has expired or was revoked",
+   "serverError.auth.roleChanged": "unauthorized: your role in this team changed; pair this device again",
+diff --git a/src/locales/ar.json b/src/locales/ar.json
+index cd72fa16151e2c0525a177524c2108e65262b2ef..ebc1424b28d70a66791ffbe806d1d2ffc7b0a402 100644
+--- a/src/locales/ar.json
++++ b/src/locales/ar.json
+@@ -10790,6 +10790,7 @@
+   "pair.noCode": "ليس لديك رمز؟ شغّل على الخادم",
+   "pair.noCode.app": "ليس لديك رمز؟ افتح {app} على ذلك الكمبيوتر وأنشئ رمزًا من الإعدادات → الأجهزة.",
+   "pair.noCode.reopen": "لا يزال يطلب رمزًا؟ أغلق {app} وافتحه مجددًا.",
++  "pair.noCode.admin": "ليس لديك رمز؟ أنشئ رمزًا من الإعدادات → الأجهزة على جهاز مسجّل الدخول بالفعل، أو اطلبه ممن يدير هذا الخادم.",
+   "pair.invitedByEmail": "هل تلقيت دعوة بالبريد الإلكتروني؟",
+   "pair.notEncrypted": "هذا الاتصال غير مشفّر.",
+   "pairing.worksOnceUntil": "يعمل مرة واحدة حتى {time}",
+@@ -11023,7 +11024,7 @@
+   "newBot.notShared": "أُنشئ {name}، لكنه لم يُشارك بعد. افتح «مشاركة» للمحاولة مجددًا.",
+   "pair.browser.signInFailed": "انتهت صلاحية رابط تسجيل الدخول هذا أو سبق استخدامه. في سحابتي، اختر «الاستخدام في متصفحك» مرة أخرى.",
+   "pair.serviceTrust": "لا يعتبر هذا الخادم هذا الحاسوب مالكًا له. سجّل الدخول أو أقرن هذا المتصفح للمتابعة.",
+-  "serverError.auth.browserNotSignedIn": "غير مصرّح: هذا المتصفح غير مسجّل الدخول. افتح رابط تسجيل الدخول الذي يطبعه openmausbot serve أو openmausbot pair على هذا الحاسوب، أو أقرنه برمز من الإعدادات → الأجهزة",
++  "serverError.auth.browserNotSignedIn": "غير مصرّح: هذا المتصفح غير مسجّل الدخول بعد. سجّل الدخول بعنوان البريد الإلكتروني الذي دُعيت به، أو برمز إقران يُنشأ من الإعدادات → الأجهزة على جهاز مسجّل الدخول بالفعل. ليس لديك وصول بعد؟ اسأل من يدير هذا الخادم",
+   "serverError.auth.sessionExpired": "غير مصرّح: انتهت صلاحية هذه الجلسة أو أُلغيت؛ أقرن هذا الجهاز مرة أخرى",
+   "serverError.auth.sessionRevoked": "غير مصرّح: انتهت صلاحية هذه الجلسة أو أُلغيت",
+   "serverError.auth.roleChanged": "غير مصرّح: تغيّر دورك في هذا الفريق؛ أقرن هذا الجهاز مرة أخرى",
+diff --git a/src/locales/de.json b/src/locales/de.json
+index b7acc1e358a554defa94b9409052940de7ffc0e3..ff87a437a82b0cd5abf580e8b7c8a0fdf3a43329 100644
+--- a/src/locales/de.json
++++ b/src/locales/de.json
+@@ -5544,7 +5544,7 @@
+   "skills.scanWarning.base64Blob": "Enthält einen langen Base64-ähnlichen Datenblock — häufig als Hülle für versteckte Anweisungen oder Payloads genutzt",
+   "skills.scanWarning.curlPipeSh": "Leitet einen Download direkt in eine Shell weiter (curl|sh) — niemals aktivieren, ohne zu verstehen, warum",
+   "skills.scanWarning.invisibleUnicode": "Enthält unsichtbare Unicode-Zeichen (Zero-Width- oder Bidi-Steuerzeichen) — Text, den du nicht sehen kannst",
+-  "serverError.auth.browserNotSignedIn": "nicht autorisiert: Dieser Browser ist nicht angemeldet. Öffne den Anmeldelink, den openmausbot serve oder openmausbot pair auf diesem Computer ausgibt, oder koppel ihn mit einem Code aus Einstellungen → Geräte",
++  "serverError.auth.browserNotSignedIn": "nicht autorisiert: Dieser Browser ist noch nicht angemeldet. Melde dich mit der E-Mail-Adresse an, mit der du eingeladen wurdest, oder mit einem Kopplungscode, den du auf einem bereits angemeldeten Gerät unter Einstellungen → Geräte erstellst. Noch kein Zugang? Frag die Person, die diesen Server betreibt",
+   "serverError.auth.sessionExpired": "nicht autorisiert: Diese Sitzung ist abgelaufen oder wurde widerrufen; kopple dieses Gerät erneut",
+   "serverError.auth.sessionRevoked": "nicht autorisiert: Diese Sitzung ist abgelaufen oder wurde widerrufen",
+   "serverError.auth.crossOrigin": "verboten: Cross-Origin-Anfrage",
+diff --git a/src/locales/en.json b/src/locales/en.json
+index a0e2fda42781619bf8ff25bdf0b7f9750e5c3a09..bb81c990731d0e27ef23c8ab612a1e4eb3a17570 100644
+--- a/src/locales/en.json
++++ b/src/locales/en.json
+@@ -11184,6 +11184,7 @@
+   "pair.noCode": "No code? On the server, run",
+   "pair.noCode.app": "No code? Open {app} on that computer and make one in Settings → Devices.",
+   "pair.noCode.reopen": "Still asking for a code? Quit {app} and open it again.",
++  "pair.noCode.admin": "No code? Make one in Settings → Devices on a device that is already signed in, or ask whoever runs this server for one.",
+   "pair.invitedByEmail": "Invited by email?",
+   "pair.notEncrypted": "This connection isn't encrypted.",
+   "pairing.worksOnceUntil": "Works once, until {time}",
+@@ -11422,7 +11423,7 @@
+   "newBot.notShared": "{name} is made, but not shared yet. Open Share to try again.",
+   "pair.browser.signInFailed": "This sign-in link has expired or was already used. On My Cloud, choose “Use in your browser” again.",
+   "pair.serviceTrust": "This server does not treat this computer as its owner. Sign in or pair this browser to continue.",
+-  "serverError.auth.browserNotSignedIn": "unauthorized: this browser is not signed in. Open the sign-in link that openmausbot serve or openmausbot pair prints on this computer, or pair it with a code from Settings → Devices",
++  "serverError.auth.browserNotSignedIn": "unauthorized: this browser is not signed in yet. Sign in with the email address you were invited with, or with a pairing code made in Settings → Devices on a device that is already signed in. No access yet? Ask whoever runs this server",
+   "serverError.auth.sessionExpired": "unauthorized: this session has expired or was revoked; pair this device again",
+   "serverError.auth.sessionRevoked": "unauthorized: this session has expired or was revoked",
+   "serverError.auth.roleChanged": "unauthorized: your role in this team changed; pair this device again",
+diff --git a/src/locales/es.json b/src/locales/es.json
+index f88560278cef01d72e25d28eb17aae1edd7762eb..9c6ffdeccb23687d3536aeea485a00eff2807fc5 100644
+--- a/src/locales/es.json
++++ b/src/locales/es.json
+@@ -7856,7 +7856,7 @@
+   "pair.deviceOs.mac": "Mac",
+   "pair.deviceOs.windows": "Windows",
+   "pair.deviceOs.linux": "Linux",
+-  "serverError.auth.browserNotSignedIn": "no autorizado: este navegador no ha iniciado sesión. Abre el enlace de inicio de sesión que openmausbot serve o openmausbot pair imprime en este ordenador, o vincúlalo con un código desde Ajustes → Dispositivos",
++  "serverError.auth.browserNotSignedIn": "no autorizado: este navegador aún no ha iniciado sesión. Inicia sesión con la dirección de correo con la que te invitaron, o con un código de vinculación creado en Ajustes → Dispositivos en un dispositivo que ya haya iniciado sesión. ¿Aún no tienes acceso? Pregunta a quien administra este servidor",
+   "serverError.auth.sessionExpired": "no autorizado: esta sesión ha caducado o se ha revocado; vuelve a vincular este dispositivo",
+   "serverError.auth.sessionRevoked": "no autorizado: esta sesión ha caducado o se ha revocado; vuelve a vincular este dispositivo",
+   "serverError.auth.crossOrigin": "prohibido: solicitud de otro origen",
+diff --git a/src/locales/fr.json b/src/locales/fr.json
+index a04bf199b274af2ef1d0d497dead3dab2e973a06..1164496a8284c1cd7984da71fd411ba82348fda3 100644
+--- a/src/locales/fr.json
++++ b/src/locales/fr.json
+@@ -5395,7 +5395,7 @@
+   "pair.deviceOs.mac": "Mac",
+   "pair.deviceOs.windows": "Windows",
+   "pair.deviceOs.linux": "Linux",
+-  "serverError.auth.browserNotSignedIn": "non autorisé : ce navigateur n’est pas connecté. Ouvrez le lien de connexion qu’openmausbot serve ou openmausbot pair imprime sur cet ordinateur, ou associez-le avec un code depuis Paramètres → Appareils",
++  "serverError.auth.browserNotSignedIn": "non autorisé : ce navigateur n’est pas encore connecté. Connectez-vous avec l’adresse e-mail avec laquelle vous avez été invité, ou avec un code d’association créé dans Paramètres → Appareils sur un appareil déjà connecté. Pas encore d’accès ? Demandez à la personne qui gère ce serveur",
+   "serverError.auth.sessionExpired": "non autorisé : cette session a expiré ou a été révoquée ; associez à nouveau cet appareil",
+   "serverError.auth.sessionRevoked": "non autorisé : cette session a expiré ou a été révoquée ; associez à nouveau cet appareil",
+   "serverError.auth.crossOrigin": "interdit : requête cross-origin",
+diff --git a/src/locales/hi.json b/src/locales/hi.json
+index 6b63c3bfb6225e27601ce1e43e9cd54286d6f424..b7a4dee2bc468dc047ca328549bc8bf7318b9a62 100644
+--- a/src/locales/hi.json
++++ b/src/locales/hi.json
+@@ -5255,7 +5255,7 @@
+   "pair.deviceOs.mac": "Mac",
+   "pair.deviceOs.windows": "Windows",
+   "pair.deviceOs.linux": "Linux",
+-  "serverError.auth.browserNotSignedIn": "अनधिकृत: यह ब्राउज़र साइन इन नहीं है। वह साइन-इन लिंक खोलें जो openmausbot serve या openmausbot pair इस कंप्यूटर पर छापता है, या इसे सेटिंग्स → डिवाइस से किसी कोड के साथ जोड़ें",
++  "serverError.auth.browserNotSignedIn": "अनधिकृत: यह ब्राउज़र अभी साइन इन नहीं है। जिस ईमेल पते से आपको आमंत्रित किया गया था उससे साइन इन करें, या पहले से साइन-इन किसी डिवाइस पर सेटिंग्स → डिवाइस में बनाए गए पेयरिंग कोड से। अभी तक पहुँच नहीं है? इस सर्वर को चलाने वाले व्यक्ति से पूछें",
+   "serverError.auth.sessionExpired": "अनधिकृत: यह सत्र समाप्त हो गया या रद्द कर दिया गया; इस डिवाइस को फिर से जोड़ें",
+   "serverError.auth.sessionRevoked": "अनधिकृत: यह सत्र समाप्त हो गया या रद्द कर दिया गया; इस डिवाइस को फिर से जोड़ें",
+   "serverError.auth.crossOrigin": "निषिद्ध: क्रॉस-ओरिजिन अनुरोध",
+diff --git a/src/locales/id.json b/src/locales/id.json
+index 47bdff14961742051fffebea1acf0d41394cff14..43ec96754ee3f67084f84316f106f70c0cf398cc 100644
+--- a/src/locales/id.json
++++ b/src/locales/id.json
+@@ -10832,6 +10832,7 @@
+   "pair.noCode": "Tidak punya kode? Di server, jalankan",
+   "pair.noCode.app": "Tidak punya kode? Buka {app} di komputer tersebut dan buat kode di Pengaturan → Perangkat.",
+   "pair.noCode.reopen": "Masih diminta kode? Tutup {app} lalu buka lagi.",
++  "pair.noCode.admin": "Tidak punya kode? Buat kode di Pengaturan → Perangkat pada perangkat yang sudah masuk, atau mintalah kepada pengelola server ini.",
+   "pair.invitedByEmail": "Diundang lewat email?",
+   "pair.notEncrypted": "Koneksi ini tidak dienkripsi.",
+   "pairing.worksOnceUntil": "Berlaku sekali, hingga {time}",
+@@ -11067,7 +11068,7 @@
+   "newBot.notShared": "{name} sudah dibuat, tetapi belum dibagikan. Buka Bagikan untuk mencoba lagi.",
+   "pair.browser.signInFailed": "Tautan masuk ini sudah kedaluwarsa atau sudah digunakan. Di My Cloud, pilih “Gunakan di browser Anda” lagi.",
+   "pair.serviceTrust": "Server ini tidak menganggap komputer ini sebagai pemiliknya. Masuk atau pasangkan browser ini untuk melanjutkan.",
+-  "serverError.auth.browserNotSignedIn": "tidak diizinkan: browser ini belum masuk. Buka tautan masuk yang ditampilkan oleh openmausbot serve atau openmausbot pair di komputer ini, atau pasangkan dengan kode dari Pengaturan → Perangkat",
++  "serverError.auth.browserNotSignedIn": "tidak diizinkan: browser ini belum masuk. Masuk dengan alamat email yang digunakan untuk mengundang Anda, atau dengan kode pemasangan yang dibuat di Pengaturan → Perangkat pada perangkat yang sudah masuk. Belum punya akses? Tanyakan kepada pengelola server ini",
+   "serverError.auth.sessionExpired": "tidak diizinkan: sesi ini sudah kedaluwarsa atau dicabut; pasangkan lagi perangkat ini",
+   "serverError.auth.sessionRevoked": "tidak diizinkan: sesi ini sudah kedaluwarsa atau dicabut",
+   "serverError.auth.roleChanged": "tidak diizinkan: peran Anda di tim ini berubah; pasangkan lagi perangkat ini",
+diff --git a/src/locales/it.json b/src/locales/it.json
+index fe4ab89b042db5d9dfa03d18ffbfe69b0c0e6c16..2fe4a76cffb40e9c3874d3f4f87fb44d98c2d351 100644
+--- a/src/locales/it.json
++++ b/src/locales/it.json
+@@ -13300,7 +13300,8 @@
+   "pair.deviceOs.linux": "Linux",
+   "pair.noCode.app": "Nessun codice? Apri {app} sull'altro computer e generane uno in Impostazioni → Dispositivi.",
+   "pair.noCode.reopen": "Chiede ancora un codice? Chiudi {app} e aprilo di nuovo.",
+-  "serverError.auth.browserNotSignedIn": "non autorizzato: questo browser non ha effettuato l'accesso. Apri il link di accesso che openmausbot serve o openmausbot pair stampa su questo computer, oppure abbinalo con un codice da Impostazioni → Dispositivi",
++  "pair.noCode.admin": "Nessun codice? Generane uno in Impostazioni → Dispositivi su un dispositivo che ha già effettuato l'accesso, oppure chiedilo a chi gestisce questo server.",
++  "serverError.auth.browserNotSignedIn": "non autorizzato: questo browser non ha ancora effettuato l'accesso. Accedi con l'indirizzo email con cui sei stato invitato, oppure con un codice di abbinamento creato in Impostazioni → Dispositivi su un dispositivo che ha già effettuato l'accesso. Non hai ancora accesso? Chiedi a chi gestisce questo server",
+   "serverError.auth.sessionExpired": "non autorizzato: questa sessione è scaduta o è stata revocata; abbina di nuovo questo dispositivo",
+   "serverError.auth.sessionRevoked": "non autorizzato: questa sessione è scaduta o è stata revocata",
+   "serverError.auth.crossOrigin": "vietato: richiesta cross-origin",
+diff --git a/src/locales/ja.json b/src/locales/ja.json
+index f0674a694b6ab0c54295b40313687c10476a5916..615fb6c96e270136a8c8e25dbad1c7e92013efea 100644
+--- a/src/locales/ja.json
++++ b/src/locales/ja.json
+@@ -10225,6 +10225,7 @@
+   "pair.noCode": "コードがない場合は、サーバーで次を実行",
+   "pair.noCode.app": "コードがありませんか？そのコンピューターで {app} を開き、「設定 → デバイス」で作成してください。",
+   "pair.noCode.reopen": "まだコードを求められますか？{app} を終了して、もう一度開いてください。",
++  "pair.noCode.admin": "コードがありませんか？サインイン済みのデバイスの「設定 → デバイス」で作成するか、このサーバーの管理者に問い合わせてください。",
+   "pair.invitedByEmail": "メールで招待されましたか?",
+   "pair.notEncrypted": "この接続は暗号化されていません。",
+   "pairing.worksOnceUntil": "1 回だけ、{time} まで有効",
+@@ -10455,7 +10456,7 @@
+   "newBot.notShared": "{name} を作成しましたが、まだ共有されていません。「共有」を開いてもう一度お試しください。",
+   "pair.browser.signInFailed": "このサインインリンクは期限切れか、すでに使用されています。My Cloud で「ブラウザーで使う」をもう一度選んでください。",
+   "pair.serviceTrust": "このサーバーは、このコンピューターをオーナーとして扱っていません。続けるには、サインインするか、このブラウザーをペアリングしてください。",
+-  "serverError.auth.browserNotSignedIn": "認証されていません：このブラウザーはサインインしていません。このコンピューターで openmausbot serve または openmausbot pair が表示するサインインリンクを開くか、「設定 → デバイス」のコードでペアリングしてください",
++  "serverError.auth.browserNotSignedIn": "認証されていません：このブラウザーはまだサインインしていません。招待されたメールアドレスでサインインするか、サインイン済みのデバイスの「設定 → デバイス」で作成したペアリングコードを使ってください。まだアクセス権がない場合は、このサーバーの管理者に問い合わせてください",
+   "serverError.auth.sessionExpired": "認証されていません：このセッションは期限切れか取り消されています。このデバイスをもう一度ペアリングしてください",
+   "serverError.auth.sessionRevoked": "認証されていません：このセッションは期限切れか取り消されています",
+   "serverError.auth.crossOrigin": "禁止されています：クロスオリジンのリクエストです",
+diff --git a/src/locales/ko.json b/src/locales/ko.json
+index 4ea066d53030abd7b3814b4cf7eb9ad6a621870d..380bd57004983590bc0a9468eb08f8d933e9c885 100644
+--- a/src/locales/ko.json
++++ b/src/locales/ko.json
+@@ -8897,7 +8897,7 @@
+   "pair.deviceOs.mac": "Mac",
+   "pair.deviceOs.windows": "Windows",
+   "pair.deviceOs.linux": "Linux",
+-  "serverError.auth.browserNotSignedIn": "인증되지 않음: 이 브라우저가 로그인되어 있지 않아요. openmausbot serve 또는 openmausbot pair가 이 컴퓨터에 표시하는 로그인 링크를 열거나, 설정 → 기기의 코드로 페어링하세요",
++  "serverError.auth.browserNotSignedIn": "인증되지 않음: 이 브라우저는 아직 로그인되어 있지 않아요. 초대받은 이메일 주소로 로그인하거나, 이미 로그인된 기기의 설정 → 기기에서 만든 페어링 코드로 로그인하세요. 아직 권한이 없나요? 이 서버를 운영하는 사람에게 문의하세요",
+   "serverError.auth.sessionExpired": "인증되지 않음: 이 세션이 만료되었거나 취소되었어요. 이 기기를 다시 페어링하세요",
+   "serverError.auth.sessionRevoked": "인증되지 않음: 이 세션이 만료되었거나 취소되었어요. 이 기기를 다시 페어링하세요",
+   "serverError.auth.crossOrigin": "금지됨: 교차 출처 요청이에요",
+@@ -12034,6 +12034,7 @@
+   "pair.openApp": "앱 열기",
+   "pair.noCode.app": "코드가 없나요? 그 컴퓨터에서 {app}을(를) 열고 설정 → 기기에서 만드세요.",
+   "pair.noCode.reopen": "계속 코드를 물어보나요? {app}을(를) 종료했다가 다시 여세요.",
++  "pair.noCode.admin": "코드가 없나요? 이미 로그인된 기기의 설정 → 기기에서 만들거나, 이 서버를 운영하는 사람에게 요청하세요.",
+   "readyBots.bot.assistant.title": "범용 비서",
+   "readyBots.bot.assistant.description": "질문에 답하고, 글 초안을 쓰고, 맡기는 일은 무엇이든 처리해요.",
+   "readyBots.bot.assistant.try": "이 할 일 목록으로 이번 주 계획을 세워 주세요",
+diff --git a/src/locales/nl.json b/src/locales/nl.json
+index 32fedc5b0fc4f3508c17cf144709745a8a4795ac..ea35596f185fc11ed62a518973c37e7bc845441d 100644
+--- a/src/locales/nl.json
++++ b/src/locales/nl.json
+@@ -10783,6 +10783,7 @@
+   "pair.noCode": "Geen code? Voer op de server uit:",
+   "pair.noCode.app": "Geen code? Open {app} op die computer en maak er een aan via Instellingen → Apparaten.",
+   "pair.noCode.reopen": "Wordt er nog steeds om een code gevraagd? Sluit {app} af en open de app opnieuw.",
++  "pair.noCode.admin": "Geen code? Maak er een aan via Instellingen → Apparaten op een apparaat dat al is aangemeld, of vraag er een aan degene die deze server beheert.",
+   "pair.invitedByEmail": "Uitgenodigd per e-mail?",
+   "pair.notEncrypted": "Deze verbinding is niet versleuteld.",
+   "pairing.worksOnceUntil": "Werkt één keer, tot {time}",
+@@ -11016,7 +11017,7 @@
+   "newBot.notShared": "{name} is gemaakt, maar nog niet gedeeld. Open Delen om het opnieuw te proberen.",
+   "pair.browser.signInFailed": "Deze inloglink is verlopen of al gebruikt. Kies bij Mijn Cloud opnieuw ‘Gebruiken in je browser’.",
+   "pair.serviceTrust": "Deze server ziet deze computer niet als eigenaar. Log in of koppel deze browser om door te gaan.",
+-  "serverError.auth.browserNotSignedIn": "niet geautoriseerd: deze browser is niet ingelogd. Open de inloglink die openmausbot serve of openmausbot pair op deze computer toont, of koppel de browser met een code uit Instellingen → Apparaten",
++  "serverError.auth.browserNotSignedIn": "niet geautoriseerd: deze browser is nog niet ingelogd. Log in met het e-mailadres waarmee je bent uitgenodigd, of met een koppelcode die je maakt in Instellingen → Apparaten op een apparaat dat al is ingelogd. Nog geen toegang? Vraag het aan degene die deze server beheert",
+   "serverError.auth.sessionExpired": "niet geautoriseerd: deze sessie is verlopen of ingetrokken; koppel dit apparaat opnieuw",
+   "serverError.auth.sessionRevoked": "niet geautoriseerd: deze sessie is verlopen of ingetrokken",
+   "serverError.auth.roleChanged": "niet geautoriseerd: je rol in dit team is gewijzigd; koppel dit apparaat opnieuw",
+diff --git a/src/locales/pl.json b/src/locales/pl.json
+index fdbe80e00b6b6805b64485639af60c478d43505a..336ff4e20ed9ad666efa92289d50cea745352993 100644
+--- a/src/locales/pl.json
++++ b/src/locales/pl.json
+@@ -8490,7 +8490,7 @@
+   "pair.deviceOs.mac": "Mac",
+   "pair.deviceOs.windows": "Windows",
+   "pair.deviceOs.linux": "Linux",
+-  "serverError.auth.browserNotSignedIn": "brak autoryzacji: ta przeglądarka nie jest zalogowana. Otwórz link do logowania, który openmausbot serve lub openmausbot pair wypisuje na tym komputerze, albo sparuj ją kodem z Ustawienia → Urządzenia",
++  "serverError.auth.browserNotSignedIn": "brak autoryzacji: ta przeglądarka nie jest jeszcze zalogowana. Zaloguj się adresem e-mail, na który otrzymałeś zaproszenie, albo kodem parowania utworzonym w Ustawienia → Urządzenia na urządzeniu, które jest już zalogowane. Nie masz jeszcze dostępu? Zapytaj osobę, która prowadzi ten serwer",
+   "serverError.auth.sessionExpired": "brak autoryzacji: ta sesja wygasła lub została unieważniona; sparuj to urządzenie ponownie",
+   "serverError.auth.sessionRevoked": "brak autoryzacji: ta sesja wygasła lub została unieważniona; sparuj to urządzenie ponownie",
+   "serverError.auth.crossOrigin": "zabronione: żądanie cross-origin",
+diff --git a/src/locales/pt-br.json b/src/locales/pt-br.json
+index 13b866612d22892b04de48b4458ee32d81b87733..89be51d39518c887d7c51e9330f4dd8d74d194b1 100644
+--- a/src/locales/pt-br.json
++++ b/src/locales/pt-br.json
+@@ -12421,6 +12421,7 @@
+   "pair.noCode": "Sem código? No servidor, rode",
+   "pair.noCode.app": "Sem código? Abra o {app} nesse computador e crie um em Configurações → Dispositivos.",
+   "pair.noCode.reopen": "Ainda pedindo um código? Feche o {app} e abra de novo.",
++  "pair.noCode.admin": "Sem código? Crie um em Configurações → Dispositivos em um dispositivo que já entrou, ou peça a quem administra este servidor.",
+   "pair.invitedByEmail": "Convidado por e-mail?",
+   "pair.notEncrypted": "Esta conexão não é criptografada.",
+   "pairing.worksOnceUntil": "Funciona uma vez, até {time}",
+@@ -14075,7 +14076,7 @@
+   "pair.deviceOs.mac": "Mac",
+   "pair.deviceOs.windows": "Windows",
+   "pair.deviceOs.linux": "Linux",
+-  "serverError.auth.browserNotSignedIn": "não autorizado: este navegador não está conectado. Abra o link de login que openmausbot serve ou openmausbot pair mostra neste computador, ou pareie-o com um código de Configurações → Dispositivos",
++  "serverError.auth.browserNotSignedIn": "não autorizado: este navegador ainda não está conectado. Entre com o endereço de e-mail com que você foi convidado, ou com um código de pareamento criado em Configurações → Dispositivos em um dispositivo que já esteja conectado. Ainda sem acesso? Pergunte a quem administra este servidor",
+   "serverError.auth.sessionExpired": "não autorizado: esta sessão expirou ou foi revogada; pareie este dispositivo de novo",
+   "serverError.auth.sessionRevoked": "não autorizado: esta sessão expirou ou foi revogada",
+   "serverError.auth.crossOrigin": "proibido: pedido de outra origem",
+diff --git a/src/locales/ru.json b/src/locales/ru.json
+index 8c1c9364058d3f60004fdac2ac775c804ad95623..3e35f6c622b979be7a6cffb8e775c4dccf8bee91 100644
+--- a/src/locales/ru.json
++++ b/src/locales/ru.json
+@@ -8541,7 +8541,7 @@
+   "pair.deviceOs.mac": "Mac",
+   "pair.deviceOs.windows": "Windows",
+   "pair.deviceOs.linux": "Linux",
+-  "serverError.auth.browserNotSignedIn": "нет авторизации: этот браузер не вошёл в систему. Откройте ссылку для входа, которую openmausbot serve или openmausbot pair печатает на этом компьютере, либо сопрягите его кодом из Настройки → Устройства",
++  "serverError.auth.browserNotSignedIn": "нет авторизации: этот браузер ещё не вошёл в систему. Войдите с адресом электронной почты, на который пришло приглашение, или с кодом сопряжения, созданным в Настройки → Устройства на устройстве, где вход уже выполнен. Ещё нет доступа? Обратитесь к тому, кто управляет этим сервером",
+   "serverError.auth.sessionExpired": "нет авторизации: срок этой сессии истёк или она отозвана; сопрягите это устройство заново",
+   "serverError.auth.sessionRevoked": "нет авторизации: срок этой сессии истёк или она отозвана; сопрягите это устройство заново",
+   "serverError.auth.crossOrigin": "запрещено: межсайтовый запрос",
+diff --git a/src/locales/source-hashes.json b/src/locales/source-hashes.json
+index f371c547b3905ba709bc50d2f3a9e5c5b17e5e7c..cb678cc8af22c77936d4dd0ab004dfa66adddade 100644
+--- a/src/locales/source-hashes.json
++++ b/src/locales/source-hashes.json
+@@ -4633,7 +4633,7 @@
+       "sidebar.menu.role.admin": "c1c224b03cd9bc7b6a86d77f5dace40191766c485cd55dc48caf9ac873335d6f",
+       "sidebar.menu.role.member": "7c968fb71f50e335442b35062a35620a508bbd0bd3ee7888deff2490636a5311",
+       "skills.request.reviewTeammates": "5a034d3c78251df4a06bd944b7ed73f154e6af862400ba2cf3e386555092f62d",
+-      "serverError.auth.browserNotSignedIn": "8957b77af98f1d0c01fb028f4f2f137bdcb06419b848df7adb72414d2dc6f32e",
++      "serverError.auth.browserNotSignedIn": "9479701351c734e7a65398b23be1b64e4970621a0b8d6a4138f607954c1b8a8c",
+       "serverError.auth.sessionExpired": "c9c973bccaf543bc62f43017089a126fed53dd4b0213b74a163978bcabd6d8ec",
+       "serverError.auth.sessionRevoked": "83f80d99af85fe7a3e99318db2f9f755be8274f3ecf3195b037edebd2ed27d2f",
+       "serverError.auth.crossOrigin": "7b41a7ba9ad913fb093364c866c0ebb33fbcd9786847cdfc26e3ed277ec48ac4",
+@@ -13485,7 +13485,7 @@
+       "pair.deviceOs.mac": "8b3795aa25390811064d8e7276e56384b720d78e3ab2780e415c7dc9d4e9522b",
+       "pair.deviceOs.windows": "d598026a9cbc60505f138ce53ac78088d582100c196d0f70c7e2538d4a8d7e10",
+       "pair.deviceOs.linux": "4828e60247c1636f57b7446a314e7f599c12b53d40061cc851a1442004354fed",
+-      "serverError.auth.browserNotSignedIn": "8957b77af98f1d0c01fb028f4f2f137bdcb06419b848df7adb72414d2dc6f32e",
++      "serverError.auth.browserNotSignedIn": "9479701351c734e7a65398b23be1b64e4970621a0b8d6a4138f607954c1b8a8c",
+       "serverError.auth.sessionExpired": "c9c973bccaf543bc62f43017089a126fed53dd4b0213b74a163978bcabd6d8ec",
+       "serverError.auth.sessionRevoked": "83f80d99af85fe7a3e99318db2f9f755be8274f3ecf3195b037edebd2ed27d2f",
+       "serverError.auth.crossOrigin": "7b41a7ba9ad913fb093364c866c0ebb33fbcd9786847cdfc26e3ed277ec48ac4",
+@@ -19373,7 +19373,7 @@
+       "pair.deviceOs.mac": "8b3795aa25390811064d8e7276e56384b720d78e3ab2780e415c7dc9d4e9522b",
+       "pair.deviceOs.windows": "d598026a9cbc60505f138ce53ac78088d582100c196d0f70c7e2538d4a8d7e10",
+       "pair.deviceOs.linux": "4828e60247c1636f57b7446a314e7f599c12b53d40061cc851a1442004354fed",
+-      "serverError.auth.browserNotSignedIn": "8957b77af98f1d0c01fb028f4f2f137bdcb06419b848df7adb72414d2dc6f32e",
++      "serverError.auth.browserNotSignedIn": "9479701351c734e7a65398b23be1b64e4970621a0b8d6a4138f607954c1b8a8c",
+       "serverError.auth.sessionExpired": "c9c973bccaf543bc62f43017089a126fed53dd4b0213b74a163978bcabd6d8ec",
+       "serverError.auth.sessionRevoked": "83f80d99af85fe7a3e99318db2f9f755be8274f3ecf3195b037edebd2ed27d2f",
+       "serverError.auth.crossOrigin": "7b41a7ba9ad913fb093364c866c0ebb33fbcd9786847cdfc26e3ed277ec48ac4",
+@@ -25245,7 +25245,7 @@
+       "pair.deviceOs.mac": "8b3795aa25390811064d8e7276e56384b720d78e3ab2780e415c7dc9d4e9522b",
+       "pair.deviceOs.windows": "d598026a9cbc60505f138ce53ac78088d582100c196d0f70c7e2538d4a8d7e10",
+       "pair.deviceOs.linux": "4828e60247c1636f57b7446a314e7f599c12b53d40061cc851a1442004354fed",
+-      "serverError.auth.browserNotSignedIn": "8957b77af98f1d0c01fb028f4f2f137bdcb06419b848df7adb72414d2dc6f32e",
++      "serverError.auth.browserNotSignedIn": "9479701351c734e7a65398b23be1b64e4970621a0b8d6a4138f607954c1b8a8c",
+       "serverError.auth.sessionExpired": "c9c973bccaf543bc62f43017089a126fed53dd4b0213b74a163978bcabd6d8ec",
+       "serverError.auth.sessionRevoked": "83f80d99af85fe7a3e99318db2f9f755be8274f3ecf3195b037edebd2ed27d2f",
+       "serverError.auth.crossOrigin": "7b41a7ba9ad913fb093364c866c0ebb33fbcd9786847cdfc26e3ed277ec48ac4",
+@@ -36848,6 +36848,7 @@
+       "pair.noCode": "1b206510b50ba46a5ada2bb240bc4a8e0b24dfca793b7a3cc93d890c6332cc46",
+       "pair.noCode.app": "c973d0d9eda08da3f7a84de1c49c1b0627ed7ad17bd94482cf1c6ad211dd8bec",
+       "pair.noCode.reopen": "74d9970855122fbe9fc32603e6ea9c9a7afc3d15d1670c6aaac67e7270f45aeb",
++      "pair.noCode.admin": "4440296da64dc513a2a9348e81b482b5ea302262cfa85ed3f1546d191393bd86",
+       "pair.invitedByEmail": "9ca8c859198fcd02607a4bada9956c81ce6fe8e7aff293889902aeed0739710b",
+       "pair.notEncrypted": "1b0489066c525fad4839564422cb75bb8040352ee56feee3fc6cfd51c0913d9c",
+       "pairing.worksOnceUntil": "963fabc865d8e4dd0cb9c87096d78285f95dfb6b8bacc5b7c52e37a84f4919b1",
+@@ -37064,7 +37065,7 @@
+       "newBot.warning.routine": "5ce46ee549c5fa82e25799d3f99bd6b13285dac2b6568bc00187bf2b42586241",
+       "pair.browser.signInFailed": "eef267ded6bb4745bf4bae406f6813ce1e0bf3eedd5c94bb9a626495aa641c6f",
+       "pair.serviceTrust": "fea037f391129e1df606c3948c1ba987b22f1830a9cb01d7744f99448d037e8b",
+-      "serverError.auth.browserNotSignedIn": "8957b77af98f1d0c01fb028f4f2f137bdcb06419b848df7adb72414d2dc6f32e",
++      "serverError.auth.browserNotSignedIn": "9479701351c734e7a65398b23be1b64e4970621a0b8d6a4138f607954c1b8a8c",
+       "serverError.auth.sessionExpired": "c9c973bccaf543bc62f43017089a126fed53dd4b0213b74a163978bcabd6d8ec",
+       "serverError.auth.sessionRevoked": "83f80d99af85fe7a3e99318db2f9f755be8274f3ecf3195b037edebd2ed27d2f",
+       "serverError.auth.crossOrigin": "7b41a7ba9ad913fb093364c866c0ebb33fbcd9786847cdfc26e3ed277ec48ac4",
+@@ -52527,6 +52528,7 @@
+       "pair.noCode": "1b206510b50ba46a5ada2bb240bc4a8e0b24dfca793b7a3cc93d890c6332cc46",
+       "pair.noCode.app": "c973d0d9eda08da3f7a84de1c49c1b0627ed7ad17bd94482cf1c6ad211dd8bec",
+       "pair.noCode.reopen": "74d9970855122fbe9fc32603e6ea9c9a7afc3d15d1670c6aaac67e7270f45aeb",
++      "pair.noCode.admin": "4440296da64dc513a2a9348e81b482b5ea302262cfa85ed3f1546d191393bd86",
+       "pair.invitedByEmail": "9ca8c859198fcd02607a4bada9956c81ce6fe8e7aff293889902aeed0739710b",
+       "pair.notEncrypted": "1b0489066c525fad4839564422cb75bb8040352ee56feee3fc6cfd51c0913d9c",
+       "pairing.worksOnceUntil": "963fabc865d8e4dd0cb9c87096d78285f95dfb6b8bacc5b7c52e37a84f4919b1",
+@@ -54036,7 +54038,7 @@
+       "pair.deviceOs.mac": "8b3795aa25390811064d8e7276e56384b720d78e3ab2780e415c7dc9d4e9522b",
+       "pair.deviceOs.windows": "d598026a9cbc60505f138ce53ac78088d582100c196d0f70c7e2538d4a8d7e10",
+       "pair.deviceOs.linux": "4828e60247c1636f57b7446a314e7f599c12b53d40061cc851a1442004354fed",
+-      "serverError.auth.browserNotSignedIn": "8957b77af98f1d0c01fb028f4f2f137bdcb06419b848df7adb72414d2dc6f32e",
++      "serverError.auth.browserNotSignedIn": "9479701351c734e7a65398b23be1b64e4970621a0b8d6a4138f607954c1b8a8c",
+       "serverError.auth.sessionExpired": "c9c973bccaf543bc62f43017089a126fed53dd4b0213b74a163978bcabd6d8ec",
+       "serverError.auth.sessionRevoked": "83f80d99af85fe7a3e99318db2f9f755be8274f3ecf3195b037edebd2ed27d2f",
+       "serverError.auth.crossOrigin": "7b41a7ba9ad913fb093364c866c0ebb33fbcd9786847cdfc26e3ed277ec48ac4",
+@@ -68612,7 +68614,7 @@
+       "pair.deviceOs.mac": "8b3795aa25390811064d8e7276e56384b720d78e3ab2780e415c7dc9d4e9522b",
+       "pair.deviceOs.windows": "d598026a9cbc60505f138ce53ac78088d582100c196d0f70c7e2538d4a8d7e10",
+       "pair.deviceOs.linux": "4828e60247c1636f57b7446a314e7f599c12b53d40061cc851a1442004354fed",
+-      "serverError.auth.browserNotSignedIn": "8957b77af98f1d0c01fb028f4f2f137bdcb06419b848df7adb72414d2dc6f32e",
++      "serverError.auth.browserNotSignedIn": "9479701351c734e7a65398b23be1b64e4970621a0b8d6a4138f607954c1b8a8c",
+       "serverError.auth.sessionExpired": "c9c973bccaf543bc62f43017089a126fed53dd4b0213b74a163978bcabd6d8ec",
+       "serverError.auth.sessionRevoked": "83f80d99af85fe7a3e99318db2f9f755be8274f3ecf3195b037edebd2ed27d2f",
+       "serverError.auth.crossOrigin": "7b41a7ba9ad913fb093364c866c0ebb33fbcd9786847cdfc26e3ed277ec48ac4",
+@@ -81168,7 +81170,7 @@
+       "pair.deviceOs.mac": "8b3795aa25390811064d8e7276e56384b720d78e3ab2780e415c7dc9d4e9522b",
+       "pair.deviceOs.windows": "d598026a9cbc60505f138ce53ac78088d582100c196d0f70c7e2538d4a8d7e10",
+       "pair.deviceOs.linux": "4828e60247c1636f57b7446a314e7f599c12b53d40061cc851a1442004354fed",
+-      "serverError.auth.browserNotSignedIn": "8957b77af98f1d0c01fb028f4f2f137bdcb06419b848df7adb72414d2dc6f32e",
++      "serverError.auth.browserNotSignedIn": "9479701351c734e7a65398b23be1b64e4970621a0b8d6a4138f607954c1b8a8c",
+       "serverError.auth.sessionExpired": "c9c973bccaf543bc62f43017089a126fed53dd4b0213b74a163978bcabd6d8ec",
+       "serverError.auth.sessionRevoked": "83f80d99af85fe7a3e99318db2f9f755be8274f3ecf3195b037edebd2ed27d2f",
+       "serverError.auth.crossOrigin": "7b41a7ba9ad913fb093364c866c0ebb33fbcd9786847cdfc26e3ed277ec48ac4",
+@@ -83827,6 +83829,7 @@
+       "pair.deviceOnOs": "84d4aac6be0f8388d7aa20d0fe19d534be998fe04477f904bb1211905f6f9b12",
+       "pair.noCode.app": "c973d0d9eda08da3f7a84de1c49c1b0627ed7ad17bd94482cf1c6ad211dd8bec",
+       "pair.noCode.reopen": "74d9970855122fbe9fc32603e6ea9c9a7afc3d15d1670c6aaac67e7270f45aeb",
++      "pair.noCode.admin": "4440296da64dc513a2a9348e81b482b5ea302262cfa85ed3f1546d191393bd86",
+       "serverError.sideQuestion.noText": "38db26b4e386789bd698a6eba28d62783f3f746ce42fbb9509a193db5bb70843",
+       "serverError.sideQuestion.unavailable": "aebd99782bed96dc4123619eb4ef651e2122725dfadb6dc910176af0ecca6bc7",
+       "serverError.sideQuestion.failed": "e90ba159ec565e66bd572f7369d57e2ac69ec35d6ee8f13d908cfbe743582dbe",
+@@ -90725,7 +90728,7 @@
+       "pair.deviceOs.mac": "8b3795aa25390811064d8e7276e56384b720d78e3ab2780e415c7dc9d4e9522b",
+       "pair.deviceOs.windows": "d598026a9cbc60505f138ce53ac78088d582100c196d0f70c7e2538d4a8d7e10",
+       "pair.deviceOs.linux": "4828e60247c1636f57b7446a314e7f599c12b53d40061cc851a1442004354fed",
+-      "serverError.auth.browserNotSignedIn": "8957b77af98f1d0c01fb028f4f2f137bdcb06419b848df7adb72414d2dc6f32e",
++      "serverError.auth.browserNotSignedIn": "9479701351c734e7a65398b23be1b64e4970621a0b8d6a4138f607954c1b8a8c",
+       "serverError.auth.sessionExpired": "c9c973bccaf543bc62f43017089a126fed53dd4b0213b74a163978bcabd6d8ec",
+       "serverError.auth.sessionRevoked": "83f80d99af85fe7a3e99318db2f9f755be8274f3ecf3195b037edebd2ed27d2f",
+       "serverError.auth.crossOrigin": "7b41a7ba9ad913fb093364c866c0ebb33fbcd9786847cdfc26e3ed277ec48ac4",
+@@ -98952,7 +98955,7 @@
+       "pair.deviceOs.mac": "8b3795aa25390811064d8e7276e56384b720d78e3ab2780e415c7dc9d4e9522b",
+       "pair.deviceOs.windows": "d598026a9cbc60505f138ce53ac78088d582100c196d0f70c7e2538d4a8d7e10",
+       "pair.deviceOs.linux": "4828e60247c1636f57b7446a314e7f599c12b53d40061cc851a1442004354fed",
+-      "serverError.auth.browserNotSignedIn": "8957b77af98f1d0c01fb028f4f2f137bdcb06419b848df7adb72414d2dc6f32e",
++      "serverError.auth.browserNotSignedIn": "9479701351c734e7a65398b23be1b64e4970621a0b8d6a4138f607954c1b8a8c",
+       "serverError.auth.sessionExpired": "c9c973bccaf543bc62f43017089a126fed53dd4b0213b74a163978bcabd6d8ec",
+       "serverError.auth.sessionRevoked": "83f80d99af85fe7a3e99318db2f9f755be8274f3ecf3195b037edebd2ed27d2f",
+       "serverError.auth.crossOrigin": "7b41a7ba9ad913fb093364c866c0ebb33fbcd9786847cdfc26e3ed277ec48ac4",
+@@ -106891,7 +106894,7 @@
+       "pair.deviceOs.mac": "8b3795aa25390811064d8e7276e56384b720d78e3ab2780e415c7dc9d4e9522b",
+       "pair.deviceOs.windows": "d598026a9cbc60505f138ce53ac78088d582100c196d0f70c7e2538d4a8d7e10",
+       "pair.deviceOs.linux": "4828e60247c1636f57b7446a314e7f599c12b53d40061cc851a1442004354fed",
+-      "serverError.auth.browserNotSignedIn": "8957b77af98f1d0c01fb028f4f2f137bdcb06419b848df7adb72414d2dc6f32e",
++      "serverError.auth.browserNotSignedIn": "9479701351c734e7a65398b23be1b64e4970621a0b8d6a4138f607954c1b8a8c",
+       "serverError.auth.sessionExpired": "c9c973bccaf543bc62f43017089a126fed53dd4b0213b74a163978bcabd6d8ec",
+       "serverError.auth.sessionRevoked": "83f80d99af85fe7a3e99318db2f9f755be8274f3ecf3195b037edebd2ed27d2f",
+       "serverError.auth.crossOrigin": "7b41a7ba9ad913fb093364c866c0ebb33fbcd9786847cdfc26e3ed277ec48ac4",
+@@ -112289,6 +112292,7 @@
+       "pair.continue": "31fbef162594de01bab0cd525c51f74de7bcb15063029fa1a54b2cf5944c80d8",
+       "pair.noCode.app": "c973d0d9eda08da3f7a84de1c49c1b0627ed7ad17bd94482cf1c6ad211dd8bec",
+       "pair.noCode.reopen": "74d9970855122fbe9fc32603e6ea9c9a7afc3d15d1670c6aaac67e7270f45aeb",
++      "pair.noCode.admin": "4440296da64dc513a2a9348e81b482b5ea302262cfa85ed3f1546d191393bd86",
+       "readyBots.bot.assistant.title": "018926ef5408cb381a354a1646d1795c8c8b21ce1f7964970b686e234159e2cd",
+       "readyBots.bot.assistant.description": "6e21f308a2d4a47f3d0ffd6ef325f8618e9be45927b05306a81f2087d1863b74",
+       "readyBots.bot.assistant.try": "e4fef76c2dadff26e793467362debc1b083d88683f97e1a54b6f03fd46def0ec",
+@@ -122699,7 +122703,7 @@
+       "pair.deviceOs.mac": "8b3795aa25390811064d8e7276e56384b720d78e3ab2780e415c7dc9d4e9522b",
+       "pair.deviceOs.windows": "d598026a9cbc60505f138ce53ac78088d582100c196d0f70c7e2538d4a8d7e10",
+       "pair.deviceOs.linux": "4828e60247c1636f57b7446a314e7f599c12b53d40061cc851a1442004354fed",
+-      "serverError.auth.browserNotSignedIn": "8957b77af98f1d0c01fb028f4f2f137bdcb06419b848df7adb72414d2dc6f32e",
++      "serverError.auth.browserNotSignedIn": "9479701351c734e7a65398b23be1b64e4970621a0b8d6a4138f607954c1b8a8c",
+       "serverError.auth.sessionExpired": "c9c973bccaf543bc62f43017089a126fed53dd4b0213b74a163978bcabd6d8ec",
+       "serverError.auth.sessionRevoked": "83f80d99af85fe7a3e99318db2f9f755be8274f3ecf3195b037edebd2ed27d2f",
+       "serverError.auth.crossOrigin": "7b41a7ba9ad913fb093364c866c0ebb33fbcd9786847cdfc26e3ed277ec48ac4",
+@@ -131839,7 +131843,7 @@
+       "pair.deviceOs.mac": "8b3795aa25390811064d8e7276e56384b720d78e3ab2780e415c7dc9d4e9522b",
+       "pair.deviceOs.windows": "d598026a9cbc60505f138ce53ac78088d582100c196d0f70c7e2538d4a8d7e10",
+       "pair.deviceOs.linux": "4828e60247c1636f57b7446a314e7f599c12b53d40061cc851a1442004354fed",
+-      "serverError.auth.browserNotSignedIn": "8957b77af98f1d0c01fb028f4f2f137bdcb06419b848df7adb72414d2dc6f32e",
++      "serverError.auth.browserNotSignedIn": "9479701351c734e7a65398b23be1b64e4970621a0b8d6a4138f607954c1b8a8c",
+       "serverError.auth.sessionExpired": "c9c973bccaf543bc62f43017089a126fed53dd4b0213b74a163978bcabd6d8ec",
+       "serverError.auth.sessionRevoked": "83f80d99af85fe7a3e99318db2f9f755be8274f3ecf3195b037edebd2ed27d2f",
+       "serverError.auth.crossOrigin": "7b41a7ba9ad913fb093364c866c0ebb33fbcd9786847cdfc26e3ed277ec48ac4",
+@@ -145879,7 +145883,8 @@
+       "pair.deviceOs.linux": "4828e60247c1636f57b7446a314e7f599c12b53d40061cc851a1442004354fed",
+       "pair.noCode.app": "c973d0d9eda08da3f7a84de1c49c1b0627ed7ad17bd94482cf1c6ad211dd8bec",
+       "pair.noCode.reopen": "74d9970855122fbe9fc32603e6ea9c9a7afc3d15d1670c6aaac67e7270f45aeb",
+-      "serverError.auth.browserNotSignedIn": "8957b77af98f1d0c01fb028f4f2f137bdcb06419b848df7adb72414d2dc6f32e",
++      "pair.noCode.admin": "4440296da64dc513a2a9348e81b482b5ea302262cfa85ed3f1546d191393bd86",
++      "serverError.auth.browserNotSignedIn": "9479701351c734e7a65398b23be1b64e4970621a0b8d6a4138f607954c1b8a8c",
+       "serverError.auth.sessionExpired": "c9c973bccaf543bc62f43017089a126fed53dd4b0213b74a163978bcabd6d8ec",
+       "serverError.auth.sessionRevoked": "83f80d99af85fe7a3e99318db2f9f755be8274f3ecf3195b037edebd2ed27d2f",
+       "serverError.auth.crossOrigin": "7b41a7ba9ad913fb093364c866c0ebb33fbcd9786847cdfc26e3ed277ec48ac4",
+@@ -155852,7 +155857,7 @@
+       "pair.deviceOs.mac": "8b3795aa25390811064d8e7276e56384b720d78e3ab2780e415c7dc9d4e9522b",
+       "pair.deviceOs.windows": "d598026a9cbc60505f138ce53ac78088d582100c196d0f70c7e2538d4a8d7e10",
+       "pair.deviceOs.linux": "4828e60247c1636f57b7446a314e7f599c12b53d40061cc851a1442004354fed",
+-      "serverError.auth.browserNotSignedIn": "8957b77af98f1d0c01fb028f4f2f137bdcb06419b848df7adb72414d2dc6f32e",
++      "serverError.auth.browserNotSignedIn": "9479701351c734e7a65398b23be1b64e4970621a0b8d6a4138f607954c1b8a8c",
+       "serverError.auth.sessionExpired": "c9c973bccaf543bc62f43017089a126fed53dd4b0213b74a163978bcabd6d8ec",
+       "serverError.auth.sessionRevoked": "83f80d99af85fe7a3e99318db2f9f755be8274f3ecf3195b037edebd2ed27d2f",
+       "serverError.auth.crossOrigin": "7b41a7ba9ad913fb093364c866c0ebb33fbcd9786847cdfc26e3ed277ec48ac4",
+@@ -160173,6 +160178,7 @@
+       "pair.continue": "31fbef162594de01bab0cd525c51f74de7bcb15063029fa1a54b2cf5944c80d8",
+       "pair.noCode.app": "c973d0d9eda08da3f7a84de1c49c1b0627ed7ad17bd94482cf1c6ad211dd8bec",
+       "pair.noCode.reopen": "74d9970855122fbe9fc32603e6ea9c9a7afc3d15d1670c6aaac67e7270f45aeb",
++      "pair.noCode.admin": "4440296da64dc513a2a9348e81b482b5ea302262cfa85ed3f1546d191393bd86",
+       "readyBots.bot.assistant.title": "018926ef5408cb381a354a1646d1795c8c8b21ce1f7964970b686e234159e2cd",
+       "readyBots.bot.assistant.description": "6e21f308a2d4a47f3d0ffd6ef325f8618e9be45927b05306a81f2087d1863b74",
+       "readyBots.bot.assistant.try": "e4fef76c2dadff26e793467362debc1b083d88683f97e1a54b6f03fd46def0ec",
+@@ -190985,6 +190991,7 @@
+       "pair.noCode": "1b206510b50ba46a5ada2bb240bc4a8e0b24dfca793b7a3cc93d890c6332cc46",
+       "pair.noCode.app": "c973d0d9eda08da3f7a84de1c49c1b0627ed7ad17bd94482cf1c6ad211dd8bec",
+       "pair.noCode.reopen": "74d9970855122fbe9fc32603e6ea9c9a7afc3d15d1670c6aaac67e7270f45aeb",
++      "pair.noCode.admin": "4440296da64dc513a2a9348e81b482b5ea302262cfa85ed3f1546d191393bd86",
+       "pair.invitedByEmail": "9ca8c859198fcd02607a4bada9956c81ce6fe8e7aff293889902aeed0739710b",
+       "pair.notEncrypted": "1b0489066c525fad4839564422cb75bb8040352ee56feee3fc6cfd51c0913d9c",
+       "pairing.worksOnceUntil": "963fabc865d8e4dd0cb9c87096d78285f95dfb6b8bacc5b7c52e37a84f4919b1",
+@@ -191201,7 +191208,7 @@
+       "newBot.warning.routine": "5ce46ee549c5fa82e25799d3f99bd6b13285dac2b6568bc00187bf2b42586241",
+       "pair.browser.signInFailed": "eef267ded6bb4745bf4bae406f6813ce1e0bf3eedd5c94bb9a626495aa641c6f",
+       "pair.serviceTrust": "fea037f391129e1df606c3948c1ba987b22f1830a9cb01d7744f99448d037e8b",
+-      "serverError.auth.browserNotSignedIn": "8957b77af98f1d0c01fb028f4f2f137bdcb06419b848df7adb72414d2dc6f32e",
++      "serverError.auth.browserNotSignedIn": "9479701351c734e7a65398b23be1b64e4970621a0b8d6a4138f607954c1b8a8c",
+       "serverError.auth.sessionExpired": "c9c973bccaf543bc62f43017089a126fed53dd4b0213b74a163978bcabd6d8ec",
+       "serverError.auth.sessionRevoked": "83f80d99af85fe7a3e99318db2f9f755be8274f3ecf3195b037edebd2ed27d2f",
+       "serverError.auth.crossOrigin": "7b41a7ba9ad913fb093364c866c0ebb33fbcd9786847cdfc26e3ed277ec48ac4",
+@@ -207046,6 +207053,7 @@
+       "pair.noCode": "1b206510b50ba46a5ada2bb240bc4a8e0b24dfca793b7a3cc93d890c6332cc46",
+       "pair.noCode.app": "c973d0d9eda08da3f7a84de1c49c1b0627ed7ad17bd94482cf1c6ad211dd8bec",
+       "pair.noCode.reopen": "74d9970855122fbe9fc32603e6ea9c9a7afc3d15d1670c6aaac67e7270f45aeb",
++      "pair.noCode.admin": "4440296da64dc513a2a9348e81b482b5ea302262cfa85ed3f1546d191393bd86",
+       "pair.invitedByEmail": "9ca8c859198fcd02607a4bada9956c81ce6fe8e7aff293889902aeed0739710b",
+       "pair.notEncrypted": "1b0489066c525fad4839564422cb75bb8040352ee56feee3fc6cfd51c0913d9c",
+       "pairing.worksOnceUntil": "963fabc865d8e4dd0cb9c87096d78285f95dfb6b8bacc5b7c52e37a84f4919b1",
+@@ -207267,7 +207275,7 @@
+       "newBot.warning.routine": "5ce46ee549c5fa82e25799d3f99bd6b13285dac2b6568bc00187bf2b42586241",
+       "pair.browser.signInFailed": "eef267ded6bb4745bf4bae406f6813ce1e0bf3eedd5c94bb9a626495aa641c6f",
+       "pair.serviceTrust": "fea037f391129e1df606c3948c1ba987b22f1830a9cb01d7744f99448d037e8b",
+-      "serverError.auth.browserNotSignedIn": "8957b77af98f1d0c01fb028f4f2f137bdcb06419b848df7adb72414d2dc6f32e",
++      "serverError.auth.browserNotSignedIn": "9479701351c734e7a65398b23be1b64e4970621a0b8d6a4138f607954c1b8a8c",
+       "serverError.auth.sessionExpired": "c9c973bccaf543bc62f43017089a126fed53dd4b0213b74a163978bcabd6d8ec",
+       "serverError.auth.sessionRevoked": "83f80d99af85fe7a3e99318db2f9f755be8274f3ecf3195b037edebd2ed27d2f",
+       "serverError.auth.roleChanged": "bcd41378c11dae363753dbdd7c1772fea054bf06f515b20d835668a642f7a936",
+@@ -222134,6 +222142,7 @@
+       "pair.noCode": "1b206510b50ba46a5ada2bb240bc4a8e0b24dfca793b7a3cc93d890c6332cc46",
+       "pair.noCode.app": "c973d0d9eda08da3f7a84de1c49c1b0627ed7ad17bd94482cf1c6ad211dd8bec",
+       "pair.noCode.reopen": "74d9970855122fbe9fc32603e6ea9c9a7afc3d15d1670c6aaac67e7270f45aeb",
++      "pair.noCode.admin": "4440296da64dc513a2a9348e81b482b5ea302262cfa85ed3f1546d191393bd86",
+       "pair.invitedByEmail": "9ca8c859198fcd02607a4bada9956c81ce6fe8e7aff293889902aeed0739710b",
+       "pair.notEncrypted": "1b0489066c525fad4839564422cb75bb8040352ee56feee3fc6cfd51c0913d9c",
+       "pairing.worksOnceUntil": "963fabc865d8e4dd0cb9c87096d78285f95dfb6b8bacc5b7c52e37a84f4919b1",
+@@ -222355,7 +222364,7 @@
+       "newBot.warning.routine": "5ce46ee549c5fa82e25799d3f99bd6b13285dac2b6568bc00187bf2b42586241",
+       "pair.browser.signInFailed": "eef267ded6bb4745bf4bae406f6813ce1e0bf3eedd5c94bb9a626495aa641c6f",
+       "pair.serviceTrust": "fea037f391129e1df606c3948c1ba987b22f1830a9cb01d7744f99448d037e8b",
+-      "serverError.auth.browserNotSignedIn": "8957b77af98f1d0c01fb028f4f2f137bdcb06419b848df7adb72414d2dc6f32e",
++      "serverError.auth.browserNotSignedIn": "9479701351c734e7a65398b23be1b64e4970621a0b8d6a4138f607954c1b8a8c",
+       "serverError.auth.sessionExpired": "c9c973bccaf543bc62f43017089a126fed53dd4b0213b74a163978bcabd6d8ec",
+       "serverError.auth.sessionRevoked": "83f80d99af85fe7a3e99318db2f9f755be8274f3ecf3195b037edebd2ed27d2f",
+       "serverError.auth.roleChanged": "bcd41378c11dae363753dbdd7c1772fea054bf06f515b20d835668a642f7a936",
+diff --git a/src/locales/tr.json b/src/locales/tr.json
+index bfe3973723eeff566ef202b746e586a99d5f3334..4462bfc01c379161c9d33ddaca1116eb6d2ba920 100644
+--- a/src/locales/tr.json
++++ b/src/locales/tr.json
+@@ -9053,6 +9053,7 @@
+   "pair.noCode": "Kod yok mu? Sunucuda şunu çalıştırın",
+   "pair.noCode.app": "Kod yok mu? Bu bilgisayarda {app}'yi açın ve Ayarlar → Cihazlar'da bir tane oluşturun.",
+   "pair.noCode.reopen": "Uygulama hâlâ kod istiyorsa {app} uygulamasından çıkıp yeniden açın.",
++  "pair.noCode.admin": "Kod yok mu? Oturum açmış bir cihazda Ayarlar → Cihazlar'da bir tane oluşturun ya da bu sunucuyu yöneten kişiden isteyin.",
+   "pair.invitedByEmail": "E-postayla mı davet edildiniz?",
+   "pair.notEncrypted": "Bu bağlantı şifreli değil.",
+   "pairing.worksOnceUntil": "Bir kez çalışır, {time} saatine kadar",
+@@ -13686,7 +13687,7 @@
+   "pair.code": "Eşleştirme kodu",
+   "pair.connecting": "Bağlanıyor…",
+   "pair.connect": "Bağlan",
+-  "serverError.auth.browserNotSignedIn": "yetkisiz: bu tarayıcıda oturum açılmamış. openmausbot serve veya openmausbot pair komutunun bu bilgisayarda yazdırdığı giriş bağlantısını açın ya da Ayarlar → Cihazlar bölümünden bir kodla eşleştirin",
++  "serverError.auth.browserNotSignedIn": "yetkisiz: bu tarayıcıda henüz oturum açılmamış. Davet edildiğiniz e-posta adresiyle ya da oturumu zaten açık bir cihazda Ayarlar → Cihazlar bölümünde oluşturulan bir eşleştirme koduyla oturum açın. Henüz erişiminiz yok mu? Bu sunucuyu yöneten kişiye sorun",
+   "serverError.auth.sessionExpired": "yetkisiz: bu oturumun süresi doldu veya iptal edildi; bu cihazı yeniden eşleştirin",
+   "serverError.auth.sessionRevoked": "yetkisiz: bu oturumun süresi doldu veya iptal edildi; bu cihazı yeniden eşleştirin",
+   "serverError.auth.roleChanged": "yetkisiz: bu ekipteki rolünüz değişti; bu cihazı tekrar eşleştir",
+diff --git a/src/locales/uk.json b/src/locales/uk.json
+index 4624578608aa58e49efd46cbf68641751b35769b..c8b75b1e35a3cabc6baddb4131146fefaf35f779 100644
+--- a/src/locales/uk.json
++++ b/src/locales/uk.json
+@@ -5648,7 +5648,7 @@
+   "pair.deviceOs.mac": "Mac",
+   "pair.deviceOs.windows": "Windows",
+   "pair.deviceOs.linux": "Linux",
+-  "serverError.auth.browserNotSignedIn": "немає авторизації: цей браузер не ввійшов у систему. Відкрийте посилання для входу, яке openmausbot serve або openmausbot pair друкує на цьому компʼютері, або привʼяжіть його кодом із Налаштування → Пристрої",
++  "serverError.auth.browserNotSignedIn": "немає авторизації: цей браузер ще не ввійшов у систему. Увійдіть з адресою електронної пошти, на яку надійшло запрошення, або з кодом привʼязки, створеним у Налаштування → Пристрої на пристрої, де вхід уже виконано. Ще немає доступу? Зверніться до того, хто керує цим сервером",
+   "serverError.auth.sessionExpired": "немає авторизації: цей сеанс завершився або його відкликано; привʼяжіть цей пристрій знову",
+   "serverError.auth.sessionRevoked": "немає авторизації: цей сеанс завершився або його відкликано; привʼяжіть цей пристрій знову",
+   "serverError.auth.crossOrigin": "заборонено: крос-доменний запит",
+diff --git a/src/locales/vi.json b/src/locales/vi.json
+index 9dc8f831afc29f05d9de8d590888e7ca73f99fd6..17eaa623000dae31a5bf4cd2ea7938bdaef7d0c7 100644
+--- a/src/locales/vi.json
++++ b/src/locales/vi.json
+@@ -7516,7 +7516,7 @@
+   "pair.deviceOs.mac": "Mac",
+   "pair.deviceOs.windows": "Windows",
+   "pair.deviceOs.linux": "Linux",
+-  "serverError.auth.browserNotSignedIn": "chưa được phép: trình duyệt này chưa đăng nhập. Mở liên kết đăng nhập mà openmausbot serve hoặc openmausbot pair in ra trên máy tính này, hoặc ghép nối nó bằng mã từ Cài đặt → Thiết bị",
++  "serverError.auth.browserNotSignedIn": "chưa được phép: trình duyệt này chưa đăng nhập. Hãy đăng nhập bằng địa chỉ email bạn được mời, hoặc bằng mã ghép nối tạo trong Cài đặt → Thiết bị trên một thiết bị đã đăng nhập. Chưa có quyền truy cập? Hãy hỏi người quản lý máy chủ này",
+   "serverError.auth.sessionExpired": "chưa được phép: phiên này đã hết hạn hoặc bị thu hồi; ghép nối lại thiết bị này",
+   "serverError.auth.sessionRevoked": "chưa được phép: phiên này đã hết hạn hoặc bị thu hồi; ghép nối lại thiết bị này",
+   "serverError.auth.crossOrigin": "bị cấm: yêu cầu khác nguồn",
+diff --git a/src/locales/zh-tw.json b/src/locales/zh-tw.json
+index 5ad72c4bac2d735482e83743534a203547a9beab..ec801b70fbe5caadfe828b4379124e59818c9239 100644
+--- a/src/locales/zh-tw.json
++++ b/src/locales/zh-tw.json
+@@ -11368,7 +11368,7 @@
+   "pair.deviceOs.mac": "Mac",
+   "pair.deviceOs.windows": "Windows",
+   "pair.deviceOs.linux": "Linux",
+-  "serverError.auth.browserNotSignedIn": "未授權：這個瀏覽器尚未登入。請開啟 openmausbot serve 或 openmausbot pair 在這台電腦上列印的登入連結，或用設定 → 裝置中的代碼配對",
++  "serverError.auth.browserNotSignedIn": "未授權：這個瀏覽器尚未登入。請用受邀的電子郵件地址登入，或用已登入的裝置在「設定 → 裝置」中產生的配對代碼登入。還沒有權限？請洽詢這台伺服器的管理者",
+   "serverError.auth.sessionExpired": "未授權：這個工作階段已過期或已被撤銷；請重新配對這台裝置",
+   "serverError.auth.sessionRevoked": "未授權：這個工作階段已過期或已被撤銷；請重新配對這台裝置",
+   "serverError.auth.crossOrigin": "禁止：跨來源請求",
+@@ -14283,6 +14283,7 @@
+   "pair.deviceOnOs": "{os} 上的 {browser}",
+   "pair.noCode.app": "沒有代碼嗎？請在那台電腦上開啟 {app}，並在「設定 → 裝置」中產生一組。",
+   "pair.noCode.reopen": "還是一直要求代碼嗎？請結束 {app} 後再重新開啟。",
++  "pair.noCode.admin": "沒有代碼嗎？請在已登入的裝置上到「設定 → 裝置」產生一組，或向這台伺服器的管理者索取。",
+   "serverError.sideQuestion.noText": "這個對話還沒有可以詢問的內容。",
+   "serverError.sideQuestion.unavailable": "這個機器人的 AI 無法回答順帶一問。請改在聊天中提問。",
+   "serverError.sideQuestion.failed": "無法取得回答，請再試一次。",
+diff --git a/src/locales/zh.json b/src/locales/zh.json
+index ca559231fff0193ac7bf344d57be6af1175052f3..855b6fa6407e6f72dc8fcb0d69f2e1c38214f132 100644
+--- a/src/locales/zh.json
++++ b/src/locales/zh.json
+@@ -13356,7 +13356,7 @@
+   "pair.deviceOs.mac": "Mac",
+   "pair.deviceOs.windows": "Windows",
+   "pair.deviceOs.linux": "Linux",
+-  "serverError.auth.browserNotSignedIn": "未授权：此浏览器尚未登录。请打开 openmausbot serve 或 openmausbot pair 在这台电脑上打印的登录链接，或用设置 → 设备中的代码配对",
++  "serverError.auth.browserNotSignedIn": "未授权：此浏览器尚未登录。请用受邀的电子邮件地址登录，或用已登录设备在“设置 → 设备”中生成的配对代码登录。还没有权限？请联系这台服务器的管理员",
+   "serverError.auth.sessionExpired": "未授权：此会话已过期或已被撤销；请重新配对这台设备",
+   "serverError.auth.sessionRevoked": "未授权：此会话已过期或已被撤销；请重新配对这台设备",
+   "serverError.auth.crossOrigin": "禁止：跨源请求",
+diff --git a/src/pair/PairPage.test.ts b/src/pair/PairPage.test.ts
+index 45821bdd41aff864dafcf2143c84378d5bf02b5a..77bbc6d39ff09f6f3b66714a5b696c6d06fcbfef 100644
+--- a/src/pair/PairPage.test.ts
++++ b/src/pair/PairPage.test.ts
+@@ -96,8 +96,10 @@ it("a team's Cloud is called by the team's name, a person's own Cloud My Cloud",
+ it("without a code: the command where it works, the app's Settings where the app runs the server, never a command it refuses", () => {
+   const descriptor = (selfUpdate: "operator" | "desktop-managed", capabilities: Record<string, unknown> = {}) =>
+     ({ environmentId: "e", label: "MacBook", platform: "darwin", version: "1", capabilities: { remoteSessions: true as const, selfUpdate, ...capabilities } }) as EnvironmentDescriptor;
+-  expect(noCodeHint(null, false), "before the server describes itself, as before").toBe("command");
+-  expect(noCodeHint(descriptor("operator"), false)).toBe("command");
++  // woowtechbot: no terminal for the person on this page (PaaS, Home Assistant, Podman), so no `npx openmausbot pair`.
++  expect(noCodeHint(null, false), "before the server describes itself").toBe("admin");
++  expect(noCodeHint(descriptor("operator"), false)).toBe("admin");
++  expect(noCodeHint(descriptor("operator", { emailSignIn: true }), false)).toBe("admin");
+   // `openmausbot pair` is refused on a server the desktop app runs (cli-pairing.ts desktopOwnedRefusal).
+   expect(noCodeHint(descriptor("desktop-managed"), false)).toBe("app");
+   expect(noCodeHint(descriptor("desktop-managed"), true), "the app's own window: its Settings is the page that won't open").toBe("reopen");
+@@ -106,6 +108,8 @@ it("without a code: the command where it works, the app's Settings where the app
+   expect(en["pair.noCode.app"]).toContain("Settings → Devices");
+   expect(en["pair.noCode.app"]).not.toContain("openmausbot pair");
+   expect(en["pair.noCode.reopen"]).toContain("{app}");
++  expect(en["pair.noCode.admin"]).toContain("Settings → Devices");
++  expect(en["pair.noCode.admin"]).not.toMatch(/maus/i);
+ });
+ 
+ it("names a wrong kind of code instead of letting it be sent as a wrong one", () => {
+@@ -128,7 +132,7 @@ it("warns only on plain http across the open internet", () => {
+   expect(unencryptedPublic({ protocol: "https:", hostname: "maus.example.com" })).toBe(false);
+ });
+ 
+-it("asks for the code first, with email sign-in as a link below, and says how to get a code", async () => {
++it("asks for the code first, with email sign-in as a link below, and says how to get a code without a terminal", async () => {
+   vi.stubGlobal("window", {});
+   vi.stubGlobal("navigator", { userAgent: androidChrome, maxTouchPoints: 5 });
+   vi.stubGlobal("location", { replace: () => {}, protocol: "http:", hostname: "203.0.113.9", origin: "http://203.0.113.9:8799" });
+@@ -137,7 +141,11 @@ it("asks for the code first, with email sign-in as a link below, and says how to
+   expect(html).toContain(en["pair.notEncrypted"].replace("'", "&#x27;"));
+   expect(html).toContain(en["pair.fromLink"]);
+   expect(html).toContain("openmausbot://pair?address=http%3A%2F%2F203.0.113.9%3A8799&amp;code=ABCD-EFGH-JK23");
+-  expect(html).toContain("npx openmausbot pair");
++  // woowtechbot: a server that describes itself without the desktop app (PaaS, Home Assistant, Podman) tells the person
++  // to make a code on a signed-in device or ask whoever runs it; no command of the upstream package.
++  expect(html).toContain(en["pair.noCode.admin"]);
++  expect(html).not.toContain("npx openmausbot");
++  expect(html).not.toContain("openmausbot pair");
+   expect(html.indexOf("<form")).toBeLessThan(html.indexOf(en["pair.code"]));
+ });
+ 
+diff --git a/src/pair/PairPage.tsx b/src/pair/PairPage.tsx
+index 612b35452ee2401db3b2f861f44ea42e5c44fa56..558ff0f7cdd8eaf8683818980740132c25541afb 100644
+--- a/src/pair/PairPage.tsx
++++ b/src/pair/PairPage.tsx
+@@ -60,12 +60,14 @@ export function openInAppLink(origin: string, code: string): string {
+   return `openmausbot://pair?address=${encodeURIComponent(origin)}${filled}`;
+ }
+ 
+-/** What to do without a code: the command on a server the CLI runs; on one the desktop app runs, which refuses that command
+- * (cli-pairing.ts desktopOwnedRefusal), a code from the app's Settings, or in the app's own window, whose Settings is the
+- * page that won't open, quitting and reopening the app. Nothing on a Cloud, whose intro says where its codes come from. */
+-export function noCodeHint(environment: EnvironmentDescriptor | null, ownPage = typeof window !== "undefined" && window.ogb?.app?.ownPage === true): "command" | "app" | "reopen" | null {
++/** What to do without a code: on a server the desktop app runs, which refuses `openmausbot pair` (cli-pairing.ts
++ * desktopOwnedRefusal), a code from the app's Settings, or in the app's own window, whose Settings is the page that won't
++ * open, quitting and reopening the app. Nothing on a Cloud, whose intro says where its codes come from. woowtechbot: any
++ * other server (PaaS, Home Assistant, Podman) gives the person reading this page no terminal, and `npx openmausbot` is
++ * upstream's package, so they are told to make a code on a signed-in device or ask whoever runs the server ("admin"). */
++export function noCodeHint(environment: EnvironmentDescriptor | null, ownPage = typeof window !== "undefined" && window.ogb?.app?.ownPage === true): "admin" | "app" | "reopen" | null {
+   if (environment?.capabilities.cloudHome === true || environment?.capabilities.cloudTeam === true) return null;
+-  if (environment?.capabilities.selfUpdate !== "desktop-managed") return "command";
++  if (environment?.capabilities.selfUpdate !== "desktop-managed") return "admin";
+   return ownPage ? "reopen" : "app";
+ }
+ 
+@@ -349,10 +351,8 @@ export function PairPage({ initialCode, initialEmail = null, reason, reasonKey }
+                 <a href={openInAppLink(where.origin, code)} className="text-accent underline">{t("pair.openInApp", { app: productName() })}</a>
+               </p>
+             ) : null}
+-            {hint === "command" ? (
+-              <p className="mt-3 text-[13px] text-ink-secondary">
+-                {t("pair.noCode")} <code className="select-all rounded bg-inset px-1.5 py-0.5 text-[12px] text-ink">npx openmausbot pair</code>
+-              </p>
++            {hint === "admin" ? (
++              <p className="mt-3 text-[13px] text-ink-secondary">{t("pair.noCode.admin")}</p>
+             ) : hint ? (
+               <p className="mt-3 text-[13px] text-ink-secondary">{t(hint === "app" ? "pair.noCode.app" : "pair.noCode.reopen", { app: productName() })}</p>
+             ) : null}
