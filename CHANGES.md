@@ -4,6 +4,11 @@ Derived from OpenMausBot v0.1.219, commit 134287231845c07d3a8129e413a1346f06d968
 v0.1.207, commit 9bb446bd024cec72cb7fc635a034b8de3aa86ae6, and the release candidates before 0.1.7 on v0.1.169,
 commit b832de78c43c8d76e92d6f50fb1a8d33be364480.
 
+- 0.1.13: Sign-in guidance (new shared patch 0050-signin-guidance.patch, applied after 0049; data format unchanged).
+  The pair page's "no code" hint now says to make a code in Settings → Devices on a device that is already signed
+  in, or to ask whoever runs the server, instead of pointing to `npx openmausbot pair`, and the "browser not signed
+  in" error no longer tells people to run `openmausbot serve` or `openmausbot pair` on this computer. Everything
+  else is as in 0.1.12.
 - 0.1.12: LINE channel security fixes and small repairs (new shared patch 0049-line-channel-fixes.patch on top of
   0039). Fixed: in 0.1.10 and 0.1.11 a customer's message that made the engine ask for approval (writing a file, a
   web search, or the bot's own question tool) opened a card for the owner and held one of the bot's parallel
