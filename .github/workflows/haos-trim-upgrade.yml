@@ -21,7 +21,7 @@ concurrency:
 permissions:
   contents: read
 env:
-  CANDIDATE_REF: 86fa75c18678ea3cdb808faeb3d4f6d41a0be697
+  CANDIDATE_REF: f73ddcc017c141e3cf6af42a37e920206ad94a29
   CANDIDATE_VERSION: '0.1.14'
   FROM_TAG: '0.1.12'
   FROM_REF: 'v0.1.12'
