@@ -1,0 +1,167 @@
+name: HAOS upgrade test, 0.1.14 settings trim (test branch only)
+# Test branch only (wtb/1200-haos-trim-test), never merged, nothing pushed or published. On the official Home Assistant
+# OS 18.4 image (sha256 checked) in QEMU/KVM on a GitHub runner:
+#   build-amd64  builds the amd64 candidate of PR #69 (CANDIDATE_REF, the same steps as amd64-image.yml); it is kept
+#                only as a workflow artifact for three days and never pushed to any registry outside the runner
+#   upgrade      installs the published 0.1.12 from GHCR through the real Supervisor, fills in all twelve settings 0.1.14
+#                removes with made-up values (scripts/haos-trim/old-options.json), starts it, writes data and adds the
+#                two MCP entries the old Odoo MCP sync used to create plus an owner entry; then the Supervisor updates it
+#                to the candidate (served by a one-off registry on the runner) without touching the options, and the
+#                steps record what the Supervisor does with the removed keys and check that the add-on starts once and
+#                holds, the seven kept settings still apply, none of the removed features comes back, the old MCP
+#                entries are removed and the owner's is kept, direct model connections keep 32000, and the data is kept
+on:
+  push:
+    branches:
+      - 'wtb/1200-haos-trim-test'
+  workflow_dispatch:
+concurrency:
+  group: haos-trim-${{ github.sha }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+env:
+  CANDIDATE_REF: 86fa75c18678ea3cdb808faeb3d4f6d41a0be697
+  CANDIDATE_VERSION: '0.1.14'
+  FROM_TAG: '0.1.12'
+  FROM_REF: 'v0.1.12'
+jobs:
+  build-amd64:
+    name: build amd64 candidate (PR 69)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    steps:
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/share/boost /usr/local/julia* \
+            /usr/local/.ghcup /opt/hostedtoolcache/CodeQL 2>/dev/null || true
+          df -h / /mnt | tail -n 2
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ env.CANDIDATE_REF }}
+          persist-credentials: false
+      - name: Obtain the pinned upstream source and prepare it
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$CANDIDATE_REF"
+          source_url=$(python3 -c 'import json; print(json.load(open("source.lock.json"))["upstream_repository"])')
+          source_commit=$(python3 -c 'import json; print(json.load(open("source.lock.json"))["upstream_commit"])')
+          git init -q .build/unmodified
+          git -C .build/unmodified fetch -q --depth=1 "$source_url" "$source_commit"
+          git -C .build/unmodified checkout -q --detach FETCH_HEAD
+          test "$(python3 scripts/check-release-inputs.py --arch amd64)" = "$CANDIDATE_VERSION"
+          python3 -B scripts/test-dockerfile-parity.py
+          python3 scripts/prepare-source.py --repo .build/unmodified
+      - name: Offline bundle
+        timeout-minutes: 30
+        run: |
+          python3 toolchain/scripts/fetch-vendor.py --arch amd64
+          cmp toolchain/locks/SHA256SUMS toolchain/vendor/SHA256SUMS
+      - name: Build
+        run: |
+          set -euo pipefail
+          bash scripts/build.sh
+          docker image inspect -f '{{.Id}}' "woowtechbot-candidate:$CANDIDATE_VERSION" | tee candidate.id
+      - name: Save the image
+        run: |
+          set -euo pipefail
+          sudo mkdir -p /mnt/out && sudo chown "$(id -u)" /mnt/out
+          docker builder prune -af >/dev/null || :
+          docker save "woowtechbot-candidate:$CANDIDATE_VERSION" | gzip -1 > /mnt/out/full-image.tar.gz
+          cp candidate.id /mnt/out/full-image.id
+          (cd /mnt/out && sha256sum full-image.tar.gz > full-image.tar.gz.sha256 && cat full-image.tar.gz.sha256 && ls -l)
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: haos-trim-amd64-candidate
+          path: /mnt/out
+          compression-level: 0
+          retention-days: 3
+
+  upgrade:
+    name: HAOS generic-x86-64 upgrade 0.1.12 (GHCR) -> 0.1.14 candidate
+    needs: build-amd64
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    env:
+      OUT: ${{ github.workspace }}/haos-trim/upgrade
+      IMAGE: woowtechbot-candidate:0.1.14
+      ADDON_ARCH: amd64
+      VARIANT: full
+      HAOS_ARCH: x86-64
+      HAOS_WORK: /mnt/haos
+      HAOS_MEM_MB: '10240'
+      HAOS_NEED_CORE: '1'
+      HAOS_WAIT_MIN: '45'
+      HEALTH_WAIT_S: '300'
+      HA_CREDS: ${{ github.workspace }}/../ha-creds.json
+    steps:
+      - name: Runner and KVM
+        run: |
+          uname -a; nproc; free -g; df -h / /mnt | tail -n 2
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm; sleep 1; ls -l /dev/kvm
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/share/boost /usr/local/julia* \
+            /usr/local/.ghcup /opt/hostedtoolcache/CodeQL 2>/dev/null || true
+          sudo mkdir -p /mnt/haos /mnt/image && sudo chown "$(id -u)" /mnt/haos /mnt/image
+          df -h / /mnt | tail -n 2
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Tools
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq qemu-system-x86 qemu-utils ovmf dosfstools mtools >/dev/null
+          pip install -q --break-system-packages pyyaml
+          mkdir -p "$OUT"
+      - name: Download HAOS ${{ env.HAOS_ARCH }} and check its sha256
+        run: bash scripts/haos-real/vm.sh fetch && cp /mnt/haos/image.json "$OUT/haos-image.json"
+      - name: Start HAOS
+        run: bash scripts/haos-real/vm.sh start && cp /mnt/haos/accel "$OUT/accelerator.txt"
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: haos-trim-amd64-candidate
+          path: /mnt/image
+      - name: Load the candidate image
+        run: |
+          set -euo pipefail
+          cd /mnt/image
+          sha256sum -c full-image.tar.gz.sha256
+          gunzip -c full-image.tar.gz | docker load
+          rm -f full-image.tar.gz
+          test "$(docker image inspect -f '{{.Id}}' "$IMAGE")" = "$(cat full-image.id)"
+          docker image inspect -f '{{json .Config.Labels}}' "$IMAGE" | jq '{version: ."org.opencontainers.image.version", arch: ."io.hass.arch", core: ."io.woowtech.core.version"}' | tee "$OUT/candidate-labels.json"
+          cp full-image.id "$OUT/candidate-image-id.txt"
+      - name: Wait for HAOS, the Supervisor and HA Core
+        timeout-minutes: 60
+        run: |
+          status=0; bash scripts/haos-real/vm.sh wait || status=$?
+          cp /mnt/haos/core-first-answer.txt /mnt/haos/ha-origin "$OUT/" 2>/dev/null || :
+          exit $status
+      - name: Record the real system
+        run: bash scripts/haos-real/steps.sh system
+      - name: Onboarding (REST API)
+        run: bash scripts/haos-real/steps.sh onboard
+      - name: Install 0.1.12 from GHCR with all twelve removed settings filled in (fake values), write data
+        timeout-minutes: 45
+        run: bash scripts/haos-trim/steps.sh install-old
+      - name: Supervisor update 0.1.12 -> 0.1.14 candidate, options untouched; verdict
+        timeout-minutes: 45
+        run: bash scripts/haos-trim/steps.sh update
+      - name: Collect
+        if: always()
+        run: |
+          tail -c 20000 /mnt/haos/serial.log > "$OUT/serial-log-tail.txt" 2>/dev/null || :
+          bash scripts/haos-real/vm.sh ssh 'docker exec hassio_cli ha supervisor logs' 2>/dev/null | tail -n 200 > "$OUT/supervisor-log-tail.txt" || :
+          bash scripts/haos-real/vm.sh ssh 'for c in $(docker ps -a --format "{{.Names}}" | grep -E "^(app|addon)_local_woowtechbot$"); do docker logs --tail 200 $c; done' > "$OUT/addon-log-end-tail.txt" 2>&1 || :
+          bash scripts/haos-real/vm.sh stop || :
+          rm -f "$HA_CREDS"
+          ls -la "$OUT"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: haos-trim-upgrade-amd64
+          path: haos-trim/upgrade
+          retention-days: 7

@@ -1,0 +1,22 @@
+{
+ "_why": "0.1.12 options for the upgrade test of the 0.1.14 settings trim: the seven kept settings plus every one of the twelve removed settings, with made-up values only (reserved .invalid hosts, fixed fake tokens). ingress_origin is filled in by the steps (the VM's HA address).",
+ "options": {
+  "public_url": "",
+  "server_name": "trim-upgrade-test",
+  "timezone": "Asia/Taipei",
+  "turns_max_running": 3,
+  "first_admin_email": "seed@trim-test.example.invalid",
+  "llm_gw_enabled": true,
+  "llm_gw_upstream": "https://models.example.invalid/v1",
+  "llm_gw_max_tokens": 1234,
+  "apporo_odoo_mcp_url": "https://mcp-a.example.invalid/private_fixture_a/mcp",
+  "woow_prod_odoo_mcp_url": "https://mcp-b.example.invalid/private_fixture_b/mcp",
+  "signin_relay_url": "https://relay.example.invalid/api/woowtechbot/signin-mail",
+  "signin_relay_token": "wtbha1.11111111-1111-4111-8111-111111111111.AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+  "signin_access_client_id": "fixture.access",
+  "signin_access_client_secret": "fixture-access-secret-not-real",
+  "android_push_enabled": true,
+  "android_push_relay_url": "https://push.example.invalid/v1/android-push",
+  "android_push_credential": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+ }
+}
