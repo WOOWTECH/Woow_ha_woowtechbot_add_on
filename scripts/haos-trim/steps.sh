@@ -97,6 +97,7 @@ case $step in
     sup_ok GET /addons/$SLUG/info | jq '{options_keys: (.data.options | keys), schema_keys: ([.data.schema[]?.name] // null)}' \
       | tee "$OUT/supervisor-options-after-update.json"
     in_addon "--user 0" "$TRIM/probe.mjs" | tee "$OUT/probe-updated.json"
+    in_addon "--user 1001:1001" "$TRIM/probe.mjs" env | tee "$OUT/probe-updated-env.json"
     # Data written by 0.1.12 is still there.
     hs "docker exec -i --user 0 $CONTAINER sh -c 'umask 077; cat > /tmp/haos-state.json'" < "$RUNNER_TEMP/state.json"
     in_addon "--user 0" "$REPO/scripts/test-candidate-lifecycle.mjs" restart-verify /tmp/haos-state.json | tee "$OUT/lifecycle-after-update.json" || status=1
@@ -119,7 +120,7 @@ out, removed, kept = Path(sys.argv[1]), json.loads(sys.argv[2]), json.loads(sys.
 probe = json.loads((out / 'probe-updated.json').read_text().strip().splitlines()[-1])
 info = json.loads((out / 'addon-info-updated.json').read_text())
 log = (out / 'addon-log-updated-container.txt').read_text(errors='replace')
-env = probe.get('server_env') or {}
+env = json.loads((out / 'probe-updated-env.json').read_text().strip().splitlines()[-1]).get('server_env') or {}
 stored = json.loads((out / 'supervisor-options-after-update.json').read_text())['options_keys']
 checks = {
   'version_is_candidate': info.get('version') == '0.1.14',
