@@ -1,5 +1,5 @@
 {
-  "version": "0.1.12",
+  "version": "0.1.13",
   "upstream_version": "0.1.219",
   "upstream_repository": "https://github.com/milind-soni/OpenMausBot.git",
   "upstream_commit": "134287231845c07d3a8129e413a1346f06d968f6",
@@ -10,7 +10,7 @@
     "aarch64"
   ],
   "port_base_commit": "8272d0db8a60989348767f5546c5df16beae98b3",
-  "port_commit": "9cac883148eeb1d29feae188d87aae83c7755de6",
-  "port_tree": "7d0ce8fe7b5f2c181d651a340df1b6c9e9cb445c",
-  "port_listing_sha256": "ad124e7ee69403916ac4bf316936d0d28f74965223e4e885a4c749147d12644b"
+  "port_commit": "6edc59c8481f3402402f2a30476c1ccbfb535c31",
+  "port_tree": "277a06db137d1c1e7ebae3a5574dd5972c91df0a",
+  "port_listing_sha256": "e28f1885cd305d1d826f91479cff507eb8a236b593e062a3565feaf3d360718d"
 }
