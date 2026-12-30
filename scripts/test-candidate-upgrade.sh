@@ -37,8 +37,8 @@ cleanup() {
 }
 trap cleanup EXIT
 mkdir -m 700 "$work/data" "$work/fixture" "$work/restored"
-printf '%s\n' '{"public_url":"","ingress_origin":"https://ha.example.invalid","llm_gw_enabled":false}' > "$work/old-options.json"
-printf '%s\n' '{"public_url":"","ingress_origin":"https://ha.example.invalid","llm_gw_enabled":false,"first_admin_email":"new-option@upgrade.example.invalid"}' > "$work/new-options.json"
+printf '%s\n' '{"public_url":"","ingress_origin":"https://ha.example.invalid"}' > "$work/old-options.json"
+printf '%s\n' '{"public_url":"","ingress_origin":"https://ha.example.invalid","first_admin_email":"new-option@upgrade.example.invalid"}' > "$work/new-options.json"
 chmod 600 "$work/"*options.json
 boot() {
   docker run -d --name "$name" --network none --memory 4g --cpus 2 \

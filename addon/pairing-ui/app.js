@@ -264,10 +264,6 @@
     const notices = ready ? service.notices : [];
     byId('notices-card').hidden = !notices.length;
     byId('notices-list').textContent = notices.join('\n');
-    byId('email-status').textContent = ready ? service.emailReady ? '已設定寄信連線' : '尚未設定寄信連線' : unavailable;
-    byId('email-help').textContent = ready ? service.emailReady
-      ? '寄信連線已設定，請在 woowtechbot 登入頁申請驗證碼；寄送結果以實際收信為準。'
-      : 'Email 登入服務尚未就緒。你仍可使用一次性裝置配對。' : '確認服務狀態後，這裡會顯示 Email 登入服務是否就緒。';
     byId('phone-summary').textContent = ready ? phoneReady()
       ? '手機連線網址已設定，可以前往手機 App 配對。'
       : '手機配對尚未開放：請先在 HA 外掛設定填入手機可連線的 public_url。' : '確認服務狀態後，這裡會顯示手機連線設定。';
@@ -332,13 +328,13 @@
     try {
       const result = await api('./api/status');
       if (cycle !== generation) return;
-      if (!result || typeof result.adminEmailConfigured !== 'boolean' || typeof result.emailReady !== 'boolean' ||
+      if (!result || typeof result.adminEmailConfigured !== 'boolean' ||
           (result.publicUrl != null && typeof result.publicUrl !== 'string')) {
         throw new DisplayError('服務狀態尚未就緒，請稍後重新檢查。');
       }
       // seedStatus may be structured. Do not expose it or an administrator email.
       const publicUrl = result.publicUrl?.trim() || '';
-      service = { adminEmailConfigured: result.adminEmailConfigured, emailReady: result.emailReady,
+      service = { adminEmailConfigured: result.adminEmailConfigured,
         publicUrl: publicUrl ? httpOrigin(publicUrl) : '', notices: optionNotices(result.notices) };
       connection = 'ready';
       render();

@@ -96,7 +96,7 @@ async function jsonBody(req) {
 // origin is used (requestIngressOrigin), the pairing link is relative to the Ingress page, and the
 // HA administrator check asks Core on the internal hassio network (INTERNAL_CORE).
 // notices are the optional features that are off because their options are incomplete.
-function createPortal({ origin, publicUrl, adminEmailConfigured, seedStatus, emailReady, notices = [],
+function createPortal({ origin, publicUrl, adminEmailConfigured, seedStatus, notices = [],
   verify = token => (origin ? verifyHaAdmin(origin, token) : verifyAtInternalCore(token)), call = localPairing,
   renderQr = require('./qr.cjs').qrSvg, assetRoot = path.join(__dirname, 'pairing-ui'), now = Date.now }) {
   const pending = new Map();
@@ -180,7 +180,7 @@ function createPortal({ origin, publicUrl, adminEmailConfigured, seedStatus, ema
       } finally { verifying--; }
       if (!user || typeof user.id !== 'string' || !user.id) throw new AccessError(403, '無法確認管理員身分。');
       if (route === '/api/status' && req.method === 'GET') return send(res, 200, {
-        adminEmailConfigured, emailReady, publicUrl, seedStatus, haOrigin: origin ? 'configured' : 'automatic', notices: shownNotices });
+        adminEmailConfigured, publicUrl, seedStatus, haOrigin: origin ? 'configured' : 'automatic', notices: shownNotices });
       if (route !== '/api/pairing' || !['GET', 'POST', 'DELETE'].includes(req.method)) return send(res, 404, { error: '找不到操作。' });
       const body = req.method === 'POST' ? await jsonBody(req) : null;
       const kind = body?.kind ?? url.searchParams.get('kind');

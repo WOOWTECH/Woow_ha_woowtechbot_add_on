@@ -6,18 +6,23 @@ const path = require('node:path');
 const { ingressOriginOption, requestIngressOrigin, rewriteHeaders, trustedIngressRequest } = require('./ingress-path.cjs');
 const { PORTAL, createPortal } = require('./pairing-portal.cjs');
 const { seedAdminEmail } = require('./admin-email.cjs');
-const { mailSettings } = require('./mail-settings.cjs');
-const { parseManagedMcp, startManagedMcpSync } = require('./managed-mcp.cjs');
 const { rewriteAuthCacheHeaders } = require('./auth-cache.cjs');
+const { startLegacyMcpCleanup } = require('./legacy-mcp-cleanup.cjs');
 const { publicationOption, managementOriginAllowed } = require('./publication-settings.cjs');
 const { createPublishedEdge } = require('./published-edge.cjs');
-const { androidPushSettings } = require('./android-push-settings.cjs');
 const { serverName } = require('./server-name.cjs');
 const { withoutSupervisorAccess } = require('./child-env.cjs');
 const { dataFormatNotice } = require('./data-format-notice.cjs');
 const { publicUrlOption } = require('./hosting-settings.cjs');
-const { llmGatewaySettings } = require('./llm-gw-settings.cjs');
 const { ENV: OPTION_NOTICES, decodeNotices, logLine, mergeNotices, notice } = require('./option-notices.cjs');
+
+// Direct model connections (OpenAI-compatible) that set no output limit of their own get this one. Until 0.1.13 it came
+// from the llm_gw_max_tokens option; 0.1.15 removed that option (and the model gateway) and keeps the same default.
+const DIRECT_MODEL_MAX_TOKENS = '32000';
+const REMOVED_FEATURE_ENV = Object.freeze(['WOOWTECHBOT_MANAGED_MCP_JSON',
+  'OMB_SIGNIN_RELAY_URL', 'OMB_SIGNIN_RELAY_TOKEN', 'OMB_SIGNIN_ACCESS_CLIENT_ID', 'OMB_SIGNIN_ACCESS_CLIENT_SECRET',
+  'OMB_SIGNIN_SMTP_URL', 'OMB_SIGNIN_SMTP_FROM',
+  'WOOWTECH_ANDROID_PUSH', 'WOOWTECH_ANDROID_PUSH_RELAY', 'WOOWTECH_ANDROID_PUSH_CREDENTIAL']);
 
 function start() {
   // Every option is optional (0.1.9); options.json can even be {}. A feature that is on but not
@@ -30,16 +35,11 @@ function start() {
   const configuredIngressOrigin = ingressSetting.origin;
   const publicationSetting = publicationOption({ ...options, public_url: publicUrl });
   const publication = publicationSetting.settings;
-  const managedMcp = parseManagedMcp(process.env.WOOWTECHBOT_MANAGED_MCP_JSON);
-  const mail = mailSettings(options, process.env);
-  const androidPush = androidPushSettings(options);
-  const llmGateway = llmGatewaySettings(options);
   const hostingInternal = process.env.WOOWTECHBOT_HOSTING_INTERNAL_URL || '';
   if (hostingInternal && hostingInternal !== 'http://127.0.0.1:8788') throw new Error('invalid internal hosting relay URL');
   // supervisor.cjs has logged its own notices already; log only the ones found here.
   const inherited = decodeNotices(process.env[OPTION_NOTICES]);
-  const local = [publicUrlSetting.notice, ingressSetting.notice, publicationSetting.notice, mail.notice, androidPush.notice,
-    ...llmGateway.notices].filter(Boolean);
+  const local = [publicUrlSetting.notice, ingressSetting.notice, publicationSetting.notice].filter(Boolean);
   const known = new Set(inherited.map(item => item.key));
   for (const item of mergeNotices(local)) if (!known.has(item.key)) console.warn(logLine(item));
   if (!configuredIngressOrigin) console.log('settings: ingress_origin is empty; the HA address is taken from each Ingress request');
@@ -78,19 +78,17 @@ function start() {
   const mainSocket = path.join(run, 'http.sock');
   const hookSocket = path.join(run, 'hooks.sock');
   const childEnvironment = withoutSupervisorAccess(process.env);
-  delete childEnvironment.WOOWTECHBOT_MANAGED_MCP_JSON;
   delete childEnvironment[OPTION_NOTICES];
-  delete childEnvironment.WOOWTECH_ANDROID_PUSH;
-  delete childEnvironment.WOOWTECH_ANDROID_PUSH_RELAY;
-  delete childEnvironment.WOOWTECH_ANDROID_PUSH_CREDENTIAL;
-  const env = { ...childEnvironment, ...mail.env, ...androidPush.env, HOME: '/data', OMB_DATA_DIR: '/data/.openmausbot',
+  // Company sign-in mail and Android Direct push have no add-on setting since 0.1.15. The server keeps both features
+  // and turns them on from these variables, so nothing from the add-on's own environment may switch them on.
+  for (const name of REMOVED_FEATURE_ENV) delete childEnvironment[name];
+  const env = { ...childEnvironment, WOOWTECH_ANDROID_PUSH: '0', HOME: '/data', OMB_DATA_DIR: '/data/.openmausbot',
     OMB_TUNNEL_SOCKET: mainSocket, OMB_WEBHOOK_SOCKET: hookSocket,
     OMB_PUBLIC_URL: publicUrl, OMB_WEBHOOK_PUBLIC_URL: publicUrl, OMB_CONTROL_PLANE_URL: '',
     OMB_SERVER_NAME: serverName(process.env),
-    OMB_OPENAI_COMPAT_MAX_TOKENS: String(llmGateway.maxTokens) };
-  const emailReady = mail.enabled;
+    OMB_OPENAI_COMPAT_MAX_TOKENS: DIRECT_MODEL_MAX_TOKENS };
   const portal = createPortal({ origin: configuredIngressOrigin?.origin || null, publicUrl,
-    adminEmailConfigured: seedStatus !== 'invalid-email' && Boolean(String(options.first_admin_email || '').trim()), seedStatus, emailReady, notices });
+    adminEmailConfigured: seedStatus !== 'invalid-email' && Boolean(String(options.first_admin_email || '').trim()), seedStatus, notices });
   const child = spawn('node', ['/app/dist-server/server-launcher.js'], { cwd: '/app', env, stdio: 'inherit' });
   const headers = (req, isIngress) => {
     const site = isIngress ? requestIngressOrigin(req, configuredIngressOrigin) : null;
@@ -123,9 +121,10 @@ function start() {
       res.writeHead(302, { location: publication.origin + req.url, 'cache-control': 'no-store' }); res.end(); return;
     }
     if (pathname === PORTAL || pathname.startsWith(PORTAL + '/')) { void portal(req, res, prefix); return; }
-    if (!emailReady && pathname.startsWith('/api/auth/email/')) {
+    // Email sign-in codes need a mail service the add-on no longer configures (0.1.15): sign in by pairing.
+    if (pathname.startsWith('/api/auth/email/')) {
       res.writeHead(503, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
-      res.end(JSON.stringify({ error: '驗證碼寄信尚未設定，請從 HA 管理入口使用一次性配對。' })); return;
+      res.end(JSON.stringify({ error: 'HA 外掛不提供 Email 驗證碼登入，請從 HA 管理入口使用一次性配對。' })); return;
     }
     if (isIngress && pathname === '/' && req.method === 'GET') {
       const session = http.request({ ...upstream(req, true), method: 'GET', path: '/api/auth/session' }, response => {
@@ -180,11 +179,13 @@ function start() {
   ingress.listen(8099, '0.0.0.0');
   if (published) published.listen(8081, '0.0.0.0');
   let stopping = false;
-  let managedSync = null;
+  // Entries the removed Odoo MCP settings left in the app (0.1.13 and older) point at gateways that no longer exist:
+  // remove them in the background once the server answers (the fixed loopback owner API). Never stops the add-on.
+  const legacyMcp = startLegacyMcpCleanup({ host: '127.0.0.1', port: 8799 });
   function stop(signal) {
     if (stopping) return;
     stopping = true;
-    if (managedSync) managedSync.cancel();
+    legacyMcp.cancel();
     edge.close();
     ingress.close();
     if (published) published.close();
@@ -193,27 +194,6 @@ function start() {
   }
   process.on('SIGTERM', () => stop('SIGTERM'));
   process.on('SIGINT', () => stop('SIGINT'));
-  // The upstream explicitly treats its Unix tunnel socket as a remote proxy, so
-  // management requests use the fixed loopback owner API instead.
-  // A slow start (first boot, a busy or emulated machine) is not a failure:
-  // startManagedMcpSync logs a warning and retries in the background, and does
-  // not wait at all when no protected Odoo connection is turned on. Only a real
-  // problem (for example a name conflict or a refused change) stops the add-on,
-  // and only while a protected Odoo connection is turned on: with none turned
-  // on, a failed clean-up of an earlier entry is a warning and the next start
-  // tries again. The pending file (written as the maus user, so it lives in the
-  // add-on's /data and its backup) remembers an entry the add-on created but has
-  // not enabled yet, so the next start finishes it instead of treating it as
-  // turned off by the owner.
-  managedSync = startManagedMcpSync({ host: '127.0.0.1', port: 8799 }, managedMcp,
-    { firstWindowMs: 60000, pendingPath: '/data/.woowtechbot-managed-mcp-pending.json' });
-  void managedSync.done.then(result => {
-    if (result.changes.length) console.log(`managed MCP: ${result.changes.join(', ')}`);
-  }).catch(error => {
-    console.error(`managed MCP: failed to apply the protected Odoo connections (${String(error?.message || error).slice(0, 200)})`);
-    process.exitCode = 1;
-    stop('SIGTERM');
-  });
   edge.on('error', error => { console.error('edge:', error.message); process.exitCode = 1; stop('SIGTERM'); });
   ingress.on('error', error => { console.error('ingress:', error.message); process.exitCode = 1; stop('SIGTERM'); });
   if (published) published.on('error', error => { console.error('published:', error.message); process.exitCode = 1; stop('SIGTERM'); });

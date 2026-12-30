@@ -24,16 +24,12 @@ RUN mkdir -p /opt/woowtechbot && ln -s /opt/omb-tools /opt/woowtechbot/conda && 
     test -f /app/dist-server/document-xlsx.py && \
     test -f /app/dist-server/file-render-documents.py && test -f /app/dist-server/file-render-video.py && \
     command -v espeak-ng && test -d /usr/lib/x86_64-linux-gnu/espeak-ng-data
-RUN groupadd --system woow-mcp && \
-    useradd --system --gid woow-mcp --no-create-home --home-dir /nonexistent --shell /usr/sbin/nologin woow-mcp
-COPY addon/launcher.cjs addon/ingress-path.cjs addon/supervisor.cjs addon/llm-gw.mjs addon/child-env.cjs /opt/omb-addon/
+COPY addon/launcher.cjs addon/ingress-path.cjs addon/supervisor.cjs addon/child-env.cjs /opt/omb-addon/
 COPY addon/hosting-settings.cjs addon/hosting-relay.mjs /opt/omb-addon/
 COPY addon/auth-cache.cjs addon/publication-settings.cjs addon/published-edge.cjs /opt/omb-addon/
 COPY addon/admin-email.cjs addon/ha-admin.cjs addon/pairing-portal.cjs addon/qr.cjs /opt/omb-addon/
-COPY addon/mail-settings.cjs /opt/omb-addon/
-COPY addon/option-notices.cjs addon/llm-gw-settings.cjs /opt/omb-addon/
-COPY addon/android-push-settings.cjs addon/server-name.cjs addon/data-format-notice.cjs /opt/omb-addon/
-COPY addon/managed-mcp.cjs addon/odoo-mcp-settings.cjs addon/odoo-mcp-readonly.mjs /opt/omb-addon/
+COPY addon/option-notices.cjs addon/legacy-mcp-cleanup.cjs /opt/omb-addon/
+COPY addon/server-name.cjs addon/data-format-notice.cjs /opt/omb-addon/
 COPY addon/pairing-ui /opt/omb-addon/pairing-ui
 COPY addon/vendor /opt/omb-addon/vendor
 COPY LICENSE NOTICE CHANGES.md /usr/share/doc/woowtechbot/

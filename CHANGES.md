@@ -4,6 +4,20 @@ Derived from OpenMausBot v0.1.219, commit 134287231845c07d3a8129e413a1346f06d968
 v0.1.207, commit 9bb446bd024cec72cb7fc635a034b8de3aa86ae6, and the release candidates before 0.1.7 on v0.1.169,
 commit b832de78c43c8d76e92d6f50fb1a8d33be364480.
 
+- 0.1.15: Settings trimmed from 19 to 7 (core unchanged: OpenMausBot 0.1.219, same data format; the shared core
+  patches are not changed). Kept: public_url, ingress_origin, server_name and timezone (shown by default), and the
+  optional turns_max_running, first_admin_email and published_url (hidden until "show unused optional configuration
+  options" is on); these seven behave as before. Removed, together with the add-on code behind them:
+  apporo_odoo_mcp_url and woow_prod_odoo_mcp_url (the loopback read-only gateways on 8093/8094 and the managed MCP
+  sync; on start the add-on deletes an app MCP entry that still has the old name ha_apporo_odoo_ro or
+  ha_woow_prod_odoo_ro and points at the old loopback gateway, and leaves any other entry alone);
+  llm_gw_max_tokens, llm_gw_enabled and llm_gw_upstream (the loopback model gateway on 8092; direct OpenAI-compatible
+  connections keep the fixed default output limit of 32000 tokens); signin_relay_url, signin_relay_token,
+  signin_access_client_id and signin_access_client_secret (no company sign-in mail and no email sign-in codes on
+  HA: sign in with a pairing code; the pairing page no longer shows an email sign-in row); android_push_enabled,
+  android_push_relay_url and android_push_credential (no closed-app push for the directly installed Android app;
+  notifications while the app is open or keeps its connection are unchanged). Values of removed settings left from
+  an older version are ignored: the add-on starts normally and never logs or shows them.
 - 0.1.14: Customer turns (Bot API and LINE threads) on the chat-completions engines, and bot memory (new shared patch
   0052-customer-turn-answers.patch on top of 0051). Owner threads are unchanged. Fixed: on a customer's turn whose
   only tool is the question tool, the "announced action" check is skipped, so an ordinary reply is no longer

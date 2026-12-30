@@ -4,13 +4,13 @@ const assert = require('node:assert/strict');
 const { decodeNotices, encodeNotices, logLine, mergeNotices, notice, publicNotices } = require('./option-notices.cjs');
 
 test('notices round-trip through the environment, first one per key wins, the page gets feature and reason only', () => {
-  const a = notice('android_push', 'Android 遠端推播', '缺少中繼網址', 'Android push needs its HTTPS relay URL');
-  const b = notice('android_push', 'Android 遠端推播', 'later', 'later');
-  const c = notice('llm_gw', '模型輸出上限閘道', '缺少模型服務網址', 'llm_gw_upstream is required when the gateway is on');
+  const a = notice('published_url', '發布網站的獨立網址', '缺少 HTTPS 的手機可連線的服務網址', 'published_url needs an https public_url');
+  const b = notice('published_url', '發布網站的獨立網址', 'later', 'later');
+  const c = notice('public_url', '手機可連線的服務網址', '格式不對', 'public_url must be an http(s) origin');
   assert.deepEqual(mergeNotices([a], [b, c]), [a, c]);
   assert.deepEqual(decodeNotices(encodeNotices([a, c])), [a, c]);
-  assert.deepEqual(publicNotices([a]), [{ feature: 'Android 遠端推播', reason: '缺少中繼網址' }]);
-  assert.equal(logLine(a), 'settings: android_push is off: Android push needs its HTTPS relay URL');
+  assert.deepEqual(publicNotices([a]), [{ feature: '發布網站的獨立網址', reason: '缺少 HTTPS 的手機可連線的服務網址' }]);
+  assert.equal(logLine(a), 'settings: published_url is off: published_url needs an https public_url');
 });
 
 test('malformed notice lists are dropped instead of stopping the add-on', () => {

@@ -40,6 +40,5 @@
 | `run-commercial30-ha.py`（`public-setup`、`public-cleanup`）、`commercial30_delivery.py` | `BOT_ORIGIN` |
 | `test-installed-ha-load.sh` | `HA_ORIGIN`、`PUBLIC_URL`（bot 的公開來源） |
 | `test-phone-reconnect-live.mjs`、`test-phone-event-replay.mjs`（live 模式） | `BOT_ORIGIN`，必須是不含路徑、查詢與帳密的 https 來源；live 只會連這一個來源 |
-| `test-company-relay.mjs`（`verify` 階段） | `COMPANY_RELAY_SENDER`（受測 Odoo 固定使用的寄件地址） |
 
 來源一律不含結尾斜線與路徑，例如 `https://bot.example.com`。

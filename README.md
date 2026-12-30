@@ -51,15 +51,15 @@ PaaS 已驗證的 Published Apps、安全文件附件下載、OpenAI 相容模�
 
 11/23 在 rc.14 補測平板：原生 App 回答 bot 的選項卡片、點通知開到正確對話、鎖定再解鎖後仍停在原對話，三項都通過；後兩項因為 Mika 的畫面沒有通知列與鎖定畫面，由使用者動手。HA 產生的配對邀請連結可以用，但 App 2.0.0 沒有顯示確認畫面就直接配對，還多建一筆同名連線；已配對過的手機不要再開同一台伺服器的配對連結。詳見 [rc.14 實機驗收](docs/rc14-live-acceptance-20261123.md)。
 
-仍未標成完整商用驗收：相機實掃 QR 與可用行動網路切換尚未通過；FCM 已有分版本真機證據，詳見 [rc.23 驗收](docs/android-fcm-rc23.md)。POCO 偵測到一張 SIM，但尚未建立可用行動數據，不能寫成沒有 SIM 或沒有硬體。早先 Mika 解鎖／模型額度與舊來源診斷的失敗保留為歷史紀錄。GitHub／GHCR 分發範圍與多架構產物不由這輪推播測試判定。
+仍未標成完整商用驗收：相機實掃 QR 與可用行動網路切換尚未通過；FCM 已有分版本真機證據，詳見 [rc.23 驗收](docs/android-fcm-rc23.md)（歷史紀錄；0.1.15 起 HA 外掛已移除 Android 直裝版推播設定）。POCO 偵測到一張 SIM，但尚未建立可用行動數據，不能寫成沒有 SIM 或沒有硬體。早先 Mika 解鎖／模型額度與舊來源診斷的失敗保留為歷史紀錄。GitHub／GHCR 分發範圍與多架構產物不由這輪推播測試判定。
 
 同日以 rc.11 完成 5 個隔離測試對話的 30 輪真實 Claude Haiku 商用情境，另加 3 輪修正；首次輸出契約 28／30，修正後全部功能產物可驗。找到數值型別、固定樣板及 Excel PDF 字型問題，亦發現 CF 公開頁的一個 JS 例外。該 HTML `no-transform` 修正其後已隨 rc.12 部署，獨立補驗確認 CF 沒有注入 challenge script，兩個入口皆零網頁例外。見 [30 輪原始驗收](docs/commercial30-acceptance.md)、[rc.12 補驗](docs/rc12-cf-live-acceptance.md)及[交付規則](docs/commercial-delivery-checklist.md)；各輪測試資源均已清理。
 
-本外掛不依賴 PaaS chart 或 Odoo 平台。一般 MCP 設定能力由 OpenMausBot 提供；不預設任何端點。rc.11 可選填 Apporo 與 woow_prod 的專用 MCP 私密網址，外掛只把兩個 `127.0.0.1` 唯讀入口交給 OpenMausBot，原始網址留在不同 Linux 身分的閘道程序，寫入工具與未列入允許清單的方法會在對外連線前拒絕。
+本外掛不依賴 PaaS chart 或 Odoo 平台。一般 MCP 設定能力由 OpenMausBot 提供；不預設任何端點。0.1.15 起移除 rc.11 加入的 Apporo／woow_prod 專用 MCP 私密網址兩欄與其本機唯讀閘道；需要時請在應用的 MCP 設定自行新增。
 
 ## 設定
 
-所有選項都是選填（0.1.9 起），什麼都不填也能啟動。`ingress_origin` 可填 HA 的完整 origin，例如 `https://ha.example.com`，不含路徑或結尾斜線；留空時自動使用瀏覽器目前的 HA 網址，並向同一台 HA 的內部位址確認管理員身分。首次從 HA 側邊欄開啟會進入管理員配對頁，取得應用登入狀態後則直接開啟 woowtechbot。`public_url` 是手機 App 可連線的獨立入口，不能填 HA Ingress 的臨時路徑。HTTP 入口限可信區網或 VPN。
+所有選項都是選填（0.1.9 起），什麼都不填也能啟動。0.1.15 起只剩 7 欄：`public_url`、`ingress_origin`、`server_name`、`timezone`（預設顯示），以及 `turns_max_running`、`first_admin_email`、`published_url`（預設隱藏，在 HA 設定頁「顯示未使用的選用設定」打開）。`ingress_origin` 可填 HA 的完整 origin，例如 `https://ha.example.com`，不含路徑或結尾斜線；留空時自動使用瀏覽器目前的 HA 網址，並向同一台 HA 的內部位址確認管理員身分。首次從 HA 側邊欄開啟會進入管理員配對頁，取得應用登入狀態後則直接開啟 woowtechbot。`public_url` 是手機 App 可連線的獨立入口，不能填 HA Ingress 的臨時路徑。HTTP 入口限可信區網或 VPN。
 
 `public_url` 使用 HTTPS 時，rc.9 會啟用 Published Apps：bot 可用原生 `publish_app` 發表靜態頁面，成品及索引保存在 `/data/.woowtechbot-hosting`，可由獨立網址的 `/published/…` 開啟，也可經 HA Ingress 相同路徑顯示；冷備份會一併保存。發表 API 只聽 `127.0.0.1`，每次啟動產生強隨機權杖，外部入口只代理已公開的成品。狀態與檔案採序列化、原子寫入及孤兒回收；公開內容只接受 GET／HEAD；預設同網址模式以不含 `allow-same-origin` 的 CSP sandbox 隔離，rc.13 選填獨立發布網址時才允許作品自己的來源，兩種模式都不能沿用 woowtechbot 登入 session。沒有獨立網址或只使用 HTTP 時不啟用發表，避免產生不安全或無法分享的成品網址。PDF、Word、Excel、PowerPoint、文字及壓縮附件可由對話安全下載；HTML、可執行檔與未知格式仍拒絕。
 
@@ -67,11 +67,9 @@ PaaS 已驗證的 Published Apps、安全文件附件下載、OpenAI 相容模�
 
 `first_admin_email` 是選填的首次初始化信箱，只在尚無管理員時套用一次。後續請在 woowtechbot 管理帳號；改 HA 欄位、重啟或還原不會覆蓋已管理的清單。管理頁提供瀏覽器配對碼、複製連結、重產／取消及手機 QR，不必 SSH 或重啟才能取碼。取碼前會使用目前 HA 登入的短效權杖向 HA Core 驗證管理員身分。詳見[登入與配對](docs/pairing-options.md)。
 
-填入 email 不代表已啟用寄信。`signin_relay_url` 和密碼欄位 `signin_relay_token` 可接公司 Mailcow 代寄服務，採用既有登入信契約；網址須為 HTTPS 並以 `/api/woowtechbot/signin-mail` 結尾。若該精確路徑另受 Cloudflare Access Service Auth 保護，可成對填入 `signin_access_client_id`／`signin_access_client_secret`；只填一項、未完整設定 relay、含 CR/LF 或超出合理長度都會在啟動時拒絕。格式接受 Cloudflare 新舊可用的 header-safe credential，不限定 64 位十六進位。
+填入 email 不代表會寄信。0.1.15 起 HA 外掛不再提供公司登入信代寄（原 `signin_relay_url`、`signin_relay_token`、`signin_access_client_id`、`signin_access_client_secret` 四欄已移除），也不提供 Email 驗證碼登入；請用 HA 配對頁的一次性配對碼登入，手機用配對碼或 QR。
 
-Cloudflare 兩個 header 與 `Authorization: Bearer <signin_relay_token>` 分開；Service Auth 只通過邊界，Odoo 專用權杖仍由 origin 驗證，兩者不可互換。client 不跟隨 redirect，避免把任一憑證送到登入頁或其他 origin；只有 JSON 的 `ok: true` 才算成功，登入 HTML 或假成功回應均拒絕。寄件名稱、地址和內容由公司代寄端固定，HA 不保存公司的 SMTP 密碼。秘密會隨 HA 選項與備份保存，請保護備份；它們不會出現在應用設定 API，也不注入 bot 的子程序環境變數。woowtech HA 已核發專用 relay 權杖，實際呼叫不需 Cloudflare Access Service Auth。除公司端 `sent` 外，真實收件匣已收到八碼驗證碼，公開入口完成管理員 session、登出及同碼重用 401 拒絕；因此 Mailcow 投遞與單次登入均已端到端驗收。未配置寄信時仍會提供配對，不會改用上游帳號服務代寄。
-
-模型帳號由使用者在應用中設定。`llm_gw_max_tokens` 會直接套用到 OpenAI 相容驅動（Chat Completions 與 Responses fallback），預設 32000；仍需請求正規化時可另開啟 `llm_gw_enabled`、填寫 `llm_gw_upstream` origin，並在應用的模型設定選用 `http://127.0.0.1:8092/v1`。金鑰在應用中設定，不填在閘道網址。
+模型帳號由使用者在應用中設定。直接模型連線（OpenAI 相容）沒有自訂輸出上限時，固定使用預設 32000 tokens，避免長回覆在 4096 tokens 被截斷。0.1.15 起移除 `llm_gw_max_tokens`、`llm_gw_enabled`、`llm_gw_upstream` 三欄與本機模型閘道 `http://127.0.0.1:8092/v1`；曾在應用中改用該閘道網址的模型連線，請改回模型服務本身的網址。
 
 `/data` 保存應用資料與登入狀態。Supervisor 採冷備份；還原和降版仍須依版本的實測範圍操作。原 rc.9 安裝已建立只含此外掛的 partial backup，刻意改動測試標記後還原，資料、bot、管理員與 relay 設定均精確保留；其後整台 HA 主機重啟，外掛由 boot auto 自行恢復。rc.11 另建立含兩個 MCP 選項的 partial backup，清空選項並修改標記後實際還原；標記、資料格式、bot 身分、兩個隔離閘道與唯讀查詢均恢復。重啟後受限並行文件／資料／OCR／SSE 負載亦通過。rc.12 再完成包含新 Codex 登入的 partial cold restore。獨立網址由 CF Web GUI 的 PaaS 連結提供；Claude、Codex 各自的真實訂閱恢復已有證據，原生手機剩餘項目與商店分發仍待完成，詳見 [驗收範圍](docs/acceptance.md)及[分發狀態](docs/distribution.md)。
 
@@ -86,7 +84,7 @@ Cloudflare 兩個 header 與 `Authorization: Bearer <signin_relay_token>` 分開
 
 `scripts/test-candidate-browser.sh IMAGE OUTPUT_DIR` 和 `scripts/test-candidate-lifecycle.sh IMAGE OUTPUT_DIR` 補驗頁面／瀏覽器串流及資料重啟／冷還原，需先設定 `EXPECTED_IMAGE_ID` 為已記錄的完整 image id。只在外部 builder 執行，使用全新合成資料並自行清除；前者使用模擬 Supervisor 傳輸，兩者均不代表 HA 實機驗收。
 
-其他獨立驗收入口：`test-candidate-upgrade.sh` 以指定的舊版映像檢查資料升級與備份回復（本輪為 rc.8→rc.9）；`test-candidate-load.sh` 檢查並行工具、串流、記憶體及產物；`test-candidate-model.sh` 只接已授權的測試模型金鑰 stdin，會產生真實模型費用；`test-candidate-signin.sh` 使用本機 HTTPS 郵件替身檢查驗證碼與 TLS，完全不實寄。各腳本均需固定映像 ID，證據會標明測試範圍。
+其他獨立驗收入口：`test-candidate-upgrade.sh` 以指定的舊版映像檢查資料升級與備份回復（本輪為 rc.8→rc.9）；`test-candidate-load.sh` 檢查並行工具、串流、記憶體及產物；`test-candidate-model.sh` 只接已授權的測試模型金鑰 stdin，會產生真實模型費用。各腳本均需固定映像 ID，證據會標明測試範圍。
 
 Chromium 使用 `OMB_BROWSER_SANDBOX=0` 配合容器隔離；應用仍以非 root 的 maus 執行。此設定沒有改動 HA 主機的保護模式或其他服務。
 

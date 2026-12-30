@@ -20,9 +20,9 @@ network="woowtechbot-published-${work##*.}"
 data="$work/data"; mkdir -m 700 "$data"
 options="$work/options.json"
 if [[ "$publication_mode" == isolated ]]; then
-  printf '%s\n' '{"public_url":"https://bot.example.test","ingress_origin":"https://ha.example.test","published_url":"https://apps.example.test","llm_gw_enabled":false}' > "$options"
+  printf '%s\n' '{"public_url":"https://bot.example.test","ingress_origin":"https://ha.example.test","published_url":"https://apps.example.test"}' > "$options"
 else
-  printf '%s\n' '{"public_url":"https://bot.example.test","ingress_origin":"https://ha.example.test","llm_gw_enabled":false}' > "$options"
+  printf '%s\n' '{"public_url":"https://bot.example.test","ingress_origin":"https://ha.example.test"}' > "$options"
 fi
 chmod 600 "$options"
 

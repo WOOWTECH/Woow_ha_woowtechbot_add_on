@@ -42,7 +42,7 @@ docker run -d --name "$name" --network none --cap-add NET_ADMIN \
   --mount "type=bind,src=$hostout,dst=/results" \
   -e OMB_CONTROL_PLANE_URL= -e OMB_DISABLE_MODEL_MANIFEST_FETCH=1 -e OMB_DISABLE_MODEL_CATALOG_FETCH=1 \
   --entrypoint sh "$image" -c '
-    printf "%s" '\''{"public_url":"https://phone.test","first_admin_email":"seed@example.test","ingress_origin":"http://ha.test:8123","llm_gw_enabled":false}'\'' > /data/options.json
+    printf "%s" '\''{"public_url":"https://phone.test","first_admin_email":"seed@example.test","ingress_origin":"http://ha.test:8123"}'\'' > /data/options.json
     exec node /opt/omb-addon/supervisor.cjs
   ' >/dev/null
 docker exec -i -u 0 "$name" python3 - <<'PY'

@@ -5,17 +5,22 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 const { EventEmitter } = require('node:events');
-// The two allow-listed Odoo MCP hosts are read from the module under test, not repeated here.
-const [apporo, woowProd] = require('./odoo-mcp-settings.cjs').DEFINITIONS;
+// Every setting 0.1.15 removed, with made-up values: an upgraded installation can still have them in options.json.
+const REMOVED_OPTIONS = Object.freeze({
+  llm_gw_enabled: true, llm_gw_upstream: 'https://models.example.test/v1', llm_gw_max_tokens: 1234,
+  apporo_odoo_mcp_url: 'https://mcp-a.example.test/private_fixture_a/mcp',
+  woow_prod_odoo_mcp_url: 'https://mcp-b.example.test/private_fixture_b/mcp',
+  signin_relay_url: 'https://relay.example.test/api/woowtechbot/signin-mail', signin_relay_token: 'fixture-relay-token',
+  signin_access_client_id: 'fixture.access', signin_access_client_secret: 'fixture-access-secret',
+  android_push_enabled: true, android_push_relay_url: 'https://push.example.test/v1/android-push',
+  android_push_credential: 'fixture-push-credential',
+});
 
-test('Supervisor starts loopback hosting and the optional model gateway before the app with one in-memory token', () => {
+test('Supervisor starts loopback hosting before the app with one in-memory token, and nothing for the removed settings', () => {
   const spawns = [], requests = [], ownership = [];
   const fakeFs = { readFileSync(file) {
-    if (file === '/data/options.json') return JSON.stringify({ public_url: 'https://bot.example.test',
-      llm_gw_enabled: true, llm_gw_upstream: 'https://models.example.test/v1', llm_gw_max_tokens: 32000,
-      [apporo.option]: `https://${apporo.host}/private_fixture_a/mcp`,
-      [woowProd.option]: `https://${woowProd.host}/private_fixture_b/mcp` });
-    if (file === '/etc/passwd') return 'maus:x:1001:1001::/data:/bin/bash\nwoow-mcp:x:991:991::/nonexistent:/usr/sbin/nologin\n';
+    if (file === '/data/options.json') return JSON.stringify({ public_url: 'https://bot.example.test', ...REMOVED_OPTIONS });
+    if (file === '/etc/passwd') return 'maus:x:1001:1001::/data:/bin/bash\n';
     throw new Error(`unexpected file ${file}`);
   },
   chownSync(path, uid, gid) { ownership.push({ kind: 'root', path, uid, gid }); },
@@ -38,17 +43,13 @@ test('Supervisor starts loopback hosting and the optional model gateway before t
     if (id === 'node:http') return fakeHttp;
     if (id === 'node:child_process') return { spawn: fakeSpawn, execFileSync(command, args) { ownership.push({ kind: 'tree', command, args: Array.from(args) }); } };
     if (id === './hosting-settings.cjs') return realRequire('./hosting-settings.cjs');
-    if (id === './odoo-mcp-settings.cjs') return realRequire('./odoo-mcp-settings.cjs');
     return realRequire(id);
   };
   const fakeProcess = { execPath: '/usr/local/bin/node', env: { FIXTURE: '1' }, on() {}, exit() { throw new Error('unexpected process.exit'); } };
   vm.runInNewContext(fs.readFileSync(path.join(__dirname, 'supervisor.cjs'), 'utf8'), {
     require: fakeRequire, process: fakeProcess, console, setTimeout, clearTimeout,
   });
-  assert.deepEqual(spawns.map(call => call.args[0]), [
-    '/opt/omb-addon/hosting-relay.mjs', '/opt/omb-addon/llm-gw.mjs', '/opt/omb-addon/odoo-mcp-readonly.mjs',
-    '/opt/omb-addon/odoo-mcp-readonly.mjs', '/opt/omb-addon/launcher.cjs',
-  ]);
+  assert.deepEqual(spawns.map(call => call.args[0]), ['/opt/omb-addon/hosting-relay.mjs', '/opt/omb-addon/launcher.cjs']);
   assert.deepEqual(ownership, [
     { kind: 'root', path: '/data', uid: 1001, gid: 1001 },
     { kind: 'tree', command: '/usr/bin/chown', args: ['-Rh', '1001:1001', '--', '/data/.woowtechbot-hosting'] },
@@ -57,28 +58,16 @@ test('Supervisor starts loopback hosting and the optional model gateway before t
   assert.equal(spawns[0].options.gid, 1001);
   assert.equal(spawns[0].options.env.WOOWTECHBOT_HOSTING_PUBLIC_URL, 'https://bot.example.test');
   assert.match(spawns[0].options.env.WOOWTECHBOT_HOSTING_TOKEN, /^[0-9a-f]{64}$/);
-  assert.equal(spawns[1].options.env.UPSTREAM_BASE, 'https://models.example.test/v1');
-  assert.equal(spawns[2].options.uid, 991);
-  assert.equal(spawns[2].options.gid, 991);
-  assert.equal(spawns[2].command, fakeProcess.execPath);
-  assert.equal(spawns[3].command, fakeProcess.execPath);
-  assert.equal(Object.hasOwn(spawns[2].options.env, 'PATH'), false);
-  assert.equal(spawns[2].options.env.EXPECTED_HOST, apporo.host);
-  assert.equal(spawns[3].options.env.EXPECTED_HOST, woowProd.host);
-  assert.equal(spawns[4].options.env.OMB_CLOUD_HOSTING_URL, 'http://127.0.0.1:8788/api/cloud/services/hosting/v1');
-  assert.equal(spawns[4].options.env.OMB_CLOUD_HOSTING_TOKEN, spawns[0].options.env.WOOWTECHBOT_HOSTING_TOKEN);
-  assert.equal(spawns[4].options.env.WOOWTECHBOT_HOSTING_INTERNAL_URL, 'http://127.0.0.1:8788');
-  assert.deepEqual(JSON.parse(spawns[4].options.env.WOOWTECHBOT_MANAGED_MCP_JSON), [
-    { name: 'ha_apporo_odoo_ro', url: 'http://127.0.0.1:8093/mcp', enabled: true },
-    { name: 'ha_woow_prod_odoo_ro', url: 'http://127.0.0.1:8094/mcp', enabled: true },
-  ]);
+  assert.equal(spawns[1].options.env.OMB_CLOUD_HOSTING_URL, 'http://127.0.0.1:8788/api/cloud/services/hosting/v1');
+  assert.equal(spawns[1].options.env.OMB_CLOUD_HOSTING_TOKEN, spawns[0].options.env.WOOWTECHBOT_HOSTING_TOKEN);
+  assert.equal(spawns[1].options.env.WOOWTECHBOT_HOSTING_INTERNAL_URL, 'http://127.0.0.1:8788');
+  assert.equal(Object.hasOwn(spawns[1].options.env, 'WOOWTECHBOT_MANAGED_MCP_JSON'), false);
+  assert.deepEqual(JSON.parse(spawns[1].options.env.WOOWTECHBOT_OPTION_NOTICES), []);
   assert.equal(requests[0].host, '127.0.0.1');
   assert.equal(requests[0].port, 8788);
   assert.equal(requests[0].path, '/api/cloud/services/hosting/v1/apps');
   assert.equal(requests[0].headers.authorization, `Bearer ${spawns[0].options.env.WOOWTECHBOT_HOSTING_TOKEN}`);
-  assert.equal(requests[1], 'http://127.0.0.1:8092/healthz');
-  assert.equal(requests[2], 'http://127.0.0.1:8093/healthz');
-  assert.equal(requests[3], 'http://127.0.0.1:8094/healthz');
+  assert.equal(requests.length, 1);
 });
 
 test('Supervisor refuses a hosting data symlink before dropping privileges', () => {
@@ -86,7 +75,7 @@ test('Supervisor refuses a hosting data symlink before dropping privileges', () 
     if (id === 'node:fs') return {
       readFileSync(file) {
         if (file === '/data/options.json') return JSON.stringify({ public_url: 'https://bot.example.test' });
-        if (file === '/etc/passwd') return 'maus:x:1001:1001::/data:/bin/bash\nwoow-mcp:x:991:991::/nonexistent:/usr/sbin/nologin\n';
+        if (file === '/etc/passwd') return 'maus:x:1001:1001::/data:/bin/bash\n';
         throw new Error(`unexpected file ${file}`);
       },
       chownSync() {}, existsSync: () => true,
@@ -94,7 +83,6 @@ test('Supervisor refuses a hosting data symlink before dropping privileges', () 
     };
     if (id === 'node:child_process') return { spawn() { throw new Error('must not spawn'); }, execFileSync() { throw new Error('must not chown'); } };
     if (id === './hosting-settings.cjs') return require('./hosting-settings.cjs');
-    if (id === './odoo-mcp-settings.cjs') return require('./odoo-mcp-settings.cjs');
     return require(id);
   };
   assert.throws(() => vm.runInNewContext(fs.readFileSync(path.join(__dirname, 'supervisor.cjs'), 'utf8'), {
@@ -107,7 +95,7 @@ test('Supervisor hands server_name, turns_max_running and timezone to the launch
     const spawns = [], warnings = [];
     const fakeFs = { readFileSync(file) {
       if (file === '/data/options.json') return JSON.stringify(options);
-      if (file === '/etc/passwd') return 'maus:x:1001:1001::/data:/bin/bash\nwoow-mcp:x:991:991::/nonexistent:/usr/sbin/nologin\n';
+      if (file === '/etc/passwd') return 'maus:x:1001:1001::/data:/bin/bash\n';
       throw new Error(`unexpected file ${file}`);
     }, chownSync() {}, existsSync: () => false };
     const fakeSpawn = (command, args, spawnOptions) => {
@@ -152,7 +140,7 @@ function startSupervisor(options, env = {}) {
   const spawns = [], warnings = [], requests = [];
   const fakeFs = { readFileSync(file) {
     if (file === '/data/options.json') return JSON.stringify(options);
-    if (file === '/etc/passwd') return 'maus:x:1001:1001::/data:/bin/bash\nwoow-mcp:x:991:991::/nonexistent:/usr/sbin/nologin\n';
+    if (file === '/etc/passwd') return 'maus:x:1001:1001::/data:/bin/bash\n';
     throw new Error(`unexpected file ${file}`);
   }, chownSync() {}, existsSync: () => false };
   const fakeSpawn = (command, args, spawnOptions) => {
@@ -193,30 +181,33 @@ test('options.json {} and the shipped defaults both reach the launcher with noth
     assert.deepEqual(run.spawns, ['/opt/omb-addon/launcher.cjs']);
     assert.deepEqual(run.notices, []);
     assert.deepEqual(run.warnings, []);
-    assert.deepEqual(JSON.parse(run.launcher.env.WOOWTECHBOT_MANAGED_MCP_JSON).map(item => item.enabled), [false, false]);
     assert.equal(Object.hasOwn(run.launcher.env, 'OMB_CLOUD_HOSTING_TOKEN'), false);
   }
 });
 
 test('half-filled features stay off with one log line each; the add-on still starts and no value is logged', () => {
   const run = startSupervisor({
-    llm_gw_enabled: true, llm_gw_upstream: '', llm_gw_max_tokens: 0,
     public_url: 'https://bot.example.test/path?key=sk-secret',
     published_url: 'https://apps.published.test',
-    [apporo.option]: 'https://evil.example/private_secret_value/mcp',
   });
   assert.deepEqual(run.spawns, ['/opt/omb-addon/launcher.cjs']);
-  assert.deepEqual(run.notices.map(item => item.key).sort(),
-    ['apporo_odoo_mcp_url', 'llm_gw', 'llm_gw_max_tokens', 'public_url', 'published_url'].sort());
-  assert.equal(run.warnings.length, 5);
+  assert.deepEqual(run.notices.map(item => item.key).sort(), ['public_url', 'published_url'].sort());
+  assert.equal(run.warnings.length, 2);
   for (const line of run.warnings) assert.match(line, /^settings: [a-z_]+ is off: /);
   const shown = JSON.stringify([run.warnings, run.notices]);
-  for (const secret of ['sk-secret', 'private_secret_value', 'evil.example']) assert.equal(shown.includes(secret), false, secret);
-  assert.deepEqual(JSON.parse(run.launcher.env.WOOWTECHBOT_MANAGED_MCP_JSON).map(item => item.enabled), [false, false]);
+  for (const secret of ['sk-secret']) assert.equal(shown.includes(secret), false, secret);
 });
 
-test('the model gateway gets the default output limit when llm_gw_max_tokens is left out', () => {
-  const run = startSupervisor({ llm_gw_enabled: true, llm_gw_upstream: 'https://models.example.test/v1' });
-  assert.deepEqual(run.spawns, ['/opt/omb-addon/llm-gw.mjs', '/opt/omb-addon/launcher.cjs']);
+// 0.1.15 removed twelve settings. An installation upgraded from an older version (or a Supervisor that still hands
+// them over) starts exactly as with options.json {}: no gateway, no notice, no log line, no value anywhere.
+test('settings removed in 0.1.15 are ignored: nothing extra starts, nothing is logged or passed on', () => {
+  const run = startSupervisor({ ...REMOVED_OPTIONS });
+  assert.deepEqual(run.spawns, ['/opt/omb-addon/launcher.cjs']);
   assert.deepEqual(run.notices, []);
+  assert.deepEqual(run.warnings, []);
+  const passed = JSON.stringify(run.launcher.env);
+  for (const value of Object.values(REMOVED_OPTIONS).filter(value => typeof value === 'string')) {
+    assert.equal(passed.includes(value), false, value);
+  }
+  assert.equal(Object.hasOwn(run.launcher.env, 'WOOWTECHBOT_MANAGED_MCP_JSON'), false);
 });

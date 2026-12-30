@@ -115,7 +115,7 @@ PY
 }
 trap cleanup EXIT
 
-printf '%s\n' '{"public_url":"","ingress_origin":"https://ha.example.invalid","llm_gw_enabled":false}' > "$options"
+printf '%s\n' '{"public_url":"","ingress_origin":"https://ha.example.invalid"}' > "$options"
 chmod 644 "$options"
 
 stage='start'

@@ -72,7 +72,7 @@ try {
   const navigatePortal = async () => { await evaluate(`location.href=${JSON.stringify(portalUrl)}`); await until(async()=>{await selectFrame(); return evaluate('!!document.querySelector("#retry")')}); await enabled('browser-generate'); };
   await until(async()=>{await selectFrame();return evaluate('!!document.querySelector("#retry")')});
   await enabled('browser-generate');
-  const status=await portalApi('status'); assert.equal(status.status,200); assert.equal(status.body.adminEmailConfigured,true); assert.equal(status.body.emailReady,false);
+  const status=await portalApi('status'); assert.equal(status.status,200); assert.equal(status.body.adminEmailConfigured,true); assert.equal('emailReady' in status.body,false);
   report.checks.first_admin_configured=true;
   assert.equal((await appApi('/api/auth/email/start','POST',{email:'seed@example.test'})).status,503);
   report.checks.email_not_configured_no_fallback=true;

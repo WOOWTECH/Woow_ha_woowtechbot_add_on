@@ -10,7 +10,7 @@ from pathlib import Path
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-MARKER = 'RUN groupadd --system woow-mcp'
+MARKER = 'COPY addon/launcher.cjs '
 
 
 def normalized(text, arch, multiarch):
@@ -34,14 +34,14 @@ class DockerfileParity(unittest.TestCase):
 
     def test_lite_layer_is_identical_apart_from_the_tool_steps(self):
         # The Lite image has no espeak-ng or conda checks, so compare only the part after them.
-        marker = 'RUN groupadd --system woow-mcp'
+        marker = MARKER
         full = layer('Dockerfile.aarch64')
         lite = layer('Dockerfile.aarch64-lite')
         self.assertEqual(full[full.index(marker):], lite[lite.index(marker):])
 
     def test_a_missing_copy_is_detected(self):
         text = (ROOT / 'Dockerfile.aarch64').read_text()
-        changed = text.replace('COPY addon/mail-settings.cjs /opt/omb-addon/\n', '')
+        changed = text.replace('COPY addon/option-notices.cjs addon/legacy-mcp-cleanup.cjs /opt/omb-addon/\n', '')
         self.assertNotEqual(text, changed)
         self.assertNotEqual(layer('Dockerfile'), normalized(changed, 'aarch64', 'aarch64-linux-gnu'))
 
