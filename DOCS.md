@@ -62,7 +62,7 @@ Home Assistant 側邊欄經 Ingress 連到外掛，不需要開對外埠。
 
 核心仍是 OpenMausBot 0.1.219，資料不會轉換。0.1.15 把設定從 19 欄整理成 7 欄，拿掉的 12 欄連同背後的程式一起移除：
 
-- Apporo Odoo MCP 私密網址、WOOWTECH Odoo 正式站 MCP 私密網址（`apporo_odoo_mcp_url`、`woow_prod_odoo_mcp_url`）：本機唯讀閘道不再啟動。以前由外掛自動加進應用的 `ha_apporo_odoo_ro`、`ha_woow_prod_odoo_ro` 兩個 MCP 項目不會再自動更新或移除；用不到請在應用的 MCP 設定刪掉。
+- Apporo Odoo MCP 私密網址、WOOWTECH Odoo 正式站 MCP 私密網址（`apporo_odoo_mcp_url`、`woow_prod_odoo_mcp_url`）：本機唯讀閘道不再啟動。外掛每次啟動時會自動刪除以前自動加進應用、而且仍指向這兩個本機閘道（8093、8094）的 `ha_apporo_odoo_ro`、`ha_woow_prod_odoo_ro` 兩個 MCP 項目，以免留下連不到的 MCP 連線；名稱相同但已改指向別處的保留不動。
 - OpenAI 相容模型輸出上限、啟用模型輸出上限閘道、模型服務網址（`llm_gw_max_tokens`、`llm_gw_enabled`、`llm_gw_upstream`）：本機模型閘道 `http://127.0.0.1:8092/v1` 不再啟動。直接模型連線的預設輸出上限仍是 32000。曾在應用的模型設定改用閘道網址的，請改回模型服務本身的網址。
 - 公司登入信代寄網址、專用權杖、Cloudflare Access Client ID／Secret（`signin_relay_url`、`signin_relay_token`、`signin_access_client_id`、`signin_access_client_secret`）：HA 外掛不再寄登入信、不提供 Email 驗證碼登入，請改用配對碼登入。
 - 啟用 Android 直裝版遠端推播、Android 推播中繼網址、安裝權杖（`android_push_enabled`、`android_push_relay_url`、`android_push_credential`）：HA 不再提供 Android 直裝版在 App 關閉時的遠端推播。App 開著或開了「保持連線」時的通知不受影響。
