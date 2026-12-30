@@ -44,9 +44,10 @@ let server = null;
 for (const pid of readdirSync('/proc').filter(p => /^\d+$/.test(p))) {
   let cmd = '', env = '';
   try { cmd = readFileSync(`/proc/${pid}/cmdline`, 'latin1'); env = readFileSync(`/proc/${pid}/environ`, 'latin1'); } catch { continue; }
-  if (!cmd.includes('server-launcher.js')) continue;
+  // The server the launcher starts carries OMB_TUNNEL_SOCKET (set only by launcher.cjs for its child).
+  if (!/(^|\0)OMB_TUNNEL_SOCKET=/.test(env) || !cmd.startsWith('node')) continue;
   const vars = Object.fromEntries(env.split('\0').filter(Boolean).map(v => [v.slice(0, v.indexOf('=')), v.slice(v.indexOf('=') + 1)]));
-  server = {};
+  server = { pid: Number(pid), cmd: cmd.split('\0').join(' ').trim().slice(0, 120) };
   for (const name of NAMES) {
     if (!(name in vars)) continue;
     server[name] = SHOW.has(name) ? vars[name] : (vars[name] ? '<set, not shown>' : '');

@@ -102,10 +102,13 @@ case $step in
     in_addon "--user 0" "$REPO/scripts/test-candidate-lifecycle.mjs" restart-verify /tmp/haos-state.json | tee "$OUT/lifecycle-after-update.json" || status=1
     save_logs updated
     cp "$RUNNER_TEMP/addon-updated.log" "$OUT/addon-log-updated-full.txt" 2>/dev/null || :
+    # The Supervisor's log API also returns the 0.1.12 container's lines; the new container's own log has only 0.1.14's.
+    hs "docker logs $CONTAINER" > "$OUT/addon-log-updated-container.txt" 2>&1 || :
     # Saving options that still name a removed key, then the kept seven only: the Supervisor's answer, original text.
     sup GET /addons/$SLUG/info | jq '.data.options' > "$RUNNER_TEMP/current-options.json"
-    jq '{options: (. + {llm_gw_enabled: true})}' "$RUNNER_TEMP/current-options.json" > "$RUNNER_TEMP/with-old-key.json"
-    { sup POST /addons/$SLUG/options/validate "$(cat "$RUNNER_TEMP/with-old-key.json")" || :; } > "$OUT/validate-with-removed-key.txt" 2>&1
+    jq '. + {llm_gw_enabled: true}' "$RUNNER_TEMP/current-options.json" > "$RUNNER_TEMP/with-old-key-raw.json"
+    jq '{options: .}' "$RUNNER_TEMP/with-old-key-raw.json" > "$RUNNER_TEMP/with-old-key.json"
+    { sup POST /addons/$SLUG/options/validate "$(cat "$RUNNER_TEMP/with-old-key-raw.json")" || :; } > "$OUT/validate-with-removed-key.txt" 2>&1
     { sup POST /addons/$SLUG/options "$(cat "$RUNNER_TEMP/with-old-key.json")" || :; } > "$OUT/save-with-removed-key.txt" 2>&1
     hs "docker logs hassio_supervisor 2>&1 | tail -n 30" | grep -i -E 'woowtechbot|option' > "$OUT/supervisor-log-after-save-attempt.txt" || :
     sup GET /addons/$SLUG/info | jq '{options_keys: (.data.options | keys)}' > "$OUT/supervisor-options-after-save-attempt.json" || :
@@ -115,7 +118,7 @@ from pathlib import Path
 out, removed, kept = Path(sys.argv[1]), json.loads(sys.argv[2]), json.loads(sys.argv[3])
 probe = json.loads((out / 'probe-updated.json').read_text().strip().splitlines()[-1])
 info = json.loads((out / 'addon-info-updated.json').read_text())
-log = (out / 'addon-log-updated-full.txt').read_text(errors='replace')
+log = (out / 'addon-log-updated-container.txt').read_text(errors='replace')
 env = probe.get('server_env') or {}
 stored = json.loads((out / 'supervisor-options-after-update.json').read_text())['options_keys']
 checks = {
