@@ -129,7 +129,7 @@ def run():
             assert status['status'] == 200
             assert status['body']['adminEmailConfigured'] is True
             assert status['body']['seedStatus'] in ('seeded', 'already-processed', 'existing-admins')
-            assert status['body']['emailReady'] is (args.mode == 'production')
+            assert 'emailReady' not in status['body']
             result['checks']['first_admin_seed_status'] = True
             browser_before = portal_api('pairing?kind=browser')
             phone_before = portal_api('pairing?kind=phone')

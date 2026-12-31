@@ -46,14 +46,5 @@ Ingress 只接收 Supervisor 位址的流量，並驗證設定的 Host／Origin�
 
 ## Email 與寄信
 
-管理員 email 是收件身分，寄件人依使用者要求使用 woowtech Odoo prod 的名義，透過 Mailcow。外掛不搬用 SMTP 密碼，亦不需要擴大 HA 對 Mailcow 的網路規則；它只呼叫受控的公司代寄 API。
+0.1.15 起 HA 外掛不再提供公司登入信代寄與 Email 驗證碼登入：`signin_relay_url`、`signin_relay_token`、`signin_access_client_id`、`signin_access_client_secret` 四個欄位連同外掛的代寄設定程式已移除，email start／verify 一律回 503，管理頁不再顯示「Email 登入服務」。請用本頁的一次性配對碼登入，手機用配對碼或 QR。舊版填過的值會被忽略。子程序仍固定 `OMB_CONTROL_PLANE_URL` 為空，不會改用上游帳號服務寄信。rc.6 至 0.1.14 的代寄設計與 Mailcow 端到端驗收紀錄見本檔的 git 歷史。
 
-rc.6 新增 HA 選項 `signin_relay_url`／`signin_relay_token`，對應公司代寄端的固定 HTTPS 登入信端點與專屬權杖。外掛只送收件人、一次性代碼和來源提示；寄件身分及信件內容由公司代寄端決定。HA 專用權杖格式為 `wtbha1.<小寫 UUID>.<43 字元 base64url 隨機值>`；既有客戶端的 `wtb1.<小寫 UUID>.<43 字元 base64url 隨機值>` 仍相容。它只授權固定的一次性驗證碼郵件代寄，不能用來登入 SMTP 或取得 Home Assistant 存取權。測試模式的收件者允許清單由後端執行，HA 用戶端不自行判斷允許對象。權杖不能借用其他服務的權杖；本台 HA 已使用專用憑證與登記主機完成受控收件者驗收。
-
-當且僅當這個固定 API path 受 Cloudflare Access Service Auth 保護時，可再成對填入 `signin_access_client_id`／`signin_access_client_secret`。外掛會在同一個 server-side POST 分別送出 `CF-Access-Client-Id`、`CF-Access-Client-Secret` 與原有的 Odoo `Authorization: Bearer`；任一 CF 欄位缺漏、relay 本身未完整設定、含 CR/LF 或超長都會 fail closed。CF credential 不限定舊式 64 hex，以兼容新舊格式，但只接受有界限的 header-safe 文字。
-
-CF Service Token 只證明機器可通過限定 path 的邊界，不能拿 Odoo token 代替，也不能關閉 origin 的 HA client、收件 allowlist、到期／撤銷及 rate limit。fetch 固定不跟 redirect；即使 Access 登入頁最後回 200 HTML 也不算 API 成功。relay token、CF Client ID/Secret 都列為 server-only credential，不會進入 bot shell 或 caller 環境。實際 HA 路徑不需要 Service Auth；專用 relay token 已經由公開 API 完成驗收，選填的 CF 欄位保留給未來精確 path 受 Access 保護的部署。
-
-尚無寄信連線時，管理頁顯示未設定，email start／verify 明確回 503；仍可使用 HA 管理員配對。子程序固定 `OMB_CONTROL_PLANE_URL` 為空，禁止寄信缺省時回到上游帳號服務。已設定狀態只代表有連線設定，不能證明送達。部分設定、非 HTTPS、錯誤端點、不合法權杖或不完整 Service Auth 會在啟動／送信前明確拒絕，錯誤與日誌不包含輸入的秘密。代寄拒收、逾時或轉址不會退回其他寄信方式。
-
-Mailcow 端到端已完成：公司端回報 SMTP `sent`，真實收件匣收到八碼驗證碼，公開入口簽發管理員 session，登出成功，原碼重用回 401。HA 初始化不使用永久 `OMB_SIGNIN_EMAILS`，避免每次啟動覆寫應用內的管理員清單。

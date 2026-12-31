@@ -29,14 +29,22 @@ runtime=$(mktemp -d "${TMPDIR:-/tmp}/woowtechbot-runtime.XXXXXX")
 name="woowtechbot-verify-${runtime##*.}"
 cleanup() { docker rm -f "$name" "$name-plain" >/dev/null 2>&1 || :; rm -rf "$runtime"; }
 trap cleanup EXIT
-# The two allow-listed Odoo MCP hosts are read from the module inside the image under test, so no host name is repeated here.
-docker run --rm --network none --entrypoint node "$image" -e '
-const { DEFINITIONS: [first, second] } = require("/opt/omb-addon/odoo-mcp-settings.cjs");
-console.log(JSON.stringify({ public_url: "", ingress_origin: "https://ha.example.invalid", llm_gw_enabled: false,
-  [first.option]: `https://${first.host}/private_fixture_a/mcp`, [second.option]: `https://${second.host}/private_fixture_b/mcp` }));
-' > "$runtime/options.json"
+# An installation upgraded from 0.1.14 or older: options.json can still hold the twelve settings 0.1.15 removed (model
+# gateway, protected Odoo MCP, company sign-in mail, Android Direct push). Every value here is a reserved example name or
+# a made-up token; none of these features may start from them.
+cat > "$runtime/options.json" <<'JSON'
+{"public_url":"","ingress_origin":"https://ha.example.invalid",
+ "llm_gw_enabled":true,"llm_gw_upstream":"https://models.example.invalid/v1","llm_gw_max_tokens":1234,
+ "apporo_odoo_mcp_url":"https://mcp-a.example.invalid/private_fixture_a/mcp",
+ "woow_prod_odoo_mcp_url":"https://mcp-b.example.invalid/private_fixture_b/mcp",
+ "signin_relay_url":"https://relay.example.invalid/api/woowtechbot/signin-mail",
+ "signin_relay_token":"wtbha1.11111111-1111-4111-8111-111111111111.AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+ "signin_access_client_id":"fixture.access","signin_access_client_secret":"fixture-access-secret",
+ "android_push_enabled":true,"android_push_relay_url":"https://push.example.invalid/v1/android-push",
+ "android_push_credential":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"}
+JSON
 # A fresh installation's settings: every option is optional (0.1.9), so options.json is {} -- no HA address, no phone
-# address, no Odoo MCP address (so nothing stops the Chief bot's turns early, see below).
+# address.
 printf '%s\n' '{}' > "$runtime/options-plain.json"
 # The data directory is ephemeral and contains no user's state or logins.
 docker run -d --name "$name" --network none --cpus 2 --memory "$memory" \
@@ -78,32 +86,22 @@ const session=await (await fetch(base+'/api/auth/session',{headers:sessionHeader
 assert.equal(session.kind,'session','synthetic client is not authenticated');
 assert.equal(session.id,paired.session.id,'session ID changed after pairing');
 assert.equal(session.capabilities?.woowtechAndroidPush,1,'Android Direct push patch is missing from client sessions');
-assert.equal(session.woowtechAndroidPush?.enabled,false,'Android push must be disabled by default');
+assert.equal(session.woowtechAndroidPush?.enabled,false,'Android push must stay off, even with the removed android_push_* settings left in options.json');
 const logout=await fetch(base+'/api/auth/logout',{method:'POST',headers:{...sessionHeaders,'content-type':'application/json'},body:'{}'});
 assert.equal(logout.status,200,'synthetic client logout failed');
 const afterLogout=await (await fetch(base+'/api/auth/session',{headers:sessionHeaders})).json();
 assert.notEqual(afterLogout.kind,'session','synthetic client session survived logout');
-for (const port of [8093,8094]) {
-  const gateway=await fetch(`http://127.0.0.1:${port}/healthz`);
-  assert.equal(gateway.status,200,`isolated MCP gateway ${port} did not start`);
+// 0.1.15 removed the model gateway (8092) and the protected Odoo MCP gateways (8093, 8094): nothing listens there and no
+// Odoo MCP entry is added, although the old settings are still in options.json.
+for (const port of [8092,8093,8094]) {
+  const refused=await fetch(`http://127.0.0.1:${port}/healthz`).then(()=>false,()=>true);
+  assert(refused,`something still listens on the removed gateway port ${port}`);
 }
-const expected=new Map([
-  ['ha_apporo_odoo_ro','http://127.0.0.1:8093/mcp'],
-  ['ha_woow_prod_odoo_ro','http://127.0.0.1:8094/mcp'],
-]);
-let managed;
-for(let n=0;n<120;n++) {
-  managed=await (await fetch(base+'/api/mcp/servers')).json();
-  const ready=managed.servers.filter(server=>expected.has(server.name));
-  if(ready.length===expected.size && ready.every(server=>server.enabled===true)) break;
-  await setTimeout(250);
-}
-for (const server of managed.servers.filter(server=>expected.has(server.name))) {
-  assert.equal(server.url,expected.get(server.name));
-  assert.equal(server.enabled,true);
-  expected.delete(server.name);
-}
-assert.equal(expected.size,0,'managed MCP entries were not installed');
+const { servers: mcpServers }=await (await fetch(base+'/api/mcp/servers')).json();
+assert(!mcpServers.some(server=>/odoo/i.test(server.name)),'an Odoo MCP server was added from a removed setting');
+// Email sign-in codes are not offered by the add-on (company sign-in mail was removed): the edge answers 503.
+const emailCode=await fetch('http://127.0.0.1:8080/api/auth/email/start',{method:'POST',headers:{'content-type':'application/json'},body:'{}'});
+assert.equal(emailCode.status,503,'the edge passed an email sign-in request on');
 const edition=await (await fetch(base+'/api/edition')).json();
 assert.equal(edition.edition,'oss');
 // What's new, Send feedback and About's release notes open this add-on's repository (OMB_PRODUCT_REPOSITORY in the image).
@@ -142,7 +140,7 @@ NODE
 docker exec -i --user 1001:1001 "$name" node --input-type=module <<'NODE'
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
-let checked=0, withImageSettings=0;
+let checked=0, withImageSettings=0, withDefaultLimit=0;
 for (const pid of readdirSync('/proc').filter(entry=>/^\d+$/.test(entry))) {
   if (Number(pid)===process.pid) continue;   // this checker was started by `docker exec` and carries the container's own environment
   let environment;
@@ -151,10 +149,17 @@ for (const pid of readdirSync('/proc').filter(entry=>/^\d+$/.test(entry))) {
   for (const name of ['SUPERVISOR_TOKEN','HASSIO_TOKEN','SUPERVISOR_SOCKET']) assert(!new RegExp('(^|\\0)'+name+'=').test(environment),`${name} reached app-user process ${pid}`);
   // The launcher hands the image's settings on to the server (and so to everything it starts).
   if (['OMB_BOT_BOX=0','OMB_THREAD_ROWS=off','OMB_IMAGE_ENGINES=1'].every(setting=>environment.split('\0').includes(setting))) withImageSettings++;
+  // Direct model connections keep the 32000 default output limit; the removed llm_gw_max_tokens (1234 above) is ignored.
+  const variables=environment.split('\0');
+  if (variables.includes('OMB_OPENAI_COMPAT_MAX_TOKENS=32000')) withDefaultLimit++;
+  assert(!variables.some(v=>v.startsWith('OMB_OPENAI_COMPAT_MAX_TOKENS=')&&v!=='OMB_OPENAI_COMPAT_MAX_TOKENS=32000'),`another output limit reached app-user process ${pid}`);
+  // Company sign-in mail and Android Direct push stay off: no relay address, token or switch from the removed settings.
+  assert(!variables.some(v=>/^(OMB_SIGNIN_RELAY_URL|OMB_SIGNIN_RELAY_TOKEN|OMB_SIGNIN_ACCESS_CLIENT_ID|OMB_SIGNIN_ACCESS_CLIENT_SECRET|WOOWTECH_ANDROID_PUSH_RELAY|WOOWTECH_ANDROID_PUSH_CREDENTIAL)=./.test(v)||v==='WOOWTECH_ANDROID_PUSH=1'),`a removed feature's setting reached app-user process ${pid}`);
 }
 assert(checked>0,'no app-user process was readable, so nothing was checked');
 assert(withImageSettings>0,'the server does not run with the image settings OMB_BOT_BOX=0, OMB_THREAD_ROWS=off and OMB_IMAGE_ENGINES=1');
-console.log(JSON.stringify({appUserProcessesWithoutSupervisorCredentials:checked,appUserProcessesWithImageSettings:withImageSettings}));
+assert(withDefaultLimit>0,'the server does not run with OMB_OPENAI_COMPAT_MAX_TOKENS=32000');
+console.log(JSON.stringify({appUserProcessesWithoutSupervisorCredentials:checked,appUserProcessesWithImageSettings:withImageSettings,appUserProcessesWithDefaultOutputLimit:withDefaultLimit}));
 NODE
 if [ "$tools" = 1 ]; then
   timeout 90 docker exec -i --user 1001:1001 "$name" /bin/bash -lc 'python3 -' < "$root/scripts/file-generation-smoke.py"
@@ -165,8 +170,11 @@ if [ "$tools" = 1 ]; then
   timeout 240 docker exec -i --user 1001:1001 -e HOME=/data -e OMB_DATA_DIR=/data/.openmausbot "$name" node --input-type=module < "$root/scripts/test-candidate-document-read.mjs"
 fi
 docker inspect --format 'Runtime state={{.State.Status}} oom={{.State.OOMKilled}}' "$name"
-# A fresh installation with options.json {} (every image variant). With the fixture addresses above, the unreachable Odoo
-# MCP servers end the Chief bot's turn before its model is asked; here the Chief does reach the model with the server's
+# The removed settings are not read at all: no notice, no gateway and no managed-MCP line for them.
+if docker logs "$name" 2>&1 | grep -E '^startup:|is off:|managed MCP|llm_gw|signin_relay|android_push|odoo_mcp' >/dev/null; then
+  echo 'the removed settings in options.json still produced a startup error, notice or gateway line' >&2; exit 1
+fi
+# A fresh installation with options.json {} (every image variant). The Chief bot reaches the model with the server's
 # incident report about the expected missing-file refusal, so the attach-file smoke below must tell that report apart
 # from the turn it checks.
 docker rm -f "$name" >/dev/null
@@ -195,5 +203,5 @@ if docker logs "$name-plain" 2>&1 | grep -E '^startup:|is off:' >/dev/null; then
 if [ "$tools" = 1 ]; then
   timeout 10 docker exec -i --user 1001:1001 "$name-plain" /bin/bash -c 'umask 077; cat > /tmp/generate.py' < "$root/scripts/file-generation-smoke.py"
   timeout 250 docker exec -i --user 1001:1001 -e HOME=/data -e OMB_DATA_DIR=/data/.openmausbot "$name-plain" node --input-type=module < "$root/scripts/file-delivery-smoke.mjs"
-  docker inspect --format 'Runtime state (no Odoo MCP)={{.State.Status}} oom={{.State.OOMKilled}}' "$name-plain"
+  docker inspect --format 'Runtime state (empty options)={{.State.Status}} oom={{.State.OOMKilled}}' "$name-plain"
 fi

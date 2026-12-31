@@ -13,7 +13,7 @@ function cli(args){const text=execFileSync('openmausbot',[...args,'--json'],{env
  const pairOutput=execFileSync('node',['/app/dist-server/pair-cli.js'],{env,encoding:'utf8',stdio:['ignore','pipe','ignore']});
  const code=/\b[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}\b/.exec(pairOutput)?.[0]; if(!code) throw Error('fixture pairing code unavailable');
  const paired=await api('POST','/api/auth/pair',{code}); fixtureToken=paired.token; if(!fixtureToken) throw Error('fixture pairing failed'); env.OPENMAUSBOT_TOKEN=fixtureToken;
- const cfg=await api('PATCH','/api/config',{openaiCompat:{key:'synthetic-fixture-key',url:'http://127.0.0.1:8092/v1',model:'woowtech/claude-haiku-5-5'}}); if(!cfg.openaiCompat?.configured) throw Error('provider config failed');
+ const cfg=await api('PATCH','/api/config',{openaiCompat:{key:'synthetic-fixture-key',url:'http://fixture-provider:9000/v1',model:'woowtech/claude-haiku-5-5'}}); if(!cfg.openaiCompat?.configured) throw Error('provider config failed');
  await api('POST','/api/instances/openaiCompat/refresh-models',{});
  const created=cli(['new-bot','Isolated Image E2E','--model','openaiCompat/woowtech/claude-haiku-5-5']);
  const bot=created.bot || created; id=bot.id || created.botId; if(!id) throw Error('new-bot result missing ID');

@@ -1,6 +1,20 @@
 # 變更紀錄
 
-整理自 `CHANGES.md`（英文的發行說明）。woowtechbot 0.1.14、0.1.13、0.1.12、0.1.11、0.1.10、0.1.9 與 0.1.8 以 OpenMausBot v0.1.219（commit 134287231845c07d3a8129e413a1346f06d968f6）為基礎；0.1.7 以 v0.1.207（commit 9bb446bd024cec72cb7fc635a034b8de3aa86ae6）為基礎；0.1.7 以前的候選版本以 v0.1.169（commit b832de78c43c8d76e92d6f50fb1a8d33be364480）為基礎。
+整理自 `CHANGES.md`（英文的發行說明）。woowtechbot 0.1.15、0.1.14、0.1.13、0.1.12、0.1.11、0.1.10、0.1.9 與 0.1.8 以 OpenMausBot v0.1.219（commit 134287231845c07d3a8129e413a1346f06d968f6）為基礎；0.1.7 以 v0.1.207（commit 9bb446bd024cec72cb7fc635a034b8de3aa86ae6）為基礎；0.1.7 以前的候選版本以 v0.1.169（commit b832de78c43c8d76e92d6f50fb1a8d33be364480）為基礎。
+
+## 0.1.15
+
+- **登入引導改寫**（新的共用核心補丁 0053，疊在 0052 之上；核心仍是 OpenMausBot 0.1.219，資料格式不變）：
+  - 還沒登入的瀏覽器看到的說明改成先講配對碼：「請用已登入的裝置在「設定 → 裝置」中產生的配對代碼登入」。Email 登入只寫成條件句（「如果這台伺服器有寄送登入信」）；HA 外掛不寄登入信，所以在 HA 上請用配對碼登入。
+  - 配對頁沒有代碼時，不再叫你在伺服器上執行 `npx openmausbot pair`（HA 上沒有終端機可用），改成「在已登入的裝置上到「設定 → 裝置」產生一組，或向這台伺服器的管理者索取」。
+  - 填了首位管理員 email（`first_admin_email`）時，配對頁以前會出現一個 Email 登入入口，按下去只會得到「配對服務暫時無法使用」（503）。現在伺服器沒有任何寄信管道時就不顯示這個入口。
+- **設定欄位從 19 欄整理成 7 欄**（資料格式不變）。保留：手機可連線的服務網址（`public_url`）、Home Assistant 網址（`ingress_origin`）、伺服器名稱（`server_name`）、時區（`timezone`）預設顯示；同時任務數（`turns_max_running`）、首位管理員 email（`first_admin_email`）、發布網站的獨立網址（`published_url`）選填、預設隱藏。這 7 欄的行為不變。
+- 拿掉的 12 欄，連同外掛裡背後的程式一起移除：
+  - Apporo Odoo MCP 私密網址、WOOWTECH Odoo 正式站 MCP 私密網址（`apporo_odoo_mcp_url`、`woow_prod_odoo_mcp_url`）：本機唯讀閘道（8093、8094）與自動維護 MCP 項目的程式移除。外掛啟動時會刪掉以前自動加進應用、而且仍指向這兩個本機閘道的 `ha_apporo_odoo_ro`、`ha_woow_prod_odoo_ro` 項目（指向別處的不動），以免留下連不到的 MCP 連線。
+  - OpenAI 相容模型輸出上限、啟用模型輸出上限閘道、模型服務網址（`llm_gw_max_tokens`、`llm_gw_enabled`、`llm_gw_upstream`）：本機模型閘道（`http://127.0.0.1:8092/v1`）移除。直接模型連線的預設輸出上限仍是 32000（固定在外掛裡，不用設定）。曾在應用的模型設定改用閘道網址的，請改回模型服務本身的網址。
+  - 公司登入信代寄網址、專用權杖、Cloudflare Access Client ID／Secret（`signin_relay_url`、`signin_relay_token`、`signin_access_client_id`、`signin_access_client_secret`）：HA 外掛不再寄登入信，也不提供 Email 驗證碼登入，請用 HA 配對頁的一次性配對碼登入。配對頁的「Email 登入服務」一列一併拿掉。
+  - 啟用 Android 直裝版遠端推播、Android 推播中繼網址、Android 推播安裝權杖（`android_push_enabled`、`android_push_relay_url`、`android_push_credential`）：HA 不再提供 Android 直裝版在 App 關閉時的遠端推播；App 開著或開了「保持連線」時的通知不受影響。
+- 舊版填過的這些欄位會被忽略：外掛照常啟動、不會停止，也不會在日誌或配對頁顯示它們的內容。
 
 ## 0.1.14
 

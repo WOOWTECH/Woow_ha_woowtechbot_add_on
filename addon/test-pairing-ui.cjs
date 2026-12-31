@@ -105,7 +105,7 @@ async function uiHarness({ publicUrl = PUBLIC_URL, phoneCode = 'ABCD-EFGH-JKLM',
       requests.push({ path: url.pathname, kind: body?.kind ?? url.searchParams.get('kind'), method: options.method });
       let result;
       if (url.pathname.endsWith('/api/status')) {
-        result = { adminEmailConfigured, emailReady: true, publicUrl, ...(notices === undefined ? {} : { notices }) };
+        result = { adminEmailConfigured, publicUrl, ...(notices === undefined ? {} : { notices }) };
       } else {
         assert.ok(url.pathname.endsWith('/api/pairing'), 'only portal endpoints are allowed');
         const kind = body?.kind ?? url.searchParams.get('kind');
@@ -344,12 +344,12 @@ test('options that are on but incomplete are listed as "XX 未啟用：…"; non
   assert.equal(quiet.element('notices-card').hidden, true);
   assert.equal(quiet.element('notices-list').textContent, '');
   const h = await uiHarness({ publicUrl: '', adminEmailConfigured: false, notices: [
-    { feature: 'Android 遠端推播', reason: '缺少中繼網址' },
-    { feature: '模型輸出上限閘道', reason: '缺少模型服務網址' },
+    { feature: '發布網站的獨立網址', reason: '缺少 HTTPS 的手機可連線的服務網址' },
+    { feature: '手機可連線的服務網址', reason: '格式不對' },
     { feature: 42, reason: 'ignored' },
   ] });
   assert.equal(h.element('notices-card').hidden, false);
-  assert.equal(h.element('notices-list').textContent, 'Android 遠端推播 未啟用：缺少中繼網址\n模型輸出上限閘道 未啟用：缺少模型服務網址');
+  assert.equal(h.element('notices-list').textContent, '發布網站的獨立網址 未啟用：缺少 HTTPS 的手機可連線的服務網址\n手機可連線的服務網址 未啟用：格式不對');
   assert.match(h.element('admin-status').textContent, /HA 管理員就是管理員/);
   // Without public_url only the phone asks for it.
   assert.match(h.element('phone-summary').textContent, /public_url/);

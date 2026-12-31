@@ -39,8 +39,8 @@ async function startLauncher(options, env = {}) {
   }
   let source = fs.readFileSync(path.join(__dirname, 'launcher.cjs'), 'utf8');
   const replacements = [
-    ["const { parseManagedMcp, startManagedMcpSync } = require('./managed-mcp.cjs');",
-      "const parseManagedMcp = () => []; const startManagedMcpSync = () => ({ done: Promise.resolve({ changes: [] }), cancel() {} });"],
+    ["const { startLegacyMcpCleanup } = require('./legacy-mcp-cleanup.cjs');",
+      'const startLegacyMcpCleanup = target => { legacyCleanup.push(target); return { done: Promise.resolve(), cancel() {} }; };'],
     ["const { spawn, execFileSync } = require('node:child_process');", 'const spawn = fakeSpawn; const execFileSync = () => { throw new Error("unexpected ownership repair"); };'],
     ["JSON.parse(fs.readFileSync('/data/options.json', 'utf8'))", 'JSON.parse(testOptions)'],
     ["fs.readFileSync('/etc/passwd', 'utf8')", "'maus:x:1000:1000::/data:/bin/sh'"],
@@ -60,7 +60,8 @@ async function startLauncher(options, env = {}) {
   let exited = null;
   const fakeProcess = { env: { PATH: process.env.PATH, ...env }, on() {}, exit(code) { exited = code; }, exitCode: 0 };
   const record = level => (...parts) => logs.push(`${level} ${parts.join(' ')}`);
-  const ctx = { require, process: fakeProcess, URL, setTimeout, fakeSpawn, testRoot: root, testOptions: JSON.stringify(options),
+  const legacyCleanup = [];
+  const ctx = { require, process: fakeProcess, URL, setTimeout, fakeSpawn, testRoot: root, testOptions: JSON.stringify(options), legacyCleanup,
     console: { log: record('log'), warn: record('warn'), error: record('error') } };
   vm.runInNewContext(source, ctx);
   assert.equal(exited, null, `launcher exited: ${logs.join(' | ')}`);
@@ -75,7 +76,7 @@ async function startLauncher(options, env = {}) {
     req.end();
   });
   return {
-    appEnv, logs, ingress,
+    appEnv, logs, ingress, legacyCleanup,
     close() {
       for (const s of [ctx.testEdge, ctx.testIngress]) { s.closeAllConnections(); s.close(); }
       for (const s of servers) s.close();
@@ -90,7 +91,7 @@ test('options.json {}: the add-on starts, HA Ingress uses the automatic HA addre
     assert.equal(run.appEnv.OMB_PUBLIC_URL, '');
     assert.equal(run.appEnv.OMB_OPENAI_COMPAT_MAX_TOKENS, '32000');
     assert.equal(run.appEnv.WOOWTECH_ANDROID_PUSH, '0');
-    assert.equal(run.appEnv.OMB_SIGNIN_RELAY_URL, '');
+    assert.equal(Object.hasOwn(run.appEnv, 'OMB_SIGNIN_RELAY_URL'), false);
     assert.equal(Object.hasOwn(run.appEnv, 'WOOWTECHBOT_OPTION_NOTICES'), false);
     assert.deepEqual(run.logs.filter(line => line.startsWith('warn') || line.startsWith('error')), []);
     assert.ok(run.logs.includes('log settings: ingress_origin is empty; the HA address is taken from each Ingress request'));
@@ -135,25 +136,66 @@ test('the shipped defaults start the same way', async () => {
 
 test('switched on but half-filled: the add-on starts, each feature is off with one line, no value is logged', async () => {
   const inherited = JSON.stringify([{ key: 'public_url', feature: '手機可連線的服務網址', reason: 'r', log: 'logged by supervisor.cjs' }]);
-  const secrets = ['sk-secret-token', 'private-relay.example', 'not-an-email-secret'];
+  const secrets = ['sk-secret-token', 'not-an-email-secret'];
   const run = await startLauncher({
     public_url: 'https://bot.example.test/path?key=sk-secret-token',
     ingress_origin: 'https://ha.local:8123/',
-    android_push_enabled: true, android_push_relay_url: '',
-    signin_relay_url: 'https://private-relay.example/api/woowtechbot/signin-mail',
-    llm_gw_enabled: true,
     first_admin_email: 'not-an-email-secret',
   }, { WOOWTECHBOT_OPTION_NOTICES: inherited });
   try {
     const warned = run.logs.filter(line => line.startsWith('warn'));
     assert.deepEqual(warned.map(line => /^warn settings: ([a-z_]+) is off: /.exec(line)?.[1]).sort(),
-      ['android_push', 'first_admin_email', 'ingress_origin', 'llm_gw', 'signin_relay']);
+      ['first_admin_email', 'ingress_origin']);
     for (const secret of secrets) assert.equal(run.logs.join('\n').includes(secret), false, secret);
     assert.equal(run.appEnv.OMB_PUBLIC_URL, '');
     assert.equal(run.appEnv.WOOWTECH_ANDROID_PUSH, '0');
-    assert.equal(run.appEnv.OMB_SIGNIN_RELAY_URL, '');
     assert.equal(Object.hasOwn(run.appEnv, 'WOOWTECHBOT_OPTION_NOTICES'), false);
     // A malformed ingress_origin falls back to the automatic HA address.
     assert.equal((await run.ingress('/api/check')).status, 200);
+  } finally { run.close(); }
+});
+
+// 0.1.15 removed twelve settings (model gateway, protected Odoo MCP, company sign-in mail, Android Direct push). An
+// upgraded installation can still have them in options.json: the launcher starts as with {}, logs nothing about them,
+// keeps the 32000 default output limit for direct model connections and turns neither sign-in mail nor Android Direct
+// push on, not even from variables already in its own environment.
+test('settings removed in 0.1.15 are ignored; direct model connections keep the 32000 output limit', async () => {
+  const removed = {
+    llm_gw_enabled: true, llm_gw_upstream: 'https://models.example.test/v1', llm_gw_max_tokens: 1234,
+    apporo_odoo_mcp_url: 'https://mcp-a.example.test/private_fixture_a/mcp',
+    woow_prod_odoo_mcp_url: 'https://mcp-b.example.test/private_fixture_b/mcp',
+    signin_relay_url: 'https://relay.example.test/api/woowtechbot/signin-mail',
+    signin_relay_token: 'wtbha1.11111111-1111-4111-8111-111111111111.' + 'A'.repeat(43),
+    signin_access_client_id: 'fixture.access', signin_access_client_secret: 'fixture-access-secret',
+    android_push_enabled: true, android_push_relay_url: 'https://push.example.test/v1/android-push',
+    android_push_credential: 'B'.repeat(48),
+  };
+  const inheritedFeatureEnv = {
+    WOOWTECHBOT_MANAGED_MCP_JSON: '[{"name":"x","url":"http://127.0.0.1:8093/mcp","enabled":true}]',
+    OMB_SIGNIN_RELAY_URL: 'https://relay-env.example.test/api/woowtechbot/signin-mail', OMB_SIGNIN_RELAY_TOKEN: 'env-token',
+    OMB_SIGNIN_ACCESS_CLIENT_ID: 'env.access', OMB_SIGNIN_ACCESS_CLIENT_SECRET: 'env-secret',
+    OMB_SIGNIN_SMTP_URL: 'smtp://mail.example.test', OMB_SIGNIN_SMTP_FROM: 'bot@example.test',
+    WOOWTECH_ANDROID_PUSH: '1', WOOWTECH_ANDROID_PUSH_RELAY: 'https://push-env.example.test/v1/android-push',
+    WOOWTECH_ANDROID_PUSH_CREDENTIAL: 'C'.repeat(48),
+  };
+  const run = await startLauncher({ ingress_origin: 'https://ha.local:8123', ...removed }, inheritedFeatureEnv);
+  try {
+    assert.deepEqual(run.logs.filter(line => line.startsWith('warn') || line.startsWith('error')), []);
+    assert.equal(run.appEnv.OMB_OPENAI_COMPAT_MAX_TOKENS, '32000');
+    assert.equal(run.appEnv.WOOWTECH_ANDROID_PUSH, '0');
+    // The clean-up of entries left by the removed Odoo MCP settings runs against the fixed loopback owner API.
+    assert.equal(JSON.stringify(run.legacyCleanup), JSON.stringify([{ host: '127.0.0.1', port: 8799 }]));
+    for (const name of Object.keys(inheritedFeatureEnv).filter(name => name !== 'WOOWTECH_ANDROID_PUSH')) {
+      assert.equal(Object.hasOwn(run.appEnv, name), false, name);
+    }
+    const passed = JSON.stringify(run.appEnv) + run.logs.join('\n');
+    for (const value of Object.values(removed).filter(value => typeof value === 'string')) {
+      assert.equal(passed.includes(value), false, value);
+    }
+    // Email sign-in codes are not offered (no mail service is configured any more): sign in by pairing.
+    const email = await run.ingress('/api/auth/email/start', { origin: 'https://ha.local:8123' }, 'POST');
+    assert.equal(email.status, 503);
+    assert.match(JSON.parse(email.body).error, /一次性配對/);
+    assert.equal((await run.ingress('/api/check', { origin: 'https://ha.local:8123' })).status, 200);
   } finally { run.close(); }
 });

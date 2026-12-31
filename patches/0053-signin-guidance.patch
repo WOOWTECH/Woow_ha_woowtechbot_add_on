@@ -1,0 +1,864 @@
+diff --git a/scripts/ci-scope.mjs b/scripts/ci-scope.mjs
+index f03ba34d7b0da90d3bc4e48611bc6efc74f29e86..ea38a1b7eeeae5fa82eb9e9ffeca15e207d4d6c0 100644
+--- a/scripts/ci-scope.mjs
++++ b/scripts/ci-scope.mjs
+@@ -218,6 +218,7 @@ export const VITEST_SUBSETS = {
+       "server/post-to-room.test.ts",
+       "server/teammate-lines.test.ts",
+       "server/thread-scaling.test.ts",
++      "server/user-errors.test.ts",
+       "server/chat-notices.test.ts",
+       "server/recall-disclosure.test.ts",
+       "server/routine-cron-text.test.ts",
+diff --git a/scripts/ci-scope.test.ts b/scripts/ci-scope.test.ts
+index a0c96161deb15311a12f7a5f2ae784cc26c8ddfa..4d50fac70399a3e149d2a79739d4f643a16ad558 100644
+--- a/scripts/ci-scope.test.ts
++++ b/scripts/ci-scope.test.ts
+@@ -539,6 +539,7 @@ describe("CI outputs", () => {
+       "server/post-to-room.test.ts",
+       "server/teammate-lines.test.ts",
+       "server/thread-scaling.test.ts",
++      "server/user-errors.test.ts",
+       "server/chat-notices.test.ts",
+       "server/recall-disclosure.test.ts",
+       "server/routine-cron-text.test.ts",
+diff --git a/server/account-signin.test.ts b/server/account-signin.test.ts
+index 964d9f4516e712bfad7ac52dbe1db4d66d3e8d4d..9d7b30928a9f5d02a408e5e5579bc7ed7f6c5b52 100644
+--- a/server/account-signin.test.ts
++++ b/server/account-signin.test.ts
+@@ -1,6 +1,6 @@
+ import { describe, expect, it } from "vitest";
+ 
+-import { allowedScopes, createEmailSignIn, parseAllowList, signInEnabled } from "./account-signin.ts";
++import { allowedScopes, createEmailSignIn, emailSignInOffered, parseAllowList, signInEnabled } from "./account-signin.ts";
+ import { startControlPlaneStub } from "./testing/control-plane-stub.ts";
+ 
+ describe("the sign-in allow-list", () => {
+@@ -63,3 +63,31 @@ describe("the exchange with the control plane", () => {
+     expect(await down.start("a@b.test")).toMatchObject({ ok: false, status: 502 });
+   });
+ });
++
++// woowtechbot 0053: the pairing page shows an email entry only where a code can actually be mailed.
++describe("whether a server offers email sign-in on its pages", () => {
++  const named = { admins: ["first-admin@example.test"], members: [] };
++
++  it("does not offer it on Home Assistant or Podman: someone on the list, but no relay, mail server or control plane", async () => {
++    // The add-on launcher sets OMB_CONTROL_PLANE_URL to nothing and passes no relay or mail server.
++    const addOn = createEmailSignIn({ allow: named, env: { OMB_CONTROL_PLANE_URL: "" } });
++    expect(addOn.enabled()).toBe(true); // the routes stay as they are
++    expect(addOn.delivers()).toBe(false);
++    expect(emailSignInOffered(addOn)).toBe(false);
++    // An address that is not https counts as none (the control plane client refuses it too).
++    expect(emailSignInOffered(createEmailSignIn({ allow: named, env: { OMB_CONTROL_PLANE_URL: "http://accounts.example.test" } }))).toBe(false);
++    // The routes themselves behave as before: the start still answers, it just cannot send.
++    expect(await addOn.start("first-admin@example.test")).toMatchObject({ ok: false });
++  });
++
++  it("offers it with a relay, a mail server or a control plane, and never with an empty list", () => {
++    const relay = createEmailSignIn({ allow: named, env: { OMB_CONTROL_PLANE_URL: "", OMB_SIGNIN_RELAY_URL: "https://relay.example.test/send", OMB_SIGNIN_RELAY_TOKEN: "t" } });
++    expect(relay.delivers()).toBe(true);
++    expect(emailSignInOffered(relay)).toBe(true);
++    expect(emailSignInOffered(createEmailSignIn({ allow: named, env: { OMB_CONTROL_PLANE_URL: "", OMB_SIGNIN_SMTP_URL: "smtp://localhost:25" } }))).toBe(true);
++    expect(emailSignInOffered(createEmailSignIn({ allow: named, env: { OMB_CONTROL_PLANE_URL: "https://accounts.example.test" } }))).toBe(true);
++    // No OMB_CONTROL_PLANE_URL at all means the packaged default account service, as before.
++    expect(emailSignInOffered(createEmailSignIn({ allow: named, env: {} }))).toBe(true);
++    expect(emailSignInOffered(createEmailSignIn({ allow: { admins: [], members: [] }, env: { OMB_SIGNIN_RELAY_URL: "https://relay.example.test/send", OMB_SIGNIN_RELAY_TOKEN: "t" } }))).toBe(false);
++  });
++});
+diff --git a/server/account-signin.ts b/server/account-signin.ts
+index 4cb4f8a7e84edef08b9b85bcd71db9b61dde0283..4d6543bd09d4ff4527180fee032ad621beb4db98 100644
+--- a/server/account-signin.ts
++++ b/server/account-signin.ts
+@@ -36,10 +36,19 @@ export function signInEnabled(list: SignInAllowList): boolean {
+   return list.admins.length + list.members.length > 0;
+ }
+ 
++/** What a server's pages may say about email sign-in: someone is on the allow-list and a code can be mailed. */
++export function emailSignInOffered(signIn: Pick<EmailSignIn, "enabled" | "delivers">): boolean {
++  return signIn.enabled() && signIn.delivers();
++}
++
+ export type SignInFailure = { ok: false; status: number } & UserError;
+ 
+ export interface EmailSignIn {
+   enabled(): boolean;
++  /** Whether a code can actually reach anyone: a relay, a mail server or a control plane address is set. A server
++   * whose allow-list names someone but that has none of them (the Home Assistant add-on and the Podman package, which
++   * set OMB_CONTROL_PLANE_URL to nothing) keeps its routes as they are but does not offer email sign-in on its pages. */
++  delivers(): boolean;
+   /** `target`: the host the code signs in to, for the email's subject. */
+   start(email: string, target?: string | null): Promise<{ ok: true } | SignInFailure>;
+   verify(email: string, code: string): Promise<{ ok: true; email: string; userId: string; scopes: Scope[] } | SignInFailure>;
+@@ -71,8 +80,10 @@ export function createEmailSignIn(options: {
+     client = createControlPlaneClient({ baseURL: url, fetchImpl: options.fetchImpl });
+     return client;
+   };
++  const delivers = Boolean(options.client) || Boolean(resolveCompanionControlPlaneURL({ isPackaged: true, environment: env }));
+   return {
+     enabled: () => signInEnabled(allow()),
++    delivers: () => delivers,
+     async start(rawEmail) {
+       const email = normalizeAccountEmail(rawEmail);
+       if (!email) return { ok: false, status: 400, ...userError("serverError.email.invalid") };
+@@ -117,6 +128,7 @@ export function createEmailSignIn(options: {
+ function mailedSignIn(allow: () => SignInAllowList, mail: SignInMail): EmailSignIn {
+   return {
+     enabled: () => signInEnabled(allow()),
++    delivers: () => true,
+     async start(rawEmail, target) {
+       const email = normalizeAccountEmail(rawEmail);
+       if (!email) return { ok: false, status: 400, ...userError("serverError.email.invalid") };
+diff --git a/server/index.ts b/server/index.ts
+index a7e18f337f51d229c12fb03db25fcdcbfa81fb54..dba41603c5e8dc116135d4ffab16f933ea0254b6 100644
+--- a/server/index.ts
++++ b/server/index.ts
+@@ -532,7 +532,7 @@ import { createWorkspaceBackupRoutes, isWorkspaceBackupSessionControl, releaseDa
+ import { readLastWorkspaceRestore, type WorkspaceRestoreResult } from "./workspace-backup.ts"; import { startPendingWorkspaceRestore } from "./workspace-restore-attempts.ts";
+ import { repairMovedWorkspacePaths } from "./moved-paths-repair.ts";
+ import { createCustomDomainVerifier, customDomainIpv4, normalizeCustomDomain } from "./custom-domain.ts";
+-import { allowedScopes, createEmailSignIn, parseAllowList } from "./account-signin.ts";
++import { allowedScopes, createEmailSignIn, emailSignInOffered, parseAllowList } from "./account-signin.ts";
+ import { pairingLinkBase, signInMailTarget } from "./pairing-base.ts"; import { lanUrl, listenHost, listenLine, reachableAddresses } from "./lan-address.ts"; import { createLanShare } from "./lan-share.ts"; import { createShareComputerRoutes } from "./routes/share-computer.ts"; import { createTailnetShare } from "./tailnet-listener.ts";
+ import { ProviderAuthSessions } from "./provider-auth-sessions.ts"; import { createSignInTrace } from "./sign-in-trace.ts";
+ import {
+@@ -818,6 +818,12 @@ const customDomainVerifier = createCustomDomainVerifier({ environmentId: ENVIRON
+ const emailSignIn = createEmailSignIn({
+   allow: signInAllowList,
+ });
++// What the pages say about email sign-in: someone on the allow-list and a way to mail the code (a relay, a mail server
++// or an account service). The Home Assistant add-on and the Podman package have none, so they no longer show an email
++// entry that only answers 503. A woowtechbot PaaS service mails through the platform's relay (OMB_SIGNIN_RELAY_URL)
++// and says yes as before. A hosted workspace (OMB_ADMIN_URL, the workspace portal) keeps exactly what it said before:
++// its people sign in through the portal.
++const emailSignInShown = (): boolean => (HOSTED_WORKSPACE ? emailSignIn.enabled() : emailSignInOffered(emailSignIn));
+ function savedCustomDomain(): string | null {
+   if (DESKTOP_MANAGED || !cfg.customDomain) return null;
+   try { return normalizeCustomDomain(cfg.customDomain); }
+@@ -11717,7 +11723,7 @@ const cloudMoveRoutes = createCloudMoveRoutes();
+ // `workspaceAccess` is assigned at boot, after this line: read it per request.
+ ROUTES.push(createHostedSlackRoutes({ bot: (id) => store.bot(id), hostedReady: () => Boolean(workspaceAccess) && entitled("admin"), sees: (auth, botId) => visibleTo(viewerFor(auth)).bot(botId) })); ROUTES.push(createStopLineRoutes()); ROUTES.push(createHomeWidgetRoutes({ widgets: homeWidgets, visibleFor: (auth) => visibleTo(viewerFor(auth)), deleted: homeWidgetDeleted })); const draftGuard = createDraftGuard(); ROUTES.push(createEmailDraftRoutes({ store, guard: draftGuard, language: conversationLanguage, sees: (auth, threadId) => visibleTo(viewerFor(auth)).thread(threadId), inRoom: (threadId) => Boolean(store.groupByThread(threadId)), mayChat: (auth, botId) => ["chat", "edit"].includes(levelOf(auth, botId)), connection: createDraftConnection({ bot: (id) => store.bot(id), cfg: () => cfg, teamConnections, rules: managedPolicy, person: actorKey }) })); ROUTES.push(createDraftBlockRoutes({ store, sees: (auth, threadId) => visibleTo(viewerFor(auth)).thread(threadId), inRoom: (threadId) => Boolean(store.groupByThread(threadId)), mayChat: (auth, botId) => ["chat", "edit"].includes(levelOf(auth, botId)) })); ROUTES.push(createSuggestedReplyRoutes({ enabled: () => cfg.features?.suggestedReplies !== false, owns: (botId, threadId) => store.bot(botId)?.threadId === threadId || Boolean(store.taskByThread(botId, threadId)), sees: (auth, threadId) => visibleTo(viewerFor(auth)).thread(threadId), mayChat: (auth, botId) => ["chat", "edit"].includes(levelOf(auth, botId)), messages: (threadId) => store.activePath(threadId), busy: threadBusy, writer: (botId, auth) => sideJobs.text("suggested-reply", botId, { askedBy: askedBy.request(auth) }) })); ROUTES.push(createSideQuestionRoutes({ ownerName: (botId, threadId) => sideQuestionOwnerName(store, botId, threadId), sees: (auth, threadId) => visibleTo(viewerFor(auth)).thread(threadId), mayChat: (auth, botId) => ["chat", "edit"].includes(levelOf(auth, botId)), actor: (auth) => sideActor(auth, actorKey), messages: (threadId) => store.activePath(threadId), writer: (botId, threadId, auth) => { const own = registry.get(botForThread(botId, threadId)?.modelSelection.instanceId ?? ""); return own ? sideJobs.text("side-question", botId, { askedBy: askedBy.request(auth), threadId, instance: own, ownOnly: true }) : null; }, refusal: (botId, threadId) => { const language = threadLanguage(threadId), selection = botForThread(botId, threadId)?.modelSelection; return botHolds.text(botId, language) ?? starterCaps.pausedText(botId, language, threadId) ?? usageCapGate.refusal(botId, true, language) ?? (hostedModels && selection && !hostedModels.allows(selection) ? hostedModels.error() : null); }, conversations: sideConversations })); store.onChange((change) => { if (change.type === "bot.deleted") sideConversations.dropBot(change.botId); }); const skillBurgerRuns = createSkillBurgerRuns({ dataDir: DATA_DIR, ran: skillUsage.ran, scripts: (botId, name) => { const bot = store.bot(botId); const file = bot && enabledSkillFile(bot, name, skillsLibraryEnabled(cfg) ? bot.assignedSkills ?? [] : undefined); return file ? readScriptSkill(file) : null; }, host: { port: PORT, desk: (turn) => burgerDesk.turn(turn.threadId, turn.generation), cwd: (botId, threadId) => store.taskByThread(botId, threadId)?.cwd || store.bot(botId)?.cwd || workspaceDir(botId), mint: (turn, kind) => mintInternalCapability({ ...(turn as unknown as InternalCapability), kind, depth: 0, skillAuthoring: false, createdBots: 0, openedThreads: 0 }), browser: async (turn) => { const bot = store.bot(turn.botId); return bot ? ((await browserIntegration(bot.id, bot.browserProfile, { threadId: turn.threadId, generation: turn.generation }))?.integration as { env?: Record<string, string | undefined> } | undefined) ?? null : null; }, publish: (threadId, event) => { const engine = runningTurnEngines.get(threadId); bus.publish({ ...event, provider: engine?.driverKind, providerInstanceId: engine?.instanceId } as unknown as RuntimeEvent); }, mayEditBurgers: () => !CLOUD_TEAM, connectedApps: async (turn) => { const bot = store.bot(turn.botId); if (!bot || bot.composio === false || !composio.configured(cfg)) return []; const actor = teamConnections.relayActor(turn as unknown as { threadId: string; generation: string; connectorsFor?: string }); return actor.refusal ? null : composio.connectedServiceSlugs(...teamConnections.via(actor.access)); } } }); try { const moved = migrateBotBurgers(store.bots.map((bot) => bot.id)); if (moved.length) console.log(`skill burgers: moved ${moved.length} saved by one bot into every chat`); } catch (error) { console.warn("skill burgers: could not move bots' own burgers into every chat", error); } ROUTES.push(createSkillBurgerRoutes({ messages: (threadId) => store.activePath(threadId), desk: (threadId) => burgerDesk.snapshot(threadId), botIds: () => store.bots.map((bot) => bot.id), owns: (botId, threadId) => store.bot(botId)?.threadId === threadId || Boolean(store.taskByThread(botId, threadId)), sees: (auth, threadId) => visibleTo(viewerFor(auth)).thread(threadId), summarize: (botId, prompt, auth) => sideJobs.text("skill-burger", botId, { askedBy: askedBy.request(auth) })?.generateText(prompt, { timeoutMs: 10_000 }) ?? Promise.resolve(null), levelOf, actorOf: (auth) => (auth.kind === "session" ? actorKey(auth) : null), teammate: (idOrName) => { const bot = store.bot(idOrName) ?? store.bots.find((one) => one.name.toLowerCase() === idOrName.toLowerCase()); return bot ? { id: bot.id, name: bot.name, ...(bot.title ? { role: bot.title } : {}) } : undefined; }, history: skillBurgerRuns.history }));
+ const orgInstallStatuses = () => orgLibrary?.installStatuses() ?? new Map();
+-ROUTES.push(createBotPresetRoutes({ presets: presetStore, orgStatuses: orgInstallStatuses })); ROUTES.push(createBotHoldRoutes({ holds: botHolds, named: (kind, id) => (kind === "bot" ? store.bot(id)?.name ?? null : store.sections.includes(id.trim()) ? id.trim() : null), stop: async (botIds) => { let stopped = 0; for (const botId of botIds) { for (const { threadId } of store.tasks(botId)) if (threadBusy(botId, threadId) || coordinator.activeDirect(threadId)) { await stopThreadForPerson(botId, threadId); stopped++; } for (const group of store.groups) if (roomThreadIds(group).some((threadId) => groupSpeakers.get(threadId)?.botId === botId)) { await interruptHeldMember(group.id, botId); stopped++; } } return stopped; }, audit: (entry, auth, req) => { if (!DESKTOP_MANAGED && adminActivityRecording()) appendAdminAction(DATA_DIR, { category: "bot", action: `${entry.kind}.${entry.paused ? "pause" : "resume"}`, target: { kind: entry.kind, id: entry.id, name: entry.name }, actor: adminActorFor(auth, req) }); }, bots: () => store.bots.map((bot) => bot.id) })); const cliLogin = createCliLogin({ sessions, refusal: () => (HOSTED_WORKSPACE ? "Sign in through the workspace portal." : null), loopbackRefusal: () => (LOOPBACK.trust === "service" ? "on this shared server a program here may not ask to sign in: run openmausbot login on your own computer" : null), environment: () => environmentDescriptor({ environmentId: ENVIRONMENT_ID, ...PLACE_NAME, desktopManaged: DESKTOP_MANAGED, emailSignIn: !CLOUD_HOME && emailSignIn.enabled(), sharedComputers: lendingEnabled(), cloudHome: Boolean(CLOUD_HOME), cloudTeam: CLOUD_TEAM !== null, ownHome: ownHome.takesMove(), cloudBotMove: cloudTakesMove(), botLink: botLink.accepts() }), changed: () => broadcast({ kind: "cli-login" }, { adminOnly: true }), ...(CLOUD_TEAM ? { opened: (session) => teamHost.met(session) } : {}) }); ROUTES.push(cliLogin.routes); const speechPortal = hostedWorkspaceConfiguration(); const speechRegistration = !DESKTOP_MANAGED && (CLOUD_HOME || SELF_HOSTED || speechPortal?.portalMembership) ? smtpSpeech({ record: id => sessions.record(id), allow: signInAllowList, ...(CLOUD_HOME ? { ...(CLOUD_TEAM ? { teamId: CLOUD_TEAM.id } : { personal: true }), origin: () => CLOUD_HOME.publicOrigin } : speechPortal ? { origin: () => speechPortal.tenant.origin, portalReady: () => Boolean(workspaceAccess) && entitled("admin") } : { origin: publicUrl }) }, DATA_DIR) : undefined; if (speechRegistration) ROUTES.push(speechRegistration.route); const ownCloudSpeech = createOwnCloudSpeech({ personalCloud: CLOUD_PERSONAL, hostedWorkspace: HOSTED_WORKSPACE, desktopManaged: DESKTOP_MANAGED, record: (id) => sessions.record(id) }); const extensionLogin = createExtensionLogin({ sessions, extensionOrigins: () => EXTENSION_ORIGINS, hosted: HOSTED_WORKSPACE, desktopManaged: DESKTOP_MANAGED, serviceLoopback: () => LOOPBACK.trust === "service", main: () => desktopParent ?? null, environment: () => environmentDescriptor({ environmentId: ENVIRONMENT_ID, ...PLACE_NAME, desktopManaged: DESKTOP_MANAGED, extensionLogin: DESKTOP_MANAGED && EXTENSION_ORIGINS.size > 0, extensionTrusted: EXTENSION_ORIGINS.size > 0, emailSignIn: !CLOUD_HOME && emailSignIn.enabled(), sharedComputers: lendingEnabled(), cloudHome: Boolean(CLOUD_HOME), cloudTeam: CLOUD_TEAM !== null, ownHome: ownHome.takesMove(), cloudBotMove: cloudTakesMove(), botLink: botLink.accepts() }), changed: () => broadcast({ kind: "extension-login" }, { adminOnly: true }) }); ROUTES.push(extensionLogin.routes); const extensionLink = chromeLink.routes(upgrades); ROUTES.push(extensionLink.routes); ROUTES.push(createWorkspaceBannerRoutes({ changed: () => broadcast({ kind: "config", ...configStatus() }) })); ROUTES.unshift(createUsageCapRoutes({ view: () => usageCapGate.view(), botExists: (botId) => Boolean(store.bot(botId)), save: (usageCaps) => { saveConfig({ usageCaps }); Object.assign(cfg, loadConfig()); broadcast({ kind: "config", ...configStatus() }); routines?.endWaits(); pokeBoard(); } })); const starterAwakeRoutes = createStarterAwakeRoutes({ awake: starterAwake }); ROUTES.push(starterAwakeRoutes);
++ROUTES.push(createBotPresetRoutes({ presets: presetStore, orgStatuses: orgInstallStatuses })); ROUTES.push(createBotHoldRoutes({ holds: botHolds, named: (kind, id) => (kind === "bot" ? store.bot(id)?.name ?? null : store.sections.includes(id.trim()) ? id.trim() : null), stop: async (botIds) => { let stopped = 0; for (const botId of botIds) { for (const { threadId } of store.tasks(botId)) if (threadBusy(botId, threadId) || coordinator.activeDirect(threadId)) { await stopThreadForPerson(botId, threadId); stopped++; } for (const group of store.groups) if (roomThreadIds(group).some((threadId) => groupSpeakers.get(threadId)?.botId === botId)) { await interruptHeldMember(group.id, botId); stopped++; } } return stopped; }, audit: (entry, auth, req) => { if (!DESKTOP_MANAGED && adminActivityRecording()) appendAdminAction(DATA_DIR, { category: "bot", action: `${entry.kind}.${entry.paused ? "pause" : "resume"}`, target: { kind: entry.kind, id: entry.id, name: entry.name }, actor: adminActorFor(auth, req) }); }, bots: () => store.bots.map((bot) => bot.id) })); const cliLogin = createCliLogin({ sessions, refusal: () => (HOSTED_WORKSPACE ? "Sign in through the workspace portal." : null), loopbackRefusal: () => (LOOPBACK.trust === "service" ? "on this shared server a program here may not ask to sign in: run openmausbot login on your own computer" : null), environment: () => environmentDescriptor({ environmentId: ENVIRONMENT_ID, ...PLACE_NAME, desktopManaged: DESKTOP_MANAGED, emailSignIn: !CLOUD_HOME && emailSignInShown(), sharedComputers: lendingEnabled(), cloudHome: Boolean(CLOUD_HOME), cloudTeam: CLOUD_TEAM !== null, ownHome: ownHome.takesMove(), cloudBotMove: cloudTakesMove(), botLink: botLink.accepts() }), changed: () => broadcast({ kind: "cli-login" }, { adminOnly: true }), ...(CLOUD_TEAM ? { opened: (session) => teamHost.met(session) } : {}) }); ROUTES.push(cliLogin.routes); const speechPortal = hostedWorkspaceConfiguration(); const speechRegistration = !DESKTOP_MANAGED && (CLOUD_HOME || SELF_HOSTED || speechPortal?.portalMembership) ? smtpSpeech({ record: id => sessions.record(id), allow: signInAllowList, ...(CLOUD_HOME ? { ...(CLOUD_TEAM ? { teamId: CLOUD_TEAM.id } : { personal: true }), origin: () => CLOUD_HOME.publicOrigin } : speechPortal ? { origin: () => speechPortal.tenant.origin, portalReady: () => Boolean(workspaceAccess) && entitled("admin") } : { origin: publicUrl }) }, DATA_DIR) : undefined; if (speechRegistration) ROUTES.push(speechRegistration.route); const ownCloudSpeech = createOwnCloudSpeech({ personalCloud: CLOUD_PERSONAL, hostedWorkspace: HOSTED_WORKSPACE, desktopManaged: DESKTOP_MANAGED, record: (id) => sessions.record(id) }); const extensionLogin = createExtensionLogin({ sessions, extensionOrigins: () => EXTENSION_ORIGINS, hosted: HOSTED_WORKSPACE, desktopManaged: DESKTOP_MANAGED, serviceLoopback: () => LOOPBACK.trust === "service", main: () => desktopParent ?? null, environment: () => environmentDescriptor({ environmentId: ENVIRONMENT_ID, ...PLACE_NAME, desktopManaged: DESKTOP_MANAGED, extensionLogin: DESKTOP_MANAGED && EXTENSION_ORIGINS.size > 0, extensionTrusted: EXTENSION_ORIGINS.size > 0, emailSignIn: !CLOUD_HOME && emailSignInShown(), sharedComputers: lendingEnabled(), cloudHome: Boolean(CLOUD_HOME), cloudTeam: CLOUD_TEAM !== null, ownHome: ownHome.takesMove(), cloudBotMove: cloudTakesMove(), botLink: botLink.accepts() }), changed: () => broadcast({ kind: "extension-login" }, { adminOnly: true }) }); ROUTES.push(extensionLogin.routes); const extensionLink = chromeLink.routes(upgrades); ROUTES.push(extensionLink.routes); ROUTES.push(createWorkspaceBannerRoutes({ changed: () => broadcast({ kind: "config", ...configStatus() }) })); ROUTES.unshift(createUsageCapRoutes({ view: () => usageCapGate.view(), botExists: (botId) => Boolean(store.bot(botId)), save: (usageCaps) => { saveConfig({ usageCaps }); Object.assign(cfg, loadConfig()); broadcast({ kind: "config", ...configStatus() }); routines?.endWaits(); pokeBoard(); } })); const starterAwakeRoutes = createStarterAwakeRoutes({ awake: starterAwake }); ROUTES.push(starterAwakeRoutes);
+ ROUTES.push(createSharedComputerRoutes({ enabled: (auth) => lendingEnabled() || (ownerLends() && ownHome.owner(auth)), computers: sharedComputers, sessionLive: (id) => sessions.isLive(id), endSession: (id) => { sessions.revoke(id); }, environmentId: ENVIRONMENT_ID,
+   cloudHomeLender: CLOUD_HOME ? CLOUD_HOME_LENDER : null, principal: sessionLendingPrincipal, personKey: (session) => lendingPersonKey(session, ownHome.ownServer()), power: () => cloudPower, links: CLOUD_HOME ? deviceLinks : null, upgrades, asks: computerAsks?.asks ?? null, answerer: cardAnswererFor }));
+ const uploadSenders = createUploadSenders(DATA_DIR, ATTACHMENTS_DIR); const messageUploads = uploadsFor(uploadOwners, Boolean(CLOUD_TEAM), (auth, name) => uploadSenders.note(name, messageSender(auth)?.id));
+@@ -12365,8 +12371,8 @@ const handleRequest = async (req: IncomingMessage, res: ServerResponse) => {
+     if (method === "GET" && path === "/.well-known/openmausbot/environment") {
+       // Its answer depends on who asks (a stranger gets no host name or OS: environmentDescriptor `signedIn`), so no cache keeps one for another.
+       res.setHeader("cache-control", "private, no-store"); res.setHeader("vary", "Cookie, Authorization");
+-      return json(res, 200, environmentDescriptor({ environmentId: ENVIRONMENT_ID, ...PLACE_NAME, desktopManaged: DESKTOP_MANAGED, signedIn: hasAuthenticatedRequest(req, { sessions, cookieName: SESSION_COOKIE, loopbackMutationToken: desktopMutationToken, companionMutationToken, loopbackTrust: LOOPBACK.trust, trustLocalBrowser: LOOPBACK.localBrowsers }), extensionLogin: DESKTOP_MANAGED && EXTENSION_ORIGINS.size > 0, extensionTrusted: EXTENSION_ORIGINS.size > 0, emailSignIn: !HOSTED_WORKSPACE && !CLOUD_HOME && emailSignIn.enabled(), sharedComputers: lendingEnabled(), cloudHome: Boolean(CLOUD_HOME), cloudTeam: CLOUD_TEAM !== null, ownHome: ownHome.takesMove(), cloudBotMove: cloudTakesMove(), botLink: botLink.accepts(),
+-        emailApp: !HOSTED_WORKSPACE && !CLOUD_HOME && emailSignIn.enabled() && EXTENSION_ORIGINS.size > 0, hostedApp: HOSTED_WORKSPACE && Boolean(workspaceAccess) && EXTENSION_ORIGINS.size > 0, link: chromeLink.placeLendsChrome() && EXTENSION_ORIGINS.size > 0 }));
++      return json(res, 200, environmentDescriptor({ environmentId: ENVIRONMENT_ID, ...PLACE_NAME, desktopManaged: DESKTOP_MANAGED, signedIn: hasAuthenticatedRequest(req, { sessions, cookieName: SESSION_COOKIE, loopbackMutationToken: desktopMutationToken, companionMutationToken, loopbackTrust: LOOPBACK.trust, trustLocalBrowser: LOOPBACK.localBrowsers }), extensionLogin: DESKTOP_MANAGED && EXTENSION_ORIGINS.size > 0, extensionTrusted: EXTENSION_ORIGINS.size > 0, emailSignIn: !HOSTED_WORKSPACE && !CLOUD_HOME && emailSignInShown(), sharedComputers: lendingEnabled(), cloudHome: Boolean(CLOUD_HOME), cloudTeam: CLOUD_TEAM !== null, ownHome: ownHome.takesMove(), cloudBotMove: cloudTakesMove(), botLink: botLink.accepts(),
++        emailApp: !HOSTED_WORKSPACE && !CLOUD_HOME && emailSignInShown() && EXTENSION_ORIGINS.size > 0, hostedApp: HOSTED_WORKSPACE && Boolean(workspaceAccess) && EXTENSION_ORIGINS.size > 0, link: chromeLink.placeLendsChrome() && EXTENSION_ORIGINS.size > 0 }));
+     }
+     const domainCheck = /^\/\.well-known\/openmausbot\/domain-check\/([a-f0-9]{64})$/.exec(path);
+     if (method === "GET" && domainCheck) {
+@@ -12403,7 +12409,7 @@ const handleRequest = async (req: IncomingMessage, res: ServerResponse) => {
+         return json(res, result.status, { ...refusalBody(result), code: result.code });
+       }
+       if (CLOUD_TEAM) teamHost.met(result.session);
+-      const environment = environmentDescriptor({ environmentId: ENVIRONMENT_ID, ...PLACE_NAME, desktopManaged: DESKTOP_MANAGED, emailSignIn: !CLOUD_HOME && emailSignIn.enabled(), sharedComputers: lendingEnabled(), cloudHome: Boolean(CLOUD_HOME), cloudTeam: CLOUD_TEAM !== null, ownHome: ownHome.takesMove(), cloudBotMove: cloudTakesMove(), botLink: botLink.accepts() });
++      const environment = environmentDescriptor({ environmentId: ENVIRONMENT_ID, ...PLACE_NAME, desktopManaged: DESKTOP_MANAGED, emailSignIn: !CLOUD_HOME && emailSignInShown(), sharedComputers: lendingEnabled(), cloudHome: Boolean(CLOUD_HOME), cloudTeam: CLOUD_TEAM !== null, ownHome: ownHome.takesMove(), cloudBotMove: cloudTakesMove(), botLink: botLink.accepts() });
+       if (wantsCookie) {
+         const previous = sessions.authenticate(parseCookies(req.headers.cookie).get(SESSION_COOKIE));
+         if (previous) sessions.pairedAgain(previous.id, result.session.id);
+diff --git a/server/user-errors.test.ts b/server/user-errors.test.ts
+index 715b3871de7f79752d5bf26e0355f55cc38861c9..a6f799a0d2f44cd7eef13efa512d55550b1b2128 100644
+--- a/server/user-errors.test.ts
++++ b/server/user-errors.test.ts
+@@ -1,6 +1,7 @@
+ import { describe, expect, it } from "vitest";
+ 
+ import englishCatalog from "../src/locales/en.json" with { type: "json" };
++import traditionalChineseCatalog from "../src/locales/zh-tw.json" with { type: "json" };
+ import { redactSecretsInText } from "../shared/redact.ts";
+ import { USER_ERROR, refusalBody, refusalText, userError, userErrorFields, userErrorThrown } from "./user-errors.ts";
+ 
+@@ -59,4 +60,27 @@ describe("user errors", () => {
+     });
+     expect(refusalText("Only a workspace admin can review shared team memory.")).toEqual({ error: "Only a workspace admin can review shared team memory." });
+   });
++
++  // woowtechbot: a browser that is not signed in is told how to sign in on this page, never a command of the upstream
++  // openmausbot package it has no terminal for. A pairing code works on every edition; email sign-in only where the server
++  // sends sign-in mail (PaaS), not on Home Assistant or Podman (their launchers answer /api/auth/email/* with 503) or the
++  // desktop app (no email entry). This is one fixed server string that cannot tell those apart, so email is offered only
++  // as a condition, after the pairing code. (The pairing page itself reads capabilities.emailSignIn, which is true only
++  // when someone is on the allow-list and the server can mail the code: see emailSignInOffered.)
++  it("a browser that is not signed in is told to use a pairing code, with email only if this server sends sign-in mail, never openmausbot", () => {
++    const english = englishCatalog["serverError.auth.browserNotSignedIn"];
++    const traditionalChinese = traditionalChineseCatalog["serverError.auth.browserNotSignedIn"];
++    expect(USER_ERROR["serverError.auth.browserNotSignedIn"]).toBe(english);
++    for (const said of [english, traditionalChinese]) expect(said.toLowerCase()).not.toContain("openmausbot");
++    expect(english).toMatch(/sign in/i);
++    expect(english).toContain("pairing code");
++    expect(english).toContain("Settings → Devices");
++    expect(english).toMatch(/If this server sends sign-in emails/);
++    expect(english.indexOf("pairing code")).toBeLessThan(english.indexOf("email"));
++    expect(english).not.toMatch(/Sign in with the email/);
++    expect(traditionalChinese).toContain("登入");
++    expect(traditionalChinese).toContain("配對代碼");
++    expect(traditionalChinese).toContain("如果這台伺服器有寄送登入信");
++    expect(traditionalChinese.indexOf("配對代碼")).toBeLessThan(traditionalChinese.indexOf("電子郵件"));
++  });
+ });
+diff --git a/server/user-errors.ts b/server/user-errors.ts
+index d280bcc8c93602cc52d04b997958f693991ce7fb..e2cacb18c108c03058e2388a25d3ecfd7e1460da 100644
+--- a/server/user-errors.ts
++++ b/server/user-errors.ts
+@@ -5,7 +5,7 @@ import { formatServerText, type ServerErrorBody, type ServerTextParams } from ".
+ /** The client translates by key and falls back to this English, which the server keeps sending for older clients. */
+ export const USER_ERROR = {
+   "serverError.auth.browserNotSignedIn":
+-    "unauthorized: this browser is not signed in. Open the sign-in link that openmausbot serve or openmausbot pair prints on this computer, or pair it with a code from Settings → Devices",
++    "unauthorized: this browser is not signed in yet. Sign in with a pairing code made in Settings → Devices on a device that is already signed in. If this server sends sign-in emails, you can also sign in with the email address you were invited with. No access yet? Ask whoever runs this server",
+   "serverError.auth.sessionExpired": "unauthorized: this session has expired or was revoked; pair this device again",
+   "serverError.auth.sessionRevoked": "unauthorized: this session has expired or was revoked",
+   "serverError.auth.roleChanged": "unauthorized: your role in this team changed; pair this device again",
+diff --git a/src/locales/ar.json b/src/locales/ar.json
+index cd72fa16151e2c0525a177524c2108e65262b2ef..7addb97e895b30534cdde467642fcfbac8ec0f43 100644
+--- a/src/locales/ar.json
++++ b/src/locales/ar.json
+@@ -10790,6 +10790,7 @@
+   "pair.noCode": "ليس لديك رمز؟ شغّل على الخادم",
+   "pair.noCode.app": "ليس لديك رمز؟ افتح {app} على ذلك الكمبيوتر وأنشئ رمزًا من الإعدادات → الأجهزة.",
+   "pair.noCode.reopen": "لا يزال يطلب رمزًا؟ أغلق {app} وافتحه مجددًا.",
++  "pair.noCode.admin": "ليس لديك رمز؟ أنشئ رمزًا من الإعدادات → الأجهزة على جهاز مسجّل الدخول بالفعل، أو اطلبه ممن يدير هذا الخادم.",
+   "pair.invitedByEmail": "هل تلقيت دعوة بالبريد الإلكتروني؟",
+   "pair.notEncrypted": "هذا الاتصال غير مشفّر.",
+   "pairing.worksOnceUntil": "يعمل مرة واحدة حتى {time}",
+@@ -11023,7 +11024,7 @@
+   "newBot.notShared": "أُنشئ {name}، لكنه لم يُشارك بعد. افتح «مشاركة» للمحاولة مجددًا.",
+   "pair.browser.signInFailed": "انتهت صلاحية رابط تسجيل الدخول هذا أو سبق استخدامه. في سحابتي، اختر «الاستخدام في متصفحك» مرة أخرى.",
+   "pair.serviceTrust": "لا يعتبر هذا الخادم هذا الحاسوب مالكًا له. سجّل الدخول أو أقرن هذا المتصفح للمتابعة.",
+-  "serverError.auth.browserNotSignedIn": "غير مصرّح: هذا المتصفح غير مسجّل الدخول. افتح رابط تسجيل الدخول الذي يطبعه openmausbot serve أو openmausbot pair على هذا الحاسوب، أو أقرنه برمز من الإعدادات → الأجهزة",
++  "serverError.auth.browserNotSignedIn": "غير مصرّح: هذا المتصفح غير مسجّل الدخول بعد. سجّل الدخول برمز إقران يُنشأ من الإعدادات → الأجهزة على جهاز مسجّل الدخول بالفعل. إذا كان هذا الخادم يرسل رسائل تسجيل الدخول بالبريد الإلكتروني، فيمكنك أيضًا تسجيل الدخول بعنوان البريد الإلكتروني الذي دُعيت به. ليس لديك وصول بعد؟ اسأل من يدير هذا الخادم",
+   "serverError.auth.sessionExpired": "غير مصرّح: انتهت صلاحية هذه الجلسة أو أُلغيت؛ أقرن هذا الجهاز مرة أخرى",
+   "serverError.auth.sessionRevoked": "غير مصرّح: انتهت صلاحية هذه الجلسة أو أُلغيت",
+   "serverError.auth.roleChanged": "غير مصرّح: تغيّر دورك في هذا الفريق؛ أقرن هذا الجهاز مرة أخرى",
+diff --git a/src/locales/de.json b/src/locales/de.json
+index b7acc1e358a554defa94b9409052940de7ffc0e3..0f4780e5297d15c291b876c71b00f495bf299e41 100644
+--- a/src/locales/de.json
++++ b/src/locales/de.json
+@@ -5544,7 +5544,7 @@
+   "skills.scanWarning.base64Blob": "Enthält einen langen Base64-ähnlichen Datenblock — häufig als Hülle für versteckte Anweisungen oder Payloads genutzt",
+   "skills.scanWarning.curlPipeSh": "Leitet einen Download direkt in eine Shell weiter (curl|sh) — niemals aktivieren, ohne zu verstehen, warum",
+   "skills.scanWarning.invisibleUnicode": "Enthält unsichtbare Unicode-Zeichen (Zero-Width- oder Bidi-Steuerzeichen) — Text, den du nicht sehen kannst",
+-  "serverError.auth.browserNotSignedIn": "nicht autorisiert: Dieser Browser ist nicht angemeldet. Öffne den Anmeldelink, den openmausbot serve oder openmausbot pair auf diesem Computer ausgibt, oder koppel ihn mit einem Code aus Einstellungen → Geräte",
++  "serverError.auth.browserNotSignedIn": "nicht autorisiert: Dieser Browser ist noch nicht angemeldet. Melde dich mit einem Kopplungscode an, den du auf einem bereits angemeldeten Gerät unter Einstellungen → Geräte erstellst. Wenn dieser Server Anmelde-E-Mails verschickt, kannst du dich auch mit der E-Mail-Adresse anmelden, mit der du eingeladen wurdest. Noch kein Zugang? Frag die Person, die diesen Server betreibt",
+   "serverError.auth.sessionExpired": "nicht autorisiert: Diese Sitzung ist abgelaufen oder wurde widerrufen; kopple dieses Gerät erneut",
+   "serverError.auth.sessionRevoked": "nicht autorisiert: Diese Sitzung ist abgelaufen oder wurde widerrufen",
+   "serverError.auth.crossOrigin": "verboten: Cross-Origin-Anfrage",
+diff --git a/src/locales/en.json b/src/locales/en.json
+index 80d65ec9dde23f3ee5e2a18263ae7f584318b59e..7beef12e97a2977c3ce910f155bd03b7af60caa2 100644
+--- a/src/locales/en.json
++++ b/src/locales/en.json
+@@ -11184,6 +11184,7 @@
+   "pair.noCode": "No code? On the server, run",
+   "pair.noCode.app": "No code? Open {app} on that computer and make one in Settings → Devices.",
+   "pair.noCode.reopen": "Still asking for a code? Quit {app} and open it again.",
++  "pair.noCode.admin": "No code? Make one in Settings → Devices on a device that is already signed in, or ask whoever runs this server for one.",
+   "pair.invitedByEmail": "Invited by email?",
+   "pair.notEncrypted": "This connection isn't encrypted.",
+   "pairing.worksOnceUntil": "Works once, until {time}",
+@@ -11422,7 +11423,7 @@
+   "newBot.notShared": "{name} is made, but not shared yet. Open Share to try again.",
+   "pair.browser.signInFailed": "This sign-in link has expired or was already used. On My Cloud, choose “Use in your browser” again.",
+   "pair.serviceTrust": "This server does not treat this computer as its owner. Sign in or pair this browser to continue.",
+-  "serverError.auth.browserNotSignedIn": "unauthorized: this browser is not signed in. Open the sign-in link that openmausbot serve or openmausbot pair prints on this computer, or pair it with a code from Settings → Devices",
++  "serverError.auth.browserNotSignedIn": "unauthorized: this browser is not signed in yet. Sign in with a pairing code made in Settings → Devices on a device that is already signed in. If this server sends sign-in emails, you can also sign in with the email address you were invited with. No access yet? Ask whoever runs this server",
+   "serverError.auth.sessionExpired": "unauthorized: this session has expired or was revoked; pair this device again",
+   "serverError.auth.sessionRevoked": "unauthorized: this session has expired or was revoked",
+   "serverError.auth.roleChanged": "unauthorized: your role in this team changed; pair this device again",
+diff --git a/src/locales/es.json b/src/locales/es.json
+index f88560278cef01d72e25d28eb17aae1edd7762eb..75b9c7689e17e0fd3005403e356921a993390a1a 100644
+--- a/src/locales/es.json
++++ b/src/locales/es.json
+@@ -7856,7 +7856,7 @@
+   "pair.deviceOs.mac": "Mac",
+   "pair.deviceOs.windows": "Windows",
+   "pair.deviceOs.linux": "Linux",
+-  "serverError.auth.browserNotSignedIn": "no autorizado: este navegador no ha iniciado sesión. Abre el enlace de inicio de sesión que openmausbot serve o openmausbot pair imprime en este ordenador, o vincúlalo con un código desde Ajustes → Dispositivos",
++  "serverError.auth.browserNotSignedIn": "no autorizado: este navegador aún no ha iniciado sesión. Inicia sesión con un código de vinculación creado en Ajustes → Dispositivos en un dispositivo que ya haya iniciado sesión. Si este servidor envía correos de inicio de sesión, también puedes iniciar sesión con la dirección de correo con la que te invitaron. ¿Aún no tienes acceso? Pregunta a quien administra este servidor",
+   "serverError.auth.sessionExpired": "no autorizado: esta sesión ha caducado o se ha revocado; vuelve a vincular este dispositivo",
+   "serverError.auth.sessionRevoked": "no autorizado: esta sesión ha caducado o se ha revocado; vuelve a vincular este dispositivo",
+   "serverError.auth.crossOrigin": "prohibido: solicitud de otro origen",
+diff --git a/src/locales/fr.json b/src/locales/fr.json
+index a04bf199b274af2ef1d0d497dead3dab2e973a06..7e91aa2dca8bc484fa5efd9c8aab96deb50d6629 100644
+--- a/src/locales/fr.json
++++ b/src/locales/fr.json
+@@ -5395,7 +5395,7 @@
+   "pair.deviceOs.mac": "Mac",
+   "pair.deviceOs.windows": "Windows",
+   "pair.deviceOs.linux": "Linux",
+-  "serverError.auth.browserNotSignedIn": "non autorisé : ce navigateur n’est pas connecté. Ouvrez le lien de connexion qu’openmausbot serve ou openmausbot pair imprime sur cet ordinateur, ou associez-le avec un code depuis Paramètres → Appareils",
++  "serverError.auth.browserNotSignedIn": "non autorisé : ce navigateur n’est pas encore connecté. Connectez-vous avec un code d’association créé dans Paramètres → Appareils sur un appareil déjà connecté. Si ce serveur envoie des e-mails de connexion, vous pouvez aussi vous connecter avec l’adresse e-mail avec laquelle vous avez été invité. Pas encore d’accès ? Demandez à la personne qui gère ce serveur",
+   "serverError.auth.sessionExpired": "non autorisé : cette session a expiré ou a été révoquée ; associez à nouveau cet appareil",
+   "serverError.auth.sessionRevoked": "non autorisé : cette session a expiré ou a été révoquée ; associez à nouveau cet appareil",
+   "serverError.auth.crossOrigin": "interdit : requête cross-origin",
+diff --git a/src/locales/hi.json b/src/locales/hi.json
+index 6b63c3bfb6225e27601ce1e43e9cd54286d6f424..cea5e394efb9d631230f803912aa290f5a6ab605 100644
+--- a/src/locales/hi.json
++++ b/src/locales/hi.json
+@@ -5255,7 +5255,7 @@
+   "pair.deviceOs.mac": "Mac",
+   "pair.deviceOs.windows": "Windows",
+   "pair.deviceOs.linux": "Linux",
+-  "serverError.auth.browserNotSignedIn": "अनधिकृत: यह ब्राउज़र साइन इन नहीं है। वह साइन-इन लिंक खोलें जो openmausbot serve या openmausbot pair इस कंप्यूटर पर छापता है, या इसे सेटिंग्स → डिवाइस से किसी कोड के साथ जोड़ें",
++  "serverError.auth.browserNotSignedIn": "अनधिकृत: यह ब्राउज़र अभी साइन इन नहीं है। पहले से साइन-इन किसी डिवाइस पर सेटिंग्स → डिवाइस में बनाए गए पेयरिंग कोड से साइन इन करें। अगर यह सर्वर साइन-इन ईमेल भेजता है, तो आप उस ईमेल पते से भी साइन इन कर सकते हैं जिससे आपको आमंत्रित किया गया था। अभी तक पहुँच नहीं है? इस सर्वर को चलाने वाले व्यक्ति से पूछें",
+   "serverError.auth.sessionExpired": "अनधिकृत: यह सत्र समाप्त हो गया या रद्द कर दिया गया; इस डिवाइस को फिर से जोड़ें",
+   "serverError.auth.sessionRevoked": "अनधिकृत: यह सत्र समाप्त हो गया या रद्द कर दिया गया; इस डिवाइस को फिर से जोड़ें",
+   "serverError.auth.crossOrigin": "निषिद्ध: क्रॉस-ओरिजिन अनुरोध",
+diff --git a/src/locales/id.json b/src/locales/id.json
+index 47bdff14961742051fffebea1acf0d41394cff14..a931b5974606f21285608c7fbc4b0c2eb472ee1c 100644
+--- a/src/locales/id.json
++++ b/src/locales/id.json
+@@ -10832,6 +10832,7 @@
+   "pair.noCode": "Tidak punya kode? Di server, jalankan",
+   "pair.noCode.app": "Tidak punya kode? Buka {app} di komputer tersebut dan buat kode di Pengaturan → Perangkat.",
+   "pair.noCode.reopen": "Masih diminta kode? Tutup {app} lalu buka lagi.",
++  "pair.noCode.admin": "Tidak punya kode? Buat kode di Pengaturan → Perangkat pada perangkat yang sudah masuk, atau mintalah kepada pengelola server ini.",
+   "pair.invitedByEmail": "Diundang lewat email?",
+   "pair.notEncrypted": "Koneksi ini tidak dienkripsi.",
+   "pairing.worksOnceUntil": "Berlaku sekali, hingga {time}",
+@@ -11067,7 +11068,7 @@
+   "newBot.notShared": "{name} sudah dibuat, tetapi belum dibagikan. Buka Bagikan untuk mencoba lagi.",
+   "pair.browser.signInFailed": "Tautan masuk ini sudah kedaluwarsa atau sudah digunakan. Di My Cloud, pilih “Gunakan di browser Anda” lagi.",
+   "pair.serviceTrust": "Server ini tidak menganggap komputer ini sebagai pemiliknya. Masuk atau pasangkan browser ini untuk melanjutkan.",
+-  "serverError.auth.browserNotSignedIn": "tidak diizinkan: browser ini belum masuk. Buka tautan masuk yang ditampilkan oleh openmausbot serve atau openmausbot pair di komputer ini, atau pasangkan dengan kode dari Pengaturan → Perangkat",
++  "serverError.auth.browserNotSignedIn": "tidak diizinkan: browser ini belum masuk. Masuk dengan kode pemasangan yang dibuat di Pengaturan → Perangkat pada perangkat yang sudah masuk. Jika server ini mengirim email masuk, Anda juga bisa masuk dengan alamat email yang digunakan untuk mengundang Anda. Belum punya akses? Tanyakan kepada pengelola server ini",
+   "serverError.auth.sessionExpired": "tidak diizinkan: sesi ini sudah kedaluwarsa atau dicabut; pasangkan lagi perangkat ini",
+   "serverError.auth.sessionRevoked": "tidak diizinkan: sesi ini sudah kedaluwarsa atau dicabut",
+   "serverError.auth.roleChanged": "tidak diizinkan: peran Anda di tim ini berubah; pasangkan lagi perangkat ini",
+diff --git a/src/locales/it.json b/src/locales/it.json
+index fe4ab89b042db5d9dfa03d18ffbfe69b0c0e6c16..9fd05d04d02850a69c0852489ef6d15ea6b3303f 100644
+--- a/src/locales/it.json
++++ b/src/locales/it.json
+@@ -13300,7 +13300,8 @@
+   "pair.deviceOs.linux": "Linux",
+   "pair.noCode.app": "Nessun codice? Apri {app} sull'altro computer e generane uno in Impostazioni → Dispositivi.",
+   "pair.noCode.reopen": "Chiede ancora un codice? Chiudi {app} e aprilo di nuovo.",
+-  "serverError.auth.browserNotSignedIn": "non autorizzato: questo browser non ha effettuato l'accesso. Apri il link di accesso che openmausbot serve o openmausbot pair stampa su questo computer, oppure abbinalo con un codice da Impostazioni → Dispositivi",
++  "pair.noCode.admin": "Nessun codice? Generane uno in Impostazioni → Dispositivi su un dispositivo che ha già effettuato l'accesso, oppure chiedilo a chi gestisce questo server.",
++  "serverError.auth.browserNotSignedIn": "non autorizzato: questo browser non ha ancora effettuato l'accesso. Accedi con un codice di abbinamento creato in Impostazioni → Dispositivi su un dispositivo che ha già effettuato l'accesso. Se questo server invia email di accesso, puoi accedere anche con l'indirizzo email con cui sei stato invitato. Non hai ancora accesso? Chiedi a chi gestisce questo server",
+   "serverError.auth.sessionExpired": "non autorizzato: questa sessione è scaduta o è stata revocata; abbina di nuovo questo dispositivo",
+   "serverError.auth.sessionRevoked": "non autorizzato: questa sessione è scaduta o è stata revocata",
+   "serverError.auth.crossOrigin": "vietato: richiesta cross-origin",
+diff --git a/src/locales/ja.json b/src/locales/ja.json
+index f0674a694b6ab0c54295b40313687c10476a5916..ebc5881ceca01ae41a2c177eca45732d8fdaca18 100644
+--- a/src/locales/ja.json
++++ b/src/locales/ja.json
+@@ -10225,6 +10225,7 @@
+   "pair.noCode": "コードがない場合は、サーバーで次を実行",
+   "pair.noCode.app": "コードがありませんか？そのコンピューターで {app} を開き、「設定 → デバイス」で作成してください。",
+   "pair.noCode.reopen": "まだコードを求められますか？{app} を終了して、もう一度開いてください。",
++  "pair.noCode.admin": "コードがありませんか？サインイン済みのデバイスの「設定 → デバイス」で作成するか、このサーバーの管理者に問い合わせてください。",
+   "pair.invitedByEmail": "メールで招待されましたか?",
+   "pair.notEncrypted": "この接続は暗号化されていません。",
+   "pairing.worksOnceUntil": "1 回だけ、{time} まで有効",
+@@ -10455,7 +10456,7 @@
+   "newBot.notShared": "{name} を作成しましたが、まだ共有されていません。「共有」を開いてもう一度お試しください。",
+   "pair.browser.signInFailed": "このサインインリンクは期限切れか、すでに使用されています。My Cloud で「ブラウザーで使う」をもう一度選んでください。",
+   "pair.serviceTrust": "このサーバーは、このコンピューターをオーナーとして扱っていません。続けるには、サインインするか、このブラウザーをペアリングしてください。",
+-  "serverError.auth.browserNotSignedIn": "認証されていません：このブラウザーはサインインしていません。このコンピューターで openmausbot serve または openmausbot pair が表示するサインインリンクを開くか、「設定 → デバイス」のコードでペアリングしてください",
++  "serverError.auth.browserNotSignedIn": "認証されていません：このブラウザーはまだサインインしていません。サインイン済みのデバイスの「設定 → デバイス」で作成したペアリングコードでサインインしてください。このサーバーがサインイン用のメールを送信している場合は、招待されたメールアドレスでもサインインできます。まだアクセス権がない場合は、このサーバーの管理者に問い合わせてください",
+   "serverError.auth.sessionExpired": "認証されていません：このセッションは期限切れか取り消されています。このデバイスをもう一度ペアリングしてください",
+   "serverError.auth.sessionRevoked": "認証されていません：このセッションは期限切れか取り消されています",
+   "serverError.auth.crossOrigin": "禁止されています：クロスオリジンのリクエストです",
+diff --git a/src/locales/ko.json b/src/locales/ko.json
+index 4ea066d53030abd7b3814b4cf7eb9ad6a621870d..128eed78d522645a6ddab2c8785e20dc6d5a65ee 100644
+--- a/src/locales/ko.json
++++ b/src/locales/ko.json
+@@ -8897,7 +8897,7 @@
+   "pair.deviceOs.mac": "Mac",
+   "pair.deviceOs.windows": "Windows",
+   "pair.deviceOs.linux": "Linux",
+-  "serverError.auth.browserNotSignedIn": "인증되지 않음: 이 브라우저가 로그인되어 있지 않아요. openmausbot serve 또는 openmausbot pair가 이 컴퓨터에 표시하는 로그인 링크를 열거나, 설정 → 기기의 코드로 페어링하세요",
++  "serverError.auth.browserNotSignedIn": "인증되지 않음: 이 브라우저는 아직 로그인되어 있지 않아요. 이미 로그인된 기기의 설정 → 기기에서 만든 페어링 코드로 로그인하세요. 이 서버가 로그인 이메일을 보낸다면 초대받은 이메일 주소로도 로그인할 수 있어요. 아직 권한이 없나요? 이 서버를 운영하는 사람에게 문의하세요",
+   "serverError.auth.sessionExpired": "인증되지 않음: 이 세션이 만료되었거나 취소되었어요. 이 기기를 다시 페어링하세요",
+   "serverError.auth.sessionRevoked": "인증되지 않음: 이 세션이 만료되었거나 취소되었어요. 이 기기를 다시 페어링하세요",
+   "serverError.auth.crossOrigin": "금지됨: 교차 출처 요청이에요",
+@@ -12034,6 +12034,7 @@
+   "pair.openApp": "앱 열기",
+   "pair.noCode.app": "코드가 없나요? 그 컴퓨터에서 {app}을(를) 열고 설정 → 기기에서 만드세요.",
+   "pair.noCode.reopen": "계속 코드를 물어보나요? {app}을(를) 종료했다가 다시 여세요.",
++  "pair.noCode.admin": "코드가 없나요? 이미 로그인된 기기의 설정 → 기기에서 만들거나, 이 서버를 운영하는 사람에게 요청하세요.",
+   "readyBots.bot.assistant.title": "범용 비서",
+   "readyBots.bot.assistant.description": "질문에 답하고, 글 초안을 쓰고, 맡기는 일은 무엇이든 처리해요.",
+   "readyBots.bot.assistant.try": "이 할 일 목록으로 이번 주 계획을 세워 주세요",
+diff --git a/src/locales/nl.json b/src/locales/nl.json
+index 32fedc5b0fc4f3508c17cf144709745a8a4795ac..3c9b79bd1de503db38c54488dadf13b906b7fa4a 100644
+--- a/src/locales/nl.json
++++ b/src/locales/nl.json
+@@ -10783,6 +10783,7 @@
+   "pair.noCode": "Geen code? Voer op de server uit:",
+   "pair.noCode.app": "Geen code? Open {app} op die computer en maak er een aan via Instellingen → Apparaten.",
+   "pair.noCode.reopen": "Wordt er nog steeds om een code gevraagd? Sluit {app} af en open de app opnieuw.",
++  "pair.noCode.admin": "Geen code? Maak er een aan via Instellingen → Apparaten op een apparaat dat al is aangemeld, of vraag er een aan degene die deze server beheert.",
+   "pair.invitedByEmail": "Uitgenodigd per e-mail?",
+   "pair.notEncrypted": "Deze verbinding is niet versleuteld.",
+   "pairing.worksOnceUntil": "Werkt één keer, tot {time}",
+@@ -11016,7 +11017,7 @@
+   "newBot.notShared": "{name} is gemaakt, maar nog niet gedeeld. Open Delen om het opnieuw te proberen.",
+   "pair.browser.signInFailed": "Deze inloglink is verlopen of al gebruikt. Kies bij Mijn Cloud opnieuw ‘Gebruiken in je browser’.",
+   "pair.serviceTrust": "Deze server ziet deze computer niet als eigenaar. Log in of koppel deze browser om door te gaan.",
+-  "serverError.auth.browserNotSignedIn": "niet geautoriseerd: deze browser is niet ingelogd. Open de inloglink die openmausbot serve of openmausbot pair op deze computer toont, of koppel de browser met een code uit Instellingen → Apparaten",
++  "serverError.auth.browserNotSignedIn": "niet geautoriseerd: deze browser is nog niet ingelogd. Log in met een koppelcode die je maakt in Instellingen → Apparaten op een apparaat dat al is ingelogd. Als deze server inlogmails verstuurt, kun je ook inloggen met het e-mailadres waarmee je bent uitgenodigd. Nog geen toegang? Vraag het aan degene die deze server beheert",
+   "serverError.auth.sessionExpired": "niet geautoriseerd: deze sessie is verlopen of ingetrokken; koppel dit apparaat opnieuw",
+   "serverError.auth.sessionRevoked": "niet geautoriseerd: deze sessie is verlopen of ingetrokken",
+   "serverError.auth.roleChanged": "niet geautoriseerd: je rol in dit team is gewijzigd; koppel dit apparaat opnieuw",
+diff --git a/src/locales/pl.json b/src/locales/pl.json
+index fdbe80e00b6b6805b64485639af60c478d43505a..9283aa1ea127ac5055771e71f7604953e7c5cd02 100644
+--- a/src/locales/pl.json
++++ b/src/locales/pl.json
+@@ -8490,7 +8490,7 @@
+   "pair.deviceOs.mac": "Mac",
+   "pair.deviceOs.windows": "Windows",
+   "pair.deviceOs.linux": "Linux",
+-  "serverError.auth.browserNotSignedIn": "brak autoryzacji: ta przeglądarka nie jest zalogowana. Otwórz link do logowania, który openmausbot serve lub openmausbot pair wypisuje na tym komputerze, albo sparuj ją kodem z Ustawienia → Urządzenia",
++  "serverError.auth.browserNotSignedIn": "brak autoryzacji: ta przeglądarka nie jest jeszcze zalogowana. Zaloguj się kodem parowania utworzonym w Ustawienia → Urządzenia na urządzeniu, które jest już zalogowane. Jeśli ten serwer wysyła e-maile do logowania, możesz też zalogować się adresem e-mail, na który otrzymałeś zaproszenie. Nie masz jeszcze dostępu? Zapytaj osobę, która prowadzi ten serwer",
+   "serverError.auth.sessionExpired": "brak autoryzacji: ta sesja wygasła lub została unieważniona; sparuj to urządzenie ponownie",
+   "serverError.auth.sessionRevoked": "brak autoryzacji: ta sesja wygasła lub została unieważniona; sparuj to urządzenie ponownie",
+   "serverError.auth.crossOrigin": "zabronione: żądanie cross-origin",
+diff --git a/src/locales/pt-br.json b/src/locales/pt-br.json
+index 13b866612d22892b04de48b4458ee32d81b87733..46f1f39068e8717f3ba4f1cfd79e47765eff710e 100644
+--- a/src/locales/pt-br.json
++++ b/src/locales/pt-br.json
+@@ -12421,6 +12421,7 @@
+   "pair.noCode": "Sem código? No servidor, rode",
+   "pair.noCode.app": "Sem código? Abra o {app} nesse computador e crie um em Configurações → Dispositivos.",
+   "pair.noCode.reopen": "Ainda pedindo um código? Feche o {app} e abra de novo.",
++  "pair.noCode.admin": "Sem código? Crie um em Configurações → Dispositivos em um dispositivo que já está conectado, ou peça a quem administra este servidor.",
+   "pair.invitedByEmail": "Convidado por e-mail?",
+   "pair.notEncrypted": "Esta conexão não é criptografada.",
+   "pairing.worksOnceUntil": "Funciona uma vez, até {time}",
+@@ -14075,7 +14076,7 @@
+   "pair.deviceOs.mac": "Mac",
+   "pair.deviceOs.windows": "Windows",
+   "pair.deviceOs.linux": "Linux",
+-  "serverError.auth.browserNotSignedIn": "não autorizado: este navegador não está conectado. Abra o link de login que openmausbot serve ou openmausbot pair mostra neste computador, ou pareie-o com um código de Configurações → Dispositivos",
++  "serverError.auth.browserNotSignedIn": "não autorizado: este navegador ainda não está conectado. Entre com um código de pareamento criado em Configurações → Dispositivos em um dispositivo que já esteja conectado. Se este servidor envia e-mails de login, você também pode entrar com o endereço de e-mail com que foi convidado. Ainda sem acesso? Pergunte a quem administra este servidor",
+   "serverError.auth.sessionExpired": "não autorizado: esta sessão expirou ou foi revogada; pareie este dispositivo de novo",
+   "serverError.auth.sessionRevoked": "não autorizado: esta sessão expirou ou foi revogada",
+   "serverError.auth.crossOrigin": "proibido: pedido de outra origem",
+diff --git a/src/locales/ru.json b/src/locales/ru.json
+index 8c1c9364058d3f60004fdac2ac775c804ad95623..ab78e45e76039c893ee60eaf646de08906c8fafd 100644
+--- a/src/locales/ru.json
++++ b/src/locales/ru.json
+@@ -8541,7 +8541,7 @@
+   "pair.deviceOs.mac": "Mac",
+   "pair.deviceOs.windows": "Windows",
+   "pair.deviceOs.linux": "Linux",
+-  "serverError.auth.browserNotSignedIn": "нет авторизации: этот браузер не вошёл в систему. Откройте ссылку для входа, которую openmausbot serve или openmausbot pair печатает на этом компьютере, либо сопрягите его кодом из Настройки → Устройства",
++  "serverError.auth.browserNotSignedIn": "нет авторизации: этот браузер ещё не вошёл в систему. Войдите с кодом сопряжения, созданным в Настройки → Устройства на устройстве, где вход уже выполнен. Если этот сервер отправляет письма для входа, можно также войти с адресом электронной почты, на который пришло приглашение. Ещё нет доступа? Обратитесь к тому, кто управляет этим сервером",
+   "serverError.auth.sessionExpired": "нет авторизации: срок этой сессии истёк или она отозвана; сопрягите это устройство заново",
+   "serverError.auth.sessionRevoked": "нет авторизации: срок этой сессии истёк или она отозвана; сопрягите это устройство заново",
+   "serverError.auth.crossOrigin": "запрещено: межсайтовый запрос",
+diff --git a/src/locales/source-hashes.json b/src/locales/source-hashes.json
+index f371c547b3905ba709bc50d2f3a9e5c5b17e5e7c..6b06fa66e4691c204628c39750b157a9f6b029df 100644
+--- a/src/locales/source-hashes.json
++++ b/src/locales/source-hashes.json
+@@ -4633,7 +4633,7 @@
+       "sidebar.menu.role.admin": "c1c224b03cd9bc7b6a86d77f5dace40191766c485cd55dc48caf9ac873335d6f",
+       "sidebar.menu.role.member": "7c968fb71f50e335442b35062a35620a508bbd0bd3ee7888deff2490636a5311",
+       "skills.request.reviewTeammates": "5a034d3c78251df4a06bd944b7ed73f154e6af862400ba2cf3e386555092f62d",
+-      "serverError.auth.browserNotSignedIn": "8957b77af98f1d0c01fb028f4f2f137bdcb06419b848df7adb72414d2dc6f32e",
++      "serverError.auth.browserNotSignedIn": "bce94299f819e6a27948d3ac2f3e8437b06a2491f92d7eb347878f0c0c73f90a",
+       "serverError.auth.sessionExpired": "c9c973bccaf543bc62f43017089a126fed53dd4b0213b74a163978bcabd6d8ec",
+       "serverError.auth.sessionRevoked": "83f80d99af85fe7a3e99318db2f9f755be8274f3ecf3195b037edebd2ed27d2f",
+       "serverError.auth.crossOrigin": "7b41a7ba9ad913fb093364c866c0ebb33fbcd9786847cdfc26e3ed277ec48ac4",
+@@ -13485,7 +13485,7 @@
+       "pair.deviceOs.mac": "8b3795aa25390811064d8e7276e56384b720d78e3ab2780e415c7dc9d4e9522b",
+       "pair.deviceOs.windows": "d598026a9cbc60505f138ce53ac78088d582100c196d0f70c7e2538d4a8d7e10",
+       "pair.deviceOs.linux": "4828e60247c1636f57b7446a314e7f599c12b53d40061cc851a1442004354fed",
+-      "serverError.auth.browserNotSignedIn": "8957b77af98f1d0c01fb028f4f2f137bdcb06419b848df7adb72414d2dc6f32e",
++      "serverError.auth.browserNotSignedIn": "bce94299f819e6a27948d3ac2f3e8437b06a2491f92d7eb347878f0c0c73f90a",
+       "serverError.auth.sessionExpired": "c9c973bccaf543bc62f43017089a126fed53dd4b0213b74a163978bcabd6d8ec",
+       "serverError.auth.sessionRevoked": "83f80d99af85fe7a3e99318db2f9f755be8274f3ecf3195b037edebd2ed27d2f",
+       "serverError.auth.crossOrigin": "7b41a7ba9ad913fb093364c866c0ebb33fbcd9786847cdfc26e3ed277ec48ac4",
+@@ -19373,7 +19373,7 @@
+       "pair.deviceOs.mac": "8b3795aa25390811064d8e7276e56384b720d78e3ab2780e415c7dc9d4e9522b",
+       "pair.deviceOs.windows": "d598026a9cbc60505f138ce53ac78088d582100c196d0f70c7e2538d4a8d7e10",
+       "pair.deviceOs.linux": "4828e60247c1636f57b7446a314e7f599c12b53d40061cc851a1442004354fed",
+-      "serverError.auth.browserNotSignedIn": "8957b77af98f1d0c01fb028f4f2f137bdcb06419b848df7adb72414d2dc6f32e",
++      "serverError.auth.browserNotSignedIn": "bce94299f819e6a27948d3ac2f3e8437b06a2491f92d7eb347878f0c0c73f90a",
+       "serverError.auth.sessionExpired": "c9c973bccaf543bc62f43017089a126fed53dd4b0213b74a163978bcabd6d8ec",
+       "serverError.auth.sessionRevoked": "83f80d99af85fe7a3e99318db2f9f755be8274f3ecf3195b037edebd2ed27d2f",
+       "serverError.auth.crossOrigin": "7b41a7ba9ad913fb093364c866c0ebb33fbcd9786847cdfc26e3ed277ec48ac4",
+@@ -25245,7 +25245,7 @@
+       "pair.deviceOs.mac": "8b3795aa25390811064d8e7276e56384b720d78e3ab2780e415c7dc9d4e9522b",
+       "pair.deviceOs.windows": "d598026a9cbc60505f138ce53ac78088d582100c196d0f70c7e2538d4a8d7e10",
+       "pair.deviceOs.linux": "4828e60247c1636f57b7446a314e7f599c12b53d40061cc851a1442004354fed",
+-      "serverError.auth.browserNotSignedIn": "8957b77af98f1d0c01fb028f4f2f137bdcb06419b848df7adb72414d2dc6f32e",
++      "serverError.auth.browserNotSignedIn": "bce94299f819e6a27948d3ac2f3e8437b06a2491f92d7eb347878f0c0c73f90a",
+       "serverError.auth.sessionExpired": "c9c973bccaf543bc62f43017089a126fed53dd4b0213b74a163978bcabd6d8ec",
+       "serverError.auth.sessionRevoked": "83f80d99af85fe7a3e99318db2f9f755be8274f3ecf3195b037edebd2ed27d2f",
+       "serverError.auth.crossOrigin": "7b41a7ba9ad913fb093364c866c0ebb33fbcd9786847cdfc26e3ed277ec48ac4",
+@@ -36848,6 +36848,7 @@
+       "pair.noCode": "1b206510b50ba46a5ada2bb240bc4a8e0b24dfca793b7a3cc93d890c6332cc46",
+       "pair.noCode.app": "c973d0d9eda08da3f7a84de1c49c1b0627ed7ad17bd94482cf1c6ad211dd8bec",
+       "pair.noCode.reopen": "74d9970855122fbe9fc32603e6ea9c9a7afc3d15d1670c6aaac67e7270f45aeb",
++      "pair.noCode.admin": "4440296da64dc513a2a9348e81b482b5ea302262cfa85ed3f1546d191393bd86",
+       "pair.invitedByEmail": "9ca8c859198fcd02607a4bada9956c81ce6fe8e7aff293889902aeed0739710b",
+       "pair.notEncrypted": "1b0489066c525fad4839564422cb75bb8040352ee56feee3fc6cfd51c0913d9c",
+       "pairing.worksOnceUntil": "963fabc865d8e4dd0cb9c87096d78285f95dfb6b8bacc5b7c52e37a84f4919b1",
+@@ -37064,7 +37065,7 @@
+       "newBot.warning.routine": "5ce46ee549c5fa82e25799d3f99bd6b13285dac2b6568bc00187bf2b42586241",
+       "pair.browser.signInFailed": "eef267ded6bb4745bf4bae406f6813ce1e0bf3eedd5c94bb9a626495aa641c6f",
+       "pair.serviceTrust": "fea037f391129e1df606c3948c1ba987b22f1830a9cb01d7744f99448d037e8b",
+-      "serverError.auth.browserNotSignedIn": "8957b77af98f1d0c01fb028f4f2f137bdcb06419b848df7adb72414d2dc6f32e",
++      "serverError.auth.browserNotSignedIn": "bce94299f819e6a27948d3ac2f3e8437b06a2491f92d7eb347878f0c0c73f90a",
+       "serverError.auth.sessionExpired": "c9c973bccaf543bc62f43017089a126fed53dd4b0213b74a163978bcabd6d8ec",
+       "serverError.auth.sessionRevoked": "83f80d99af85fe7a3e99318db2f9f755be8274f3ecf3195b037edebd2ed27d2f",
+       "serverError.auth.crossOrigin": "7b41a7ba9ad913fb093364c866c0ebb33fbcd9786847cdfc26e3ed277ec48ac4",
+@@ -52527,6 +52528,7 @@
+       "pair.noCode": "1b206510b50ba46a5ada2bb240bc4a8e0b24dfca793b7a3cc93d890c6332cc46",
+       "pair.noCode.app": "c973d0d9eda08da3f7a84de1c49c1b0627ed7ad17bd94482cf1c6ad211dd8bec",
+       "pair.noCode.reopen": "74d9970855122fbe9fc32603e6ea9c9a7afc3d15d1670c6aaac67e7270f45aeb",
++      "pair.noCode.admin": "4440296da64dc513a2a9348e81b482b5ea302262cfa85ed3f1546d191393bd86",
+       "pair.invitedByEmail": "9ca8c859198fcd02607a4bada9956c81ce6fe8e7aff293889902aeed0739710b",
+       "pair.notEncrypted": "1b0489066c525fad4839564422cb75bb8040352ee56feee3fc6cfd51c0913d9c",
+       "pairing.worksOnceUntil": "963fabc865d8e4dd0cb9c87096d78285f95dfb6b8bacc5b7c52e37a84f4919b1",
+@@ -54036,7 +54038,7 @@
+       "pair.deviceOs.mac": "8b3795aa25390811064d8e7276e56384b720d78e3ab2780e415c7dc9d4e9522b",
+       "pair.deviceOs.windows": "d598026a9cbc60505f138ce53ac78088d582100c196d0f70c7e2538d4a8d7e10",
+       "pair.deviceOs.linux": "4828e60247c1636f57b7446a314e7f599c12b53d40061cc851a1442004354fed",
+-      "serverError.auth.browserNotSignedIn": "8957b77af98f1d0c01fb028f4f2f137bdcb06419b848df7adb72414d2dc6f32e",
++      "serverError.auth.browserNotSignedIn": "bce94299f819e6a27948d3ac2f3e8437b06a2491f92d7eb347878f0c0c73f90a",
+       "serverError.auth.sessionExpired": "c9c973bccaf543bc62f43017089a126fed53dd4b0213b74a163978bcabd6d8ec",
+       "serverError.auth.sessionRevoked": "83f80d99af85fe7a3e99318db2f9f755be8274f3ecf3195b037edebd2ed27d2f",
+       "serverError.auth.crossOrigin": "7b41a7ba9ad913fb093364c866c0ebb33fbcd9786847cdfc26e3ed277ec48ac4",
+@@ -68612,7 +68614,7 @@
+       "pair.deviceOs.mac": "8b3795aa25390811064d8e7276e56384b720d78e3ab2780e415c7dc9d4e9522b",
+       "pair.deviceOs.windows": "d598026a9cbc60505f138ce53ac78088d582100c196d0f70c7e2538d4a8d7e10",
+       "pair.deviceOs.linux": "4828e60247c1636f57b7446a314e7f599c12b53d40061cc851a1442004354fed",
+-      "serverError.auth.browserNotSignedIn": "8957b77af98f1d0c01fb028f4f2f137bdcb06419b848df7adb72414d2dc6f32e",
++      "serverError.auth.browserNotSignedIn": "bce94299f819e6a27948d3ac2f3e8437b06a2491f92d7eb347878f0c0c73f90a",
+       "serverError.auth.sessionExpired": "c9c973bccaf543bc62f43017089a126fed53dd4b0213b74a163978bcabd6d8ec",
+       "serverError.auth.sessionRevoked": "83f80d99af85fe7a3e99318db2f9f755be8274f3ecf3195b037edebd2ed27d2f",
+       "serverError.auth.crossOrigin": "7b41a7ba9ad913fb093364c866c0ebb33fbcd9786847cdfc26e3ed277ec48ac4",
+@@ -81168,7 +81170,7 @@
+       "pair.deviceOs.mac": "8b3795aa25390811064d8e7276e56384b720d78e3ab2780e415c7dc9d4e9522b",
+       "pair.deviceOs.windows": "d598026a9cbc60505f138ce53ac78088d582100c196d0f70c7e2538d4a8d7e10",
+       "pair.deviceOs.linux": "4828e60247c1636f57b7446a314e7f599c12b53d40061cc851a1442004354fed",
+-      "serverError.auth.browserNotSignedIn": "8957b77af98f1d0c01fb028f4f2f137bdcb06419b848df7adb72414d2dc6f32e",
++      "serverError.auth.browserNotSignedIn": "bce94299f819e6a27948d3ac2f3e8437b06a2491f92d7eb347878f0c0c73f90a",
+       "serverError.auth.sessionExpired": "c9c973bccaf543bc62f43017089a126fed53dd4b0213b74a163978bcabd6d8ec",
+       "serverError.auth.sessionRevoked": "83f80d99af85fe7a3e99318db2f9f755be8274f3ecf3195b037edebd2ed27d2f",
+       "serverError.auth.crossOrigin": "7b41a7ba9ad913fb093364c866c0ebb33fbcd9786847cdfc26e3ed277ec48ac4",
+@@ -83827,6 +83829,7 @@
+       "pair.deviceOnOs": "84d4aac6be0f8388d7aa20d0fe19d534be998fe04477f904bb1211905f6f9b12",
+       "pair.noCode.app": "c973d0d9eda08da3f7a84de1c49c1b0627ed7ad17bd94482cf1c6ad211dd8bec",
+       "pair.noCode.reopen": "74d9970855122fbe9fc32603e6ea9c9a7afc3d15d1670c6aaac67e7270f45aeb",
++      "pair.noCode.admin": "4440296da64dc513a2a9348e81b482b5ea302262cfa85ed3f1546d191393bd86",
+       "serverError.sideQuestion.noText": "38db26b4e386789bd698a6eba28d62783f3f746ce42fbb9509a193db5bb70843",
+       "serverError.sideQuestion.unavailable": "aebd99782bed96dc4123619eb4ef651e2122725dfadb6dc910176af0ecca6bc7",
+       "serverError.sideQuestion.failed": "e90ba159ec565e66bd572f7369d57e2ac69ec35d6ee8f13d908cfbe743582dbe",
+@@ -90725,7 +90728,7 @@
+       "pair.deviceOs.mac": "8b3795aa25390811064d8e7276e56384b720d78e3ab2780e415c7dc9d4e9522b",
+       "pair.deviceOs.windows": "d598026a9cbc60505f138ce53ac78088d582100c196d0f70c7e2538d4a8d7e10",
+       "pair.deviceOs.linux": "4828e60247c1636f57b7446a314e7f599c12b53d40061cc851a1442004354fed",
+-      "serverError.auth.browserNotSignedIn": "8957b77af98f1d0c01fb028f4f2f137bdcb06419b848df7adb72414d2dc6f32e",
++      "serverError.auth.browserNotSignedIn": "bce94299f819e6a27948d3ac2f3e8437b06a2491f92d7eb347878f0c0c73f90a",
+       "serverError.auth.sessionExpired": "c9c973bccaf543bc62f43017089a126fed53dd4b0213b74a163978bcabd6d8ec",
+       "serverError.auth.sessionRevoked": "83f80d99af85fe7a3e99318db2f9f755be8274f3ecf3195b037edebd2ed27d2f",
+       "serverError.auth.crossOrigin": "7b41a7ba9ad913fb093364c866c0ebb33fbcd9786847cdfc26e3ed277ec48ac4",
+@@ -98952,7 +98955,7 @@
+       "pair.deviceOs.mac": "8b3795aa25390811064d8e7276e56384b720d78e3ab2780e415c7dc9d4e9522b",
+       "pair.deviceOs.windows": "d598026a9cbc60505f138ce53ac78088d582100c196d0f70c7e2538d4a8d7e10",
+       "pair.deviceOs.linux": "4828e60247c1636f57b7446a314e7f599c12b53d40061cc851a1442004354fed",
+-      "serverError.auth.browserNotSignedIn": "8957b77af98f1d0c01fb028f4f2f137bdcb06419b848df7adb72414d2dc6f32e",
++      "serverError.auth.browserNotSignedIn": "bce94299f819e6a27948d3ac2f3e8437b06a2491f92d7eb347878f0c0c73f90a",
+       "serverError.auth.sessionExpired": "c9c973bccaf543bc62f43017089a126fed53dd4b0213b74a163978bcabd6d8ec",
+       "serverError.auth.sessionRevoked": "83f80d99af85fe7a3e99318db2f9f755be8274f3ecf3195b037edebd2ed27d2f",
+       "serverError.auth.crossOrigin": "7b41a7ba9ad913fb093364c866c0ebb33fbcd9786847cdfc26e3ed277ec48ac4",
+@@ -106891,7 +106894,7 @@
+       "pair.deviceOs.mac": "8b3795aa25390811064d8e7276e56384b720d78e3ab2780e415c7dc9d4e9522b",
+       "pair.deviceOs.windows": "d598026a9cbc60505f138ce53ac78088d582100c196d0f70c7e2538d4a8d7e10",
+       "pair.deviceOs.linux": "4828e60247c1636f57b7446a314e7f599c12b53d40061cc851a1442004354fed",
+-      "serverError.auth.browserNotSignedIn": "8957b77af98f1d0c01fb028f4f2f137bdcb06419b848df7adb72414d2dc6f32e",
++      "serverError.auth.browserNotSignedIn": "bce94299f819e6a27948d3ac2f3e8437b06a2491f92d7eb347878f0c0c73f90a",
+       "serverError.auth.sessionExpired": "c9c973bccaf543bc62f43017089a126fed53dd4b0213b74a163978bcabd6d8ec",
+       "serverError.auth.sessionRevoked": "83f80d99af85fe7a3e99318db2f9f755be8274f3ecf3195b037edebd2ed27d2f",
+       "serverError.auth.crossOrigin": "7b41a7ba9ad913fb093364c866c0ebb33fbcd9786847cdfc26e3ed277ec48ac4",
+@@ -112289,6 +112292,7 @@
+       "pair.continue": "31fbef162594de01bab0cd525c51f74de7bcb15063029fa1a54b2cf5944c80d8",
+       "pair.noCode.app": "c973d0d9eda08da3f7a84de1c49c1b0627ed7ad17bd94482cf1c6ad211dd8bec",
+       "pair.noCode.reopen": "74d9970855122fbe9fc32603e6ea9c9a7afc3d15d1670c6aaac67e7270f45aeb",
++      "pair.noCode.admin": "4440296da64dc513a2a9348e81b482b5ea302262cfa85ed3f1546d191393bd86",
+       "readyBots.bot.assistant.title": "018926ef5408cb381a354a1646d1795c8c8b21ce1f7964970b686e234159e2cd",
+       "readyBots.bot.assistant.description": "6e21f308a2d4a47f3d0ffd6ef325f8618e9be45927b05306a81f2087d1863b74",
+       "readyBots.bot.assistant.try": "e4fef76c2dadff26e793467362debc1b083d88683f97e1a54b6f03fd46def0ec",
+@@ -122699,7 +122703,7 @@
+       "pair.deviceOs.mac": "8b3795aa25390811064d8e7276e56384b720d78e3ab2780e415c7dc9d4e9522b",
+       "pair.deviceOs.windows": "d598026a9cbc60505f138ce53ac78088d582100c196d0f70c7e2538d4a8d7e10",
+       "pair.deviceOs.linux": "4828e60247c1636f57b7446a314e7f599c12b53d40061cc851a1442004354fed",
+-      "serverError.auth.browserNotSignedIn": "8957b77af98f1d0c01fb028f4f2f137bdcb06419b848df7adb72414d2dc6f32e",
++      "serverError.auth.browserNotSignedIn": "bce94299f819e6a27948d3ac2f3e8437b06a2491f92d7eb347878f0c0c73f90a",
+       "serverError.auth.sessionExpired": "c9c973bccaf543bc62f43017089a126fed53dd4b0213b74a163978bcabd6d8ec",
+       "serverError.auth.sessionRevoked": "83f80d99af85fe7a3e99318db2f9f755be8274f3ecf3195b037edebd2ed27d2f",
+       "serverError.auth.crossOrigin": "7b41a7ba9ad913fb093364c866c0ebb33fbcd9786847cdfc26e3ed277ec48ac4",
+@@ -131839,7 +131843,7 @@
+       "pair.deviceOs.mac": "8b3795aa25390811064d8e7276e56384b720d78e3ab2780e415c7dc9d4e9522b",
+       "pair.deviceOs.windows": "d598026a9cbc60505f138ce53ac78088d582100c196d0f70c7e2538d4a8d7e10",
+       "pair.deviceOs.linux": "4828e60247c1636f57b7446a314e7f599c12b53d40061cc851a1442004354fed",
+-      "serverError.auth.browserNotSignedIn": "8957b77af98f1d0c01fb028f4f2f137bdcb06419b848df7adb72414d2dc6f32e",
++      "serverError.auth.browserNotSignedIn": "bce94299f819e6a27948d3ac2f3e8437b06a2491f92d7eb347878f0c0c73f90a",
+       "serverError.auth.sessionExpired": "c9c973bccaf543bc62f43017089a126fed53dd4b0213b74a163978bcabd6d8ec",
+       "serverError.auth.sessionRevoked": "83f80d99af85fe7a3e99318db2f9f755be8274f3ecf3195b037edebd2ed27d2f",
+       "serverError.auth.crossOrigin": "7b41a7ba9ad913fb093364c866c0ebb33fbcd9786847cdfc26e3ed277ec48ac4",
+@@ -145879,7 +145883,8 @@
+       "pair.deviceOs.linux": "4828e60247c1636f57b7446a314e7f599c12b53d40061cc851a1442004354fed",
+       "pair.noCode.app": "c973d0d9eda08da3f7a84de1c49c1b0627ed7ad17bd94482cf1c6ad211dd8bec",
+       "pair.noCode.reopen": "74d9970855122fbe9fc32603e6ea9c9a7afc3d15d1670c6aaac67e7270f45aeb",
+-      "serverError.auth.browserNotSignedIn": "8957b77af98f1d0c01fb028f4f2f137bdcb06419b848df7adb72414d2dc6f32e",
++      "pair.noCode.admin": "4440296da64dc513a2a9348e81b482b5ea302262cfa85ed3f1546d191393bd86",
++      "serverError.auth.browserNotSignedIn": "bce94299f819e6a27948d3ac2f3e8437b06a2491f92d7eb347878f0c0c73f90a",
+       "serverError.auth.sessionExpired": "c9c973bccaf543bc62f43017089a126fed53dd4b0213b74a163978bcabd6d8ec",
+       "serverError.auth.sessionRevoked": "83f80d99af85fe7a3e99318db2f9f755be8274f3ecf3195b037edebd2ed27d2f",
+       "serverError.auth.crossOrigin": "7b41a7ba9ad913fb093364c866c0ebb33fbcd9786847cdfc26e3ed277ec48ac4",
+@@ -155852,7 +155857,7 @@
+       "pair.deviceOs.mac": "8b3795aa25390811064d8e7276e56384b720d78e3ab2780e415c7dc9d4e9522b",
+       "pair.deviceOs.windows": "d598026a9cbc60505f138ce53ac78088d582100c196d0f70c7e2538d4a8d7e10",
+       "pair.deviceOs.linux": "4828e60247c1636f57b7446a314e7f599c12b53d40061cc851a1442004354fed",
+-      "serverError.auth.browserNotSignedIn": "8957b77af98f1d0c01fb028f4f2f137bdcb06419b848df7adb72414d2dc6f32e",
++      "serverError.auth.browserNotSignedIn": "bce94299f819e6a27948d3ac2f3e8437b06a2491f92d7eb347878f0c0c73f90a",
+       "serverError.auth.sessionExpired": "c9c973bccaf543bc62f43017089a126fed53dd4b0213b74a163978bcabd6d8ec",
+       "serverError.auth.sessionRevoked": "83f80d99af85fe7a3e99318db2f9f755be8274f3ecf3195b037edebd2ed27d2f",
+       "serverError.auth.crossOrigin": "7b41a7ba9ad913fb093364c866c0ebb33fbcd9786847cdfc26e3ed277ec48ac4",
+@@ -160173,6 +160178,7 @@
+       "pair.continue": "31fbef162594de01bab0cd525c51f74de7bcb15063029fa1a54b2cf5944c80d8",
+       "pair.noCode.app": "c973d0d9eda08da3f7a84de1c49c1b0627ed7ad17bd94482cf1c6ad211dd8bec",
+       "pair.noCode.reopen": "74d9970855122fbe9fc32603e6ea9c9a7afc3d15d1670c6aaac67e7270f45aeb",
++      "pair.noCode.admin": "4440296da64dc513a2a9348e81b482b5ea302262cfa85ed3f1546d191393bd86",
+       "readyBots.bot.assistant.title": "018926ef5408cb381a354a1646d1795c8c8b21ce1f7964970b686e234159e2cd",
+       "readyBots.bot.assistant.description": "6e21f308a2d4a47f3d0ffd6ef325f8618e9be45927b05306a81f2087d1863b74",
+       "readyBots.bot.assistant.try": "e4fef76c2dadff26e793467362debc1b083d88683f97e1a54b6f03fd46def0ec",
+@@ -190985,6 +190991,7 @@
+       "pair.noCode": "1b206510b50ba46a5ada2bb240bc4a8e0b24dfca793b7a3cc93d890c6332cc46",
+       "pair.noCode.app": "c973d0d9eda08da3f7a84de1c49c1b0627ed7ad17bd94482cf1c6ad211dd8bec",
+       "pair.noCode.reopen": "74d9970855122fbe9fc32603e6ea9c9a7afc3d15d1670c6aaac67e7270f45aeb",
++      "pair.noCode.admin": "4440296da64dc513a2a9348e81b482b5ea302262cfa85ed3f1546d191393bd86",
+       "pair.invitedByEmail": "9ca8c859198fcd02607a4bada9956c81ce6fe8e7aff293889902aeed0739710b",
+       "pair.notEncrypted": "1b0489066c525fad4839564422cb75bb8040352ee56feee3fc6cfd51c0913d9c",
+       "pairing.worksOnceUntil": "963fabc865d8e4dd0cb9c87096d78285f95dfb6b8bacc5b7c52e37a84f4919b1",
+@@ -191201,7 +191208,7 @@
+       "newBot.warning.routine": "5ce46ee549c5fa82e25799d3f99bd6b13285dac2b6568bc00187bf2b42586241",
+       "pair.browser.signInFailed": "eef267ded6bb4745bf4bae406f6813ce1e0bf3eedd5c94bb9a626495aa641c6f",
+       "pair.serviceTrust": "fea037f391129e1df606c3948c1ba987b22f1830a9cb01d7744f99448d037e8b",
+-      "serverError.auth.browserNotSignedIn": "8957b77af98f1d0c01fb028f4f2f137bdcb06419b848df7adb72414d2dc6f32e",
++      "serverError.auth.browserNotSignedIn": "bce94299f819e6a27948d3ac2f3e8437b06a2491f92d7eb347878f0c0c73f90a",
+       "serverError.auth.sessionExpired": "c9c973bccaf543bc62f43017089a126fed53dd4b0213b74a163978bcabd6d8ec",
+       "serverError.auth.sessionRevoked": "83f80d99af85fe7a3e99318db2f9f755be8274f3ecf3195b037edebd2ed27d2f",
+       "serverError.auth.crossOrigin": "7b41a7ba9ad913fb093364c866c0ebb33fbcd9786847cdfc26e3ed277ec48ac4",
+@@ -207046,6 +207053,7 @@
+       "pair.noCode": "1b206510b50ba46a5ada2bb240bc4a8e0b24dfca793b7a3cc93d890c6332cc46",
+       "pair.noCode.app": "c973d0d9eda08da3f7a84de1c49c1b0627ed7ad17bd94482cf1c6ad211dd8bec",
+       "pair.noCode.reopen": "74d9970855122fbe9fc32603e6ea9c9a7afc3d15d1670c6aaac67e7270f45aeb",
++      "pair.noCode.admin": "4440296da64dc513a2a9348e81b482b5ea302262cfa85ed3f1546d191393bd86",
+       "pair.invitedByEmail": "9ca8c859198fcd02607a4bada9956c81ce6fe8e7aff293889902aeed0739710b",
+       "pair.notEncrypted": "1b0489066c525fad4839564422cb75bb8040352ee56feee3fc6cfd51c0913d9c",
+       "pairing.worksOnceUntil": "963fabc865d8e4dd0cb9c87096d78285f95dfb6b8bacc5b7c52e37a84f4919b1",
+@@ -207267,7 +207275,7 @@
+       "newBot.warning.routine": "5ce46ee549c5fa82e25799d3f99bd6b13285dac2b6568bc00187bf2b42586241",
+       "pair.browser.signInFailed": "eef267ded6bb4745bf4bae406f6813ce1e0bf3eedd5c94bb9a626495aa641c6f",
+       "pair.serviceTrust": "fea037f391129e1df606c3948c1ba987b22f1830a9cb01d7744f99448d037e8b",
+-      "serverError.auth.browserNotSignedIn": "8957b77af98f1d0c01fb028f4f2f137bdcb06419b848df7adb72414d2dc6f32e",
++      "serverError.auth.browserNotSignedIn": "bce94299f819e6a27948d3ac2f3e8437b06a2491f92d7eb347878f0c0c73f90a",
+       "serverError.auth.sessionExpired": "c9c973bccaf543bc62f43017089a126fed53dd4b0213b74a163978bcabd6d8ec",
+       "serverError.auth.sessionRevoked": "83f80d99af85fe7a3e99318db2f9f755be8274f3ecf3195b037edebd2ed27d2f",
+       "serverError.auth.roleChanged": "bcd41378c11dae363753dbdd7c1772fea054bf06f515b20d835668a642f7a936",
+@@ -222134,6 +222142,7 @@
+       "pair.noCode": "1b206510b50ba46a5ada2bb240bc4a8e0b24dfca793b7a3cc93d890c6332cc46",
+       "pair.noCode.app": "c973d0d9eda08da3f7a84de1c49c1b0627ed7ad17bd94482cf1c6ad211dd8bec",
+       "pair.noCode.reopen": "74d9970855122fbe9fc32603e6ea9c9a7afc3d15d1670c6aaac67e7270f45aeb",
++      "pair.noCode.admin": "4440296da64dc513a2a9348e81b482b5ea302262cfa85ed3f1546d191393bd86",
+       "pair.invitedByEmail": "9ca8c859198fcd02607a4bada9956c81ce6fe8e7aff293889902aeed0739710b",
+       "pair.notEncrypted": "1b0489066c525fad4839564422cb75bb8040352ee56feee3fc6cfd51c0913d9c",
+       "pairing.worksOnceUntil": "963fabc865d8e4dd0cb9c87096d78285f95dfb6b8bacc5b7c52e37a84f4919b1",
+@@ -222355,7 +222364,7 @@
+       "newBot.warning.routine": "5ce46ee549c5fa82e25799d3f99bd6b13285dac2b6568bc00187bf2b42586241",
+       "pair.browser.signInFailed": "eef267ded6bb4745bf4bae406f6813ce1e0bf3eedd5c94bb9a626495aa641c6f",
+       "pair.serviceTrust": "fea037f391129e1df606c3948c1ba987b22f1830a9cb01d7744f99448d037e8b",
+-      "serverError.auth.browserNotSignedIn": "8957b77af98f1d0c01fb028f4f2f137bdcb06419b848df7adb72414d2dc6f32e",
++      "serverError.auth.browserNotSignedIn": "bce94299f819e6a27948d3ac2f3e8437b06a2491f92d7eb347878f0c0c73f90a",
+       "serverError.auth.sessionExpired": "c9c973bccaf543bc62f43017089a126fed53dd4b0213b74a163978bcabd6d8ec",
+       "serverError.auth.sessionRevoked": "83f80d99af85fe7a3e99318db2f9f755be8274f3ecf3195b037edebd2ed27d2f",
+       "serverError.auth.roleChanged": "bcd41378c11dae363753dbdd7c1772fea054bf06f515b20d835668a642f7a936",
+diff --git a/src/locales/tr.json b/src/locales/tr.json
+index bfe3973723eeff566ef202b746e586a99d5f3334..1c17fefde6b821ed0a47da41c7bb05ae91a8f203 100644
+--- a/src/locales/tr.json
++++ b/src/locales/tr.json
+@@ -9053,6 +9053,7 @@
+   "pair.noCode": "Kod yok mu? Sunucuda şunu çalıştırın",
+   "pair.noCode.app": "Kod yok mu? Bu bilgisayarda {app}'yi açın ve Ayarlar → Cihazlar'da bir tane oluşturun.",
+   "pair.noCode.reopen": "Uygulama hâlâ kod istiyorsa {app} uygulamasından çıkıp yeniden açın.",
++  "pair.noCode.admin": "Kod yok mu? Oturum açmış bir cihazda Ayarlar → Cihazlar'da bir tane oluşturun ya da bu sunucuyu yöneten kişiden isteyin.",
+   "pair.invitedByEmail": "E-postayla mı davet edildiniz?",
+   "pair.notEncrypted": "Bu bağlantı şifreli değil.",
+   "pairing.worksOnceUntil": "Bir kez çalışır, {time} saatine kadar",
+@@ -13686,7 +13687,7 @@
+   "pair.code": "Eşleştirme kodu",
+   "pair.connecting": "Bağlanıyor…",
+   "pair.connect": "Bağlan",
+-  "serverError.auth.browserNotSignedIn": "yetkisiz: bu tarayıcıda oturum açılmamış. openmausbot serve veya openmausbot pair komutunun bu bilgisayarda yazdırdığı giriş bağlantısını açın ya da Ayarlar → Cihazlar bölümünden bir kodla eşleştirin",
++  "serverError.auth.browserNotSignedIn": "yetkisiz: bu tarayıcıda henüz oturum açılmamış. Oturumu zaten açık bir cihazda Ayarlar → Cihazlar bölümünde oluşturulan bir eşleştirme koduyla oturum açın. Bu sunucu oturum açma e-postaları gönderiyorsa, davet edildiğiniz e-posta adresiyle de oturum açabilirsiniz. Henüz erişiminiz yok mu? Bu sunucuyu yöneten kişiye sorun",
+   "serverError.auth.sessionExpired": "yetkisiz: bu oturumun süresi doldu veya iptal edildi; bu cihazı yeniden eşleştirin",
+   "serverError.auth.sessionRevoked": "yetkisiz: bu oturumun süresi doldu veya iptal edildi; bu cihazı yeniden eşleştirin",
+   "serverError.auth.roleChanged": "yetkisiz: bu ekipteki rolünüz değişti; bu cihazı tekrar eşleştir",
+diff --git a/src/locales/uk.json b/src/locales/uk.json
+index 4624578608aa58e49efd46cbf68641751b35769b..098a783962b97bcf05f2f17ef6104909f9afb932 100644
+--- a/src/locales/uk.json
++++ b/src/locales/uk.json
+@@ -5648,7 +5648,7 @@
+   "pair.deviceOs.mac": "Mac",
+   "pair.deviceOs.windows": "Windows",
+   "pair.deviceOs.linux": "Linux",
+-  "serverError.auth.browserNotSignedIn": "немає авторизації: цей браузер не ввійшов у систему. Відкрийте посилання для входу, яке openmausbot serve або openmausbot pair друкує на цьому компʼютері, або привʼяжіть його кодом із Налаштування → Пристрої",
++  "serverError.auth.browserNotSignedIn": "немає авторизації: цей браузер ще не ввійшов у систему. Увійдіть з кодом привʼязки, створеним у Налаштування → Пристрої на пристрої, де вхід уже виконано. Якщо цей сервер надсилає листи для входу, можна також увійти з адресою електронної пошти, на яку надійшло запрошення. Ще немає доступу? Зверніться до того, хто керує цим сервером",
+   "serverError.auth.sessionExpired": "немає авторизації: цей сеанс завершився або його відкликано; привʼяжіть цей пристрій знову",
+   "serverError.auth.sessionRevoked": "немає авторизації: цей сеанс завершився або його відкликано; привʼяжіть цей пристрій знову",
+   "serverError.auth.crossOrigin": "заборонено: крос-доменний запит",
+diff --git a/src/locales/vi.json b/src/locales/vi.json
+index 9dc8f831afc29f05d9de8d590888e7ca73f99fd6..f22c215ced47deb6cbe0da6e55ea6a0fdca611e1 100644
+--- a/src/locales/vi.json
++++ b/src/locales/vi.json
+@@ -7516,7 +7516,7 @@
+   "pair.deviceOs.mac": "Mac",
+   "pair.deviceOs.windows": "Windows",
+   "pair.deviceOs.linux": "Linux",
+-  "serverError.auth.browserNotSignedIn": "chưa được phép: trình duyệt này chưa đăng nhập. Mở liên kết đăng nhập mà openmausbot serve hoặc openmausbot pair in ra trên máy tính này, hoặc ghép nối nó bằng mã từ Cài đặt → Thiết bị",
++  "serverError.auth.browserNotSignedIn": "chưa được phép: trình duyệt này chưa đăng nhập. Hãy đăng nhập bằng mã ghép nối tạo trong Cài đặt → Thiết bị trên một thiết bị đã đăng nhập. Nếu máy chủ này có gửi email đăng nhập, bạn cũng có thể đăng nhập bằng địa chỉ email bạn được mời. Chưa có quyền truy cập? Hãy hỏi người quản lý máy chủ này",
+   "serverError.auth.sessionExpired": "chưa được phép: phiên này đã hết hạn hoặc bị thu hồi; ghép nối lại thiết bị này",
+   "serverError.auth.sessionRevoked": "chưa được phép: phiên này đã hết hạn hoặc bị thu hồi; ghép nối lại thiết bị này",
+   "serverError.auth.crossOrigin": "bị cấm: yêu cầu khác nguồn",
+diff --git a/src/locales/zh-tw.json b/src/locales/zh-tw.json
+index a1fa4a9984918cbdfb1c85d7e3cf06cf1f64641e..d0da90d8187eb68d7c0738ab00fbaf206f66088e 100644
+--- a/src/locales/zh-tw.json
++++ b/src/locales/zh-tw.json
+@@ -11368,7 +11368,7 @@
+   "pair.deviceOs.mac": "Mac",
+   "pair.deviceOs.windows": "Windows",
+   "pair.deviceOs.linux": "Linux",
+-  "serverError.auth.browserNotSignedIn": "未授權：這個瀏覽器尚未登入。請開啟 openmausbot serve 或 openmausbot pair 在這台電腦上列印的登入連結，或用設定 → 裝置中的代碼配對",
++  "serverError.auth.browserNotSignedIn": "未授權：這個瀏覽器尚未登入。請用已登入的裝置在「設定 → 裝置」中產生的配對代碼登入。如果這台伺服器有寄送登入信，也可以用受邀的電子郵件地址登入。還沒有權限？請洽詢這台伺服器的管理者",
+   "serverError.auth.sessionExpired": "未授權：這個工作階段已過期或已被撤銷；請重新配對這台裝置",
+   "serverError.auth.sessionRevoked": "未授權：這個工作階段已過期或已被撤銷；請重新配對這台裝置",
+   "serverError.auth.crossOrigin": "禁止：跨來源請求",
+@@ -14283,6 +14283,7 @@
+   "pair.deviceOnOs": "{os} 上的 {browser}",
+   "pair.noCode.app": "沒有代碼嗎？請在那台電腦上開啟 {app}，並在「設定 → 裝置」中產生一組。",
+   "pair.noCode.reopen": "還是一直要求代碼嗎？請結束 {app} 後再重新開啟。",
++  "pair.noCode.admin": "沒有代碼嗎？請在已登入的裝置上到「設定 → 裝置」產生一組，或向這台伺服器的管理者索取。",
+   "serverError.sideQuestion.noText": "這個對話還沒有可以詢問的內容。",
+   "serverError.sideQuestion.unavailable": "這個機器人的 AI 無法回答順帶一問。請改在聊天中提問。",
+   "serverError.sideQuestion.failed": "無法取得回答，請再試一次。",
+diff --git a/src/locales/zh.json b/src/locales/zh.json
+index ca559231fff0193ac7bf344d57be6af1175052f3..e786d3400bc7ab6e66fe9762033baa639ff67b0d 100644
+--- a/src/locales/zh.json
++++ b/src/locales/zh.json
+@@ -13356,7 +13356,7 @@
+   "pair.deviceOs.mac": "Mac",
+   "pair.deviceOs.windows": "Windows",
+   "pair.deviceOs.linux": "Linux",
+-  "serverError.auth.browserNotSignedIn": "未授权：此浏览器尚未登录。请打开 openmausbot serve 或 openmausbot pair 在这台电脑上打印的登录链接，或用设置 → 设备中的代码配对",
++  "serverError.auth.browserNotSignedIn": "未授权：此浏览器尚未登录。请用已登录设备在“设置 → 设备”中生成的配对代码登录。如果这台服务器会发送登录邮件，也可以用受邀的电子邮件地址登录。还没有权限？请联系这台服务器的管理员",
+   "serverError.auth.sessionExpired": "未授权：此会话已过期或已被撤销；请重新配对这台设备",
+   "serverError.auth.sessionRevoked": "未授权：此会话已过期或已被撤销；请重新配对这台设备",
+   "serverError.auth.crossOrigin": "禁止：跨源请求",
+diff --git a/src/pair/PairPage.test.ts b/src/pair/PairPage.test.ts
+index 45821bdd41aff864dafcf2143c84378d5bf02b5a..77bbc6d39ff09f6f3b66714a5b696c6d06fcbfef 100644
+--- a/src/pair/PairPage.test.ts
++++ b/src/pair/PairPage.test.ts
+@@ -96,8 +96,10 @@ it("a team's Cloud is called by the team's name, a person's own Cloud My Cloud",
+ it("without a code: the command where it works, the app's Settings where the app runs the server, never a command it refuses", () => {
+   const descriptor = (selfUpdate: "operator" | "desktop-managed", capabilities: Record<string, unknown> = {}) =>
+     ({ environmentId: "e", label: "MacBook", platform: "darwin", version: "1", capabilities: { remoteSessions: true as const, selfUpdate, ...capabilities } }) as EnvironmentDescriptor;
+-  expect(noCodeHint(null, false), "before the server describes itself, as before").toBe("command");
+-  expect(noCodeHint(descriptor("operator"), false)).toBe("command");
++  // woowtechbot: no terminal for the person on this page (PaaS, Home Assistant, Podman), so no `npx openmausbot pair`.
++  expect(noCodeHint(null, false), "before the server describes itself").toBe("admin");
++  expect(noCodeHint(descriptor("operator"), false)).toBe("admin");
++  expect(noCodeHint(descriptor("operator", { emailSignIn: true }), false)).toBe("admin");
+   // `openmausbot pair` is refused on a server the desktop app runs (cli-pairing.ts desktopOwnedRefusal).
+   expect(noCodeHint(descriptor("desktop-managed"), false)).toBe("app");
+   expect(noCodeHint(descriptor("desktop-managed"), true), "the app's own window: its Settings is the page that won't open").toBe("reopen");
+@@ -106,6 +108,8 @@ it("without a code: the command where it works, the app's Settings where the app
+   expect(en["pair.noCode.app"]).toContain("Settings → Devices");
+   expect(en["pair.noCode.app"]).not.toContain("openmausbot pair");
+   expect(en["pair.noCode.reopen"]).toContain("{app}");
++  expect(en["pair.noCode.admin"]).toContain("Settings → Devices");
++  expect(en["pair.noCode.admin"]).not.toMatch(/maus/i);
+ });
+ 
+ it("names a wrong kind of code instead of letting it be sent as a wrong one", () => {
+@@ -128,7 +132,7 @@ it("warns only on plain http across the open internet", () => {
+   expect(unencryptedPublic({ protocol: "https:", hostname: "maus.example.com" })).toBe(false);
+ });
+ 
+-it("asks for the code first, with email sign-in as a link below, and says how to get a code", async () => {
++it("asks for the code first, with email sign-in as a link below, and says how to get a code without a terminal", async () => {
+   vi.stubGlobal("window", {});
+   vi.stubGlobal("navigator", { userAgent: androidChrome, maxTouchPoints: 5 });
+   vi.stubGlobal("location", { replace: () => {}, protocol: "http:", hostname: "203.0.113.9", origin: "http://203.0.113.9:8799" });
+@@ -137,7 +141,11 @@ it("asks for the code first, with email sign-in as a link below, and says how to
+   expect(html).toContain(en["pair.notEncrypted"].replace("'", "&#x27;"));
+   expect(html).toContain(en["pair.fromLink"]);
+   expect(html).toContain("openmausbot://pair?address=http%3A%2F%2F203.0.113.9%3A8799&amp;code=ABCD-EFGH-JK23");
+-  expect(html).toContain("npx openmausbot pair");
++  // woowtechbot: a server that describes itself without the desktop app (PaaS, Home Assistant, Podman) tells the person
++  // to make a code on a signed-in device or ask whoever runs it; no command of the upstream package.
++  expect(html).toContain(en["pair.noCode.admin"]);
++  expect(html).not.toContain("npx openmausbot");
++  expect(html).not.toContain("openmausbot pair");
+   expect(html.indexOf("<form")).toBeLessThan(html.indexOf(en["pair.code"]));
+ });
+ 
+diff --git a/src/pair/PairPage.tsx b/src/pair/PairPage.tsx
+index 612b35452ee2401db3b2f861f44ea42e5c44fa56..9267e654572c23757e8ac6f48be8c9dafc2bbb08 100644
+--- a/src/pair/PairPage.tsx
++++ b/src/pair/PairPage.tsx
+@@ -60,12 +60,14 @@ export function openInAppLink(origin: string, code: string): string {
+   return `openmausbot://pair?address=${encodeURIComponent(origin)}${filled}`;
+ }
+ 
+-/** What to do without a code: the command on a server the CLI runs; on one the desktop app runs, which refuses that command
+- * (cli-pairing.ts desktopOwnedRefusal), a code from the app's Settings, or in the app's own window, whose Settings is the
+- * page that won't open, quitting and reopening the app. Nothing on a Cloud, whose intro says where its codes come from. */
+-export function noCodeHint(environment: EnvironmentDescriptor | null, ownPage = typeof window !== "undefined" && window.ogb?.app?.ownPage === true): "command" | "app" | "reopen" | null {
++/** What to do without a code: on a server the desktop app runs, which refuses `openmausbot pair` (cli-pairing.ts
++ * desktopOwnedRefusal), a code from the app's Settings, or in the app's own window, whose Settings is the page that won't
++ * open, quitting and reopening the app. Nothing on a Cloud, whose intro says where its codes come from. woowtechbot: any
++ * other server (PaaS, Home Assistant, Podman) gives the person reading this page no terminal, and `npx openmausbot` is
++ * upstream's package, so they are told to make a code on a signed-in device or ask whoever runs the server ("admin"). */
++export function noCodeHint(environment: EnvironmentDescriptor | null, ownPage = typeof window !== "undefined" && window.ogb?.app?.ownPage === true): "admin" | "app" | "reopen" | null {
+   if (environment?.capabilities.cloudHome === true || environment?.capabilities.cloudTeam === true) return null;
+-  if (environment?.capabilities.selfUpdate !== "desktop-managed") return "command";
++  if (environment?.capabilities.selfUpdate !== "desktop-managed") return "admin";
+   return ownPage ? "reopen" : "app";
+ }
+ 
+@@ -186,6 +188,8 @@ export function PairPage({ initialCode, initialEmail = null, reason, reasonKey }
+   // (server/platform/app-admin.ts). A Cloud's link only opens the Cloud, which a signed-in browser does without its code,
+   // so nothing is offered before the page knows where it is.
+   const pairsAgain = session?.kind === "session" && Boolean(initialCode) && ownComputer(environment);
++  // True only where someone is on the allow-list and the server can mail a code (server/account-signin.ts
++  // emailSignInOffered): Home Assistant and Podman, which cannot, show no email entry here.
+   const emailOffered = environment?.capabilities.emailSignIn === true;
+   const cloudHome = environment?.capabilities.cloudHome === true;
+   const hint = noCodeHint(environment);
+@@ -349,10 +353,8 @@ export function PairPage({ initialCode, initialEmail = null, reason, reasonKey }
+                 <a href={openInAppLink(where.origin, code)} className="text-accent underline">{t("pair.openInApp", { app: productName() })}</a>
+               </p>
+             ) : null}
+-            {hint === "command" ? (
+-              <p className="mt-3 text-[13px] text-ink-secondary">
+-                {t("pair.noCode")} <code className="select-all rounded bg-inset px-1.5 py-0.5 text-[12px] text-ink">npx openmausbot pair</code>
+-              </p>
++            {hint === "admin" ? (
++              <p className="mt-3 text-[13px] text-ink-secondary">{t("pair.noCode.admin")}</p>
+             ) : hint ? (
+               <p className="mt-3 text-[13px] text-ink-secondary">{t(hint === "app" ? "pair.noCode.app" : "pair.noCode.reopen", { app: productName() })}</p>
+             ) : null}

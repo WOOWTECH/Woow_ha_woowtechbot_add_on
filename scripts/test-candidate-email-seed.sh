@@ -17,7 +17,7 @@ cleanup() {
   exit "$status"
 }
 trap cleanup EXIT
-printf '%s\n' '{"first_admin_email":"seed@example.test","public_url":"","ingress_origin":"https://ha.example.test","llm_gw_enabled":false}' > "$run/data/options.json"
+printf '%s\n' '{"first_admin_email":"seed@example.test","public_url":"","ingress_origin":"https://ha.example.test"}' > "$run/data/options.json"
 start() {
  docker run -d --name "$name" --network none --memory 3g --memory-swap 3g --cpus 2 \
   --mount "type=bind,src=$1,dst=/data" --mount "type=bind,src=$root/scripts,dst=/test,readonly" \

@@ -26,7 +26,7 @@ cleanup() {
 trap cleanup EXIT
 chmod 755 "$run"
 mkdir -p "$run/data"
-printf '%s\n' '{"public_url":"http://phone.test:8080","first_admin_email":"seed@example.test","ingress_origin":"http://ha.test:8123","llm_gw_enabled":false}' > "$run/data/options.json"
+printf '%s\n' '{"public_url":"http://phone.test:8080","first_admin_email":"seed@example.test","ingress_origin":"http://ha.test:8123"}' > "$run/data/options.json"
 docker network create --internal --subnet 172.30.32.0/24 "$name" >/dev/null
 docker run -d --name "$name-app" --network "$name" --ip 172.30.32.3 --network-alias openmausbot \
   --memory 4g --memory-swap 4g --cpus 2 --mount "type=bind,src=$run/data,dst=/data" \

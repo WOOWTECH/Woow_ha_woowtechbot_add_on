@@ -4,8 +4,8 @@
 This repository is meant to be public. The check scans every tracked (and not ignored)
 text file for three kinds of private operating detail:
 
-  internal-host  the operator's own company domain and any host under it, except the hosts the product
-                 itself declares (read from addon/odoo-mcp-settings.cjs, never repeated here)
+  internal-host  the operator's own company domain and any host under it (since 0.1.15 the add-on itself
+                 talks to none of them, so no host is exempt)
   home-path      a path in somebody's home directory (a /home or /Users path followed by an account
                  name) unless the account is a well-known tool account (see BENIGN_HOME_NAMES)
   machine-name   a machine nickname made of cluster, ws or pi followed by a number
@@ -31,9 +31,6 @@ import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-# The product module that declares the only company hosts the add-on itself talks to.
-PRODUCT_HOSTS_MODULE = 'addon/odoo-mcp-settings.cjs'
-
 HOST = re.compile(r'(?<![A-Za-z0-9-])(?:[A-Za-z0-9-]+\.)*woowtech\.io(?![A-Za-z0-9-])', re.I)
 HOME_PATH = re.compile(r'(?<![A-Za-z0-9_.-])/(?:home|Users)/([A-Za-z0-9](?:[A-Za-z0-9._-]*[A-Za-z0-9])?)')
 MACHINE = re.compile(r'(?<![A-Za-z0-9_])(?:cluster|ws|pi)[0-9]{1,3}(?![A-Za-z0-9_])', re.I)
@@ -86,16 +83,11 @@ def read_text(path):
     return data.decode('utf-8', 'replace')
 
 
-def declared_hosts(root):
-    """Hosts the product module itself names; they are product constants, not leaks."""
-    text = read_text(root / PRODUCT_HOSTS_MODULE)
-    return {m.group(0).lower() for m in HOST.finditer(text)} if text else set()
-
-
 def scan(root, allowed=(), benign=None, hosts=None):
-    """Return (findings, used_allow_entries, files_scanned). A finding is (path, line, rule)."""
+    """Return (findings, used_allow_entries, files_scanned). A finding is (path, line, rule).
+    hosts: company hosts that are product constants and so allowed (none in the product since 0.1.15)."""
     benign = BENIGN_HOME_NAMES if benign is None else benign
-    hosts = declared_hosts(root) if hosts is None else hosts
+    hosts = set() if hosts is None else hosts
     findings, used, scanned = [], set(), 0
     for rel in listed_files(root):
         text = read_text(root / rel)

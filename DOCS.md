@@ -11,7 +11,7 @@ woowtechbot 基於 OpenMausBot 開源專案，把 AI 團隊、Claude Code／Code
 
 ## 設定
 
-每個欄位的說明也顯示在「設定」分頁。打開「顯示未使用的選填設定」才看得到沒有預設值的選填欄位。
+每個欄位的說明也顯示在「設定」分頁。0.1.15 起共 7 欄：手機可連線的服務網址、Home Assistant 網址、伺服器名稱、時區預設顯示；同時任務數、首位管理員 email、發布網站的獨立網址預設隱藏，打開「顯示未使用的選填設定」才看得到。
 
 ### 基本
 
@@ -19,9 +19,9 @@ woowtechbot 基於 OpenMausBot 開源專案，把 AI 團隊、Claude Code／Code
 - **手機可連線的服務網址**（`public_url`，選填）：見上方第 4 步。沒填時瀏覽器照樣可用，手機 App 配對會提示先填。使用 HTTPS 時會啟用「發布網站」（bot 發表的靜態頁面）。
 - **首位管理員 email**（`first_admin_email`，選填）：只在還沒有管理員時建立第一位管理員，之後請在 woowtechbot 裡管理成員。填信箱不會自動寄信。沒填時，從 HA 配對頁用一次性配對碼登入的 HA 管理員就是管理員。
 
-### 開關打開但欄位沒填或填錯
+### 欄位沒填或填錯
 
-Android 推播、公司登入信代寄（含 Cloudflare Access）、模型輸出上限閘道、Odoo MCP 私密網址、發布網站的獨立網址等功能，開關打開或填了一部分、但必要欄位沒填或格式不對時，外掛照樣啟動，只是那一項先不啟用：日誌寫一行 `settings: <欄位> is off: …`，HA 側邊欄的配對頁會顯示「XX 未啟用：缺少／格式不對 …」。日誌與頁面都不會出現權杖、密碼或私密網址的內容。補好設定後重新啟動外掛即可。
+手機可連線的服務網址、發布網站的獨立網址、首位管理員 email 等欄位沒填齊或格式不對時，外掛照樣啟動，只是那一項先不啟用：日誌寫一行 `settings: <欄位> is off: …`，HA 側邊欄的配對頁會顯示「XX 未啟用：缺少／格式不對 …」。日誌與頁面都不會出現權杖、密碼或私密網址的內容。補好設定後重新啟動外掛即可。
 
 ### 伺服器（與 PaaS、Podman 版相同的設定）
 
@@ -34,24 +34,16 @@ Android 推播、公司登入信代寄（含 Cloudflare Access）、模型輸出
 ### 模型
 
 - 模型帳號與金鑰都在 woowtechbot 的應用設定裡設定，不填在外掛選項。
-- **OpenAI 相容模型輸出上限**（`llm_gw_max_tokens`，預設 32000）：直接連模型與選用閘道都會使用，避免長回覆在 4096 tokens 被截斷。
-- **啟用模型輸出上限閘道**（`llm_gw_enabled`）與 **模型服務網址**（`llm_gw_upstream`）：只有模型服務需要請求正規化時才用。啟用後在應用的模型設定改用 `http://127.0.0.1:8092/v1`。
+- 直接連 OpenAI 相容模型、而連線本身沒設輸出上限時，固定用 32000 tokens，避免長回覆在 4096 tokens 被截斷（這個值不用設定）。
 
-### 登入信（選填）
+### 登入
 
-`signin_relay_url`、`signin_relay_token` 可以接公司的登入信代寄服務；代寄網址另受 Cloudflare Access 保護時，再成對填 `signin_access_client_id`、`signin_access_client_secret`。沒有設定寄信時仍可用配對碼登入，外掛不會改用上游的帳號服務寄信。
+用 HA 側邊欄配對頁產生的一次性配對碼登入；手機用配對碼或 QR。HA 外掛不提供 Email 驗證碼登入，也不寄登入信。
 
 ### 發布網站（選填）
 
 **發布網站的獨立網址**（`published_url`）：與 woowtechbot、Home Assistant 不同主機名稱的 HTTPS 網址，轉送到外掛的 8081/tcp。發布的網站只能讀取，不提供登入或管理 API。
 
-### Android 推播（選填）
-
-`android_push_enabled`、`android_push_relay_url`、`android_push_credential`：Android 直裝版的離線推播，預設關閉，需要這個安裝專屬的中繼與權杖。一般連線中的通知不需要它。
-
-### Odoo MCP（選填）
-
-`apporo_odoo_mcp_url`、`woow_prod_odoo_mcp_url`：只接受專用的 HTTPS `/private_…/mcp` 網址。外掛在本機建立唯讀閘道，bot 拿不到原始網址，寫入與未列入允許清單的方法會在送出前被拒絕。
 
 ## 連接埠
 
@@ -65,6 +57,19 @@ Home Assistant 側邊欄經 Ingress 連到外掛，不需要開對外埠。
 ## 資料與備份
 
 `/data` 保存應用資料、對話與模型登入狀態。Supervisor 使用冷備份（備份時外掛會先停止），備份的內容就是整個 `/data` 加上外掛選項；外掛沒有掛載其他資料夾。備份內含登入憑證與外掛選項裡的秘密，請妥善保護。還原時 Supervisor 會把外掛連同備份當時的版本與資料一起放回；請使用對應的版本，不要用舊映像直接開新資料。
+
+### 從 0.1.12、0.1.13 或 0.1.14 更新到 0.1.15
+
+核心仍是 OpenMausBot 0.1.219，資料不會轉換。0.1.15 改寫了還沒登入時看到的登入說明：先講配對碼（在已登入的裝置上到「設定 → 裝置」產生），Email 登入只在伺服器有寄登入信時才適用，HA 外掛不寄信，所以請用配對碼登入；配對頁沒有代碼時也不再叫你在伺服器上執行指令；填了首位管理員 email 時，配對頁也不再出現用不了的 Email 登入入口。0.1.14 的修正一併包含在內。
+
+0.1.15 也把設定從 19 欄整理成 7 欄，拿掉的 12 欄連同背後的程式一起移除：
+
+- Apporo Odoo MCP 私密網址、WOOWTECH Odoo 正式站 MCP 私密網址（`apporo_odoo_mcp_url`、`woow_prod_odoo_mcp_url`）：本機唯讀閘道不再啟動。外掛每次啟動時會自動刪除以前自動加進應用、而且仍指向這兩個本機閘道（8093、8094）的 `ha_apporo_odoo_ro`、`ha_woow_prod_odoo_ro` 兩個 MCP 項目，以免留下連不到的 MCP 連線；名稱相同但已改指向別處的保留不動。
+- OpenAI 相容模型輸出上限、啟用模型輸出上限閘道、模型服務網址（`llm_gw_max_tokens`、`llm_gw_enabled`、`llm_gw_upstream`）：本機模型閘道 `http://127.0.0.1:8092/v1` 不再啟動。直接模型連線的預設輸出上限仍是 32000。曾在應用的模型設定改用閘道網址的，請改回模型服務本身的網址。
+- 公司登入信代寄網址、專用權杖、Cloudflare Access Client ID／Secret（`signin_relay_url`、`signin_relay_token`、`signin_access_client_id`、`signin_access_client_secret`）：HA 外掛不再寄登入信、不提供 Email 驗證碼登入，請改用配對碼登入。
+- 啟用 Android 直裝版遠端推播、Android 推播中繼網址、安裝權杖（`android_push_enabled`、`android_push_relay_url`、`android_push_credential`）：HA 不再提供 Android 直裝版在 App 關閉時的遠端推播。App 開著或開了「保持連線」時的通知不受影響。
+
+以前填過這些欄位的值會被忽略：外掛照常啟動，不會因此停止，也不會在日誌或配對頁顯示它們的內容。保留的 7 欄行為不變。
 
 ### 從 0.1.13 更新到 0.1.14
 
@@ -88,7 +93,7 @@ Home Assistant 側邊欄經 Ingress 連到外掛，不需要開對外埠。
 
 ### 從 0.1.8 更新到 0.1.9
 
-核心仍是 OpenMausBot 0.1.219，資料不會轉換。0.1.9 起所有選項都是選填：原本填好的值照舊有效；沒填或填錯的選項不會再讓外掛停止：開關類的設定（例如 Android 推播、模型輸出上限閘道）會關掉那一項，並在日誌與 HA 配對頁寫明原因；Home Assistant 網址填錯改用自動判斷，手機可連線的服務網址填錯當作沒填。仍建議更新前建立備份。
+核心仍是 OpenMausBot 0.1.219，資料不會轉換。0.1.9 起所有選項都是選填：原本填好的值照舊有效；沒填或填錯的選項不會再讓外掛停止：開關類的設定（例如當時的 Android 推播、模型輸出上限閘道）會關掉那一項，並在日誌與 HA 配對頁寫明原因；Home Assistant 網址填錯改用自動判斷，手機可連線的服務網址填錯當作沒填。仍建議更新前建立備份。
 
 ### 從 0.1.7 更新到 0.1.8（OpenMausBot 0.1.219）
 

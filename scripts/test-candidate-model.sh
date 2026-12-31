@@ -42,7 +42,7 @@ for attempt in $(seq 1 30); do
   kill -0 "$proxy_pid"; sleep 0.2
 done
 docker network connect bridge "$proxy"
-printf '%s\n' '{"public_url":"","ingress_origin":"https://ha.example.invalid","llm_gw_enabled":true,"llm_gw_upstream":"http://fixture-provider:9000","llm_gw_max_tokens":32000}' > "$work/options.json"
+printf '%s\n' '{"public_url":"","ingress_origin":"https://ha.example.invalid"}' > "$work/options.json"
 chmod 600 "$work/options.json"
 docker run -d --name "$app" --network "$network" --memory 4g --cpus 2 \
   --mount "type=bind,src=$work/data,dst=/data" --mount "type=bind,src=$work/options.json,dst=/data/options.json,readonly" \

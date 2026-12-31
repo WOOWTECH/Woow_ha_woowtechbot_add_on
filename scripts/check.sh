@@ -25,8 +25,6 @@ node --check scripts/test-candidate-document-read.mjs
 node --check scripts/test-installed-engine-application.cjs
 python3 -m py_compile scripts/prepare-store-distribution.py
 node --check addon/launcher.cjs
-node --check addon/android-push-settings.cjs
-node --test addon/test-android-push-settings.cjs
 node --check addon/server-name.cjs
 node --test addon/test-server-name.cjs
 node --check addon/data-format-notice.cjs
@@ -37,18 +35,14 @@ node --test addon/test-child-env.cjs
 node --check addon/hosting-relay.mjs
 node --check addon/published-edge.cjs
 node --test addon/test-auth-cache.cjs addon/test-publication-settings.cjs addon/test-published-edge.cjs
-node --check addon/managed-mcp.cjs
-node --check addon/odoo-mcp-settings.cjs
-node --check addon/odoo-mcp-readonly.mjs
-node --test addon/test-mail-settings.cjs addon/test-hosting-settings.cjs addon/test-supervisor.cjs addon/test-odoo-mcp-settings.cjs addon/test-managed-mcp.cjs
-node --test addon/test-odoo-mcp-readonly.mjs
+node --test addon/test-hosting-settings.cjs addon/test-supervisor.cjs
 node addon/test-hosting-relay.mjs
 node addon/test-proxy.cjs
 # 0.1.9: every option is optional; options.json {} and half-filled features must still start.
 node --check addon/option-notices.cjs
-node --check addon/llm-gw-settings.cjs
-node --test addon/test-option-notices.cjs addon/test-llm-gw-settings.cjs addon/test-launcher-options.cjs
-node --test addon/test-ingress-path.cjs addon/test-gateway.mjs addon/test-admin-email.cjs addon/test-ha-admin.cjs addon/test-pairing-portal.cjs addon/test-pairing-ui.cjs addon/test-pairing-transport.cjs
+node --check addon/legacy-mcp-cleanup.cjs
+node --test addon/test-option-notices.cjs addon/test-launcher-options.cjs addon/test-legacy-mcp-cleanup.cjs
+node --test addon/test-ingress-path.cjs addon/test-admin-email.cjs addon/test-ha-admin.cjs addon/test-pairing-portal.cjs addon/test-pairing-ui.cjs addon/test-pairing-transport.cjs
 # The Ingress transformation runs after the patch series (prepare-source.py), and since 0.1.219 some of its anchors exist
 # only in the patched tree (0006 keeps the brand icon where upstream now shows its tile), so it is tested on a patched copy.
 patched=$(mktemp -d "${TMPDIR:-/tmp}/woowtechbot-patched.XXXXXX")
@@ -88,7 +82,7 @@ bash -n scripts/test-candidate-pairing-loopback.sh
 bash -n scripts/test-candidate-email-seed.sh
 bash -n scripts/test-candidate-upgrade.sh
 bash -n scripts/test-candidate-published-apps.sh
-bash -n scripts/test-candidate-load.sh scripts/test-candidate-model.sh scripts/test-candidate-signin.sh
+bash -n scripts/test-candidate-load.sh scripts/test-candidate-model.sh
 bash -n scripts/test-installed-ha-load.sh
 node --check scripts/test-candidate-browser.mjs
 node --check scripts/test-candidate-lifecycle.mjs
@@ -99,11 +93,7 @@ node --check scripts/test-candidate-published-apps.mjs
 node --check scripts/test-candidate-load.mjs
 node --check scripts/test-candidate-model.cjs
 node --check scripts/fixtures/model-proxy.cjs
-node --check scripts/test-candidate-signin.mjs
 node --check scripts/fixtures/simulated-supervisor.mjs
 node --check scripts/fixtures/ha-auth-fixture.cjs
-node --check scripts/fixtures/company-relay-tls.cjs
-node --check scripts/test-company-relay.mjs
-python3 -m py_compile scripts/fixtures/smtp-sink.py
 node --check addon/pairing-ui/app.js
 for test in toolchain/tests/*.sh; do bash -n "$test"; done

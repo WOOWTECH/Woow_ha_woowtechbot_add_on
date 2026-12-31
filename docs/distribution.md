@@ -47,14 +47,13 @@ Supervisor 使用 `**/config.*` 探索，排除 hidden／rootfs，並加上 repo
 - [qrcode-terminal 0.12.0 原包](https://registry.npmjs.org/qrcode-terminal/-/qrcode-terminal-0.12.0.tgz) 共 52,699 bytes，SHA-512 符合 vendor README，12 個保留檔逐位元一致；未執行套件程式。
 - SHA256SUMS 的 141 項格式與三個文字 lock mirror 通過。工具素材來源交付、完整授權清單未在本次完成；不推論已發布映像無法安裝或無權分發。
 
-先前四支測試腳本的模式命中作以下分類；**不報為已確認秘密外洩**，不列原值。最終檢查器不含 secrets scanner，未掃描歷史內容。
+先前四支測試腳本（`test-candidate-signin.sh` 已於 0.1.15 隨公司登入信代寄移除）的模式命中作以下分類；**不報為已確認秘密外洩**，不列原值。最終檢查器不含 secrets scanner，未掃描歷史內容。
 
 | 檔名 | 模式／分類 |
 | --- | --- |
 | `scripts/test-candidate-browser.sh` | `private_test_target_reference`，基礎設施資訊觀察 |
 | `scripts/test-candidate-pairing.sh` | `private_test_target_reference`，基礎設施資訊觀察 |
 | `scripts/test-candidate-published-apps.sh` | `private_test_target_reference`，基礎設施資訊觀察 |
-| `scripts/test-candidate-signin.sh` | `synthetic_fixture_literal`／`fixture_context_literal`；合成測試值及 fixture 情境命中，不等於正式憑證 |
 
 公開／私有範圍依使用者選定的分發方案執行。
 

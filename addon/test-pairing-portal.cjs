@@ -44,7 +44,7 @@ async function portalHarness(options = {}, { prefix = PREFIX } = {}) {
     origin: ORIGIN,
     publicUrl: 'https://phone.example.test',
     adminEmailConfigured: true,
-    seedStatus: 'ready', emailReady: true,
+    seedStatus: 'ready',
     verify: async token => { verified.push(token); return options.verify ? options.verify(token) : { id: token }; },
     call: service.call,
     renderQr: value => `<svg data-value="${value}"></svg>`,
@@ -236,7 +236,7 @@ test('phone mint is blocked without publicUrl', async () => {
   const original = require('./pairing-portal.cjs').createPortal;
   assert.equal(typeof original, 'function');
   const handler = original({ origin: ORIGIN, publicUrl: '', adminEmailConfigured: false,
-    seedStatus: 'ready', emailReady: false, verify: async () => ({ id: 'alice' }), call: service.call });
+    seedStatus: 'ready', verify: async () => ({ id: 'alice' }), call: service.call });
   const server = http.createServer((req, res) => handler(req, res, PREFIX));
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   try {
@@ -344,7 +344,7 @@ test('QR SVG treats URL-like and markup input as encoded data, never SVG markup'
 async function automaticHarness({ verify, notices = [] } = {}) {
   const service = pairingService();
   const handler = createPortal({
-    origin: null, publicUrl: '', adminEmailConfigured: false, seedStatus: 'empty-email', emailReady: false, notices,
+    origin: null, publicUrl: '', adminEmailConfigured: false, seedStatus: 'empty-email', notices,
     verify: verify || (async token => ({ id: token })), call: service.call,
   });
   const server = http.createServer((req, res) => handler(req, res, PREFIX));
@@ -368,14 +368,14 @@ async function automaticHarness({ verify, notices = [] } = {}) {
 }
 
 test('without ingress_origin or first_admin_email the first HA administrator who pairs gets an administrator pairing', async () => {
-  const notice = { key: 'android_push', feature: 'Android 遠端推播', reason: '缺少中繼網址', log: 'Android push needs its HTTPS relay URL' };
+  const notice = { key: 'published_url', feature: '發布網站的獨立網址', reason: '缺少 HTTPS 的手機可連線的服務網址', log: 'published_url needs an https public_url' };
   const h = await automaticHarness({ notices: [notice] });
   try {
     const status = await h.request({ headers: authHeaders() });
     assert.equal(status.status, 200);
     assert.equal(status.body.haOrigin, 'automatic');
     assert.equal(status.body.adminEmailConfigured, false);
-    assert.deepEqual(status.body.notices, [{ feature: 'Android 遠端推播', reason: '缺少中繼網址' }]);
+    assert.deepEqual(status.body.notices, [{ feature: '發布網站的獨立網址', reason: '缺少 HTTPS 的手機可連線的服務網址' }]);
     const minted = await h.request({ method: 'POST', route: '/api/pairing', headers: {
       ...authHeaders('first-ha-admin'), origin: h.here, 'content-type': 'application/json' }, body: { kind: 'browser' } });
     assert.equal(minted.status, 200);
