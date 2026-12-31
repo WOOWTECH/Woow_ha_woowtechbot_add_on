@@ -1,5 +1,5 @@
 {
- "_why": "0.1.12 options for the upgrade test of the 0.1.14 settings trim: the seven kept settings plus every one of the twelve removed settings, with made-up values only (reserved .invalid hosts, fixed fake tokens). ingress_origin is filled in by the steps (the VM's HA address).",
+ "_why": "0.1.13 options for the upgrade test of the 0.1.15 settings trim: the seven kept settings plus every one of the twelve removed settings, with made-up values only (reserved .invalid hosts, fixed fake tokens). ingress_origin is filled in by the steps (the VM's HA address).",
  "options": {
   "public_url": "",
   "server_name": "trim-upgrade-test",

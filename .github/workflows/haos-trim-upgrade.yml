@@ -1,9 +1,9 @@
-name: HAOS upgrade test, 0.1.14 settings trim (test branch only)
+name: HAOS upgrade test, 0.1.15 settings trim (test branch only)
 # Test branch only (wtb/1200-haos-trim-test), never merged, nothing pushed or published. On the official Home Assistant
 # OS 18.4 image (sha256 checked) in QEMU/KVM on a GitHub runner:
 #   build-amd64  builds the amd64 candidate of PR #69 (CANDIDATE_REF, the same steps as amd64-image.yml); it is kept
 #                only as a workflow artifact for three days and never pushed to any registry outside the runner
-#   upgrade      installs the published 0.1.12 from GHCR through the real Supervisor, fills in all twelve settings 0.1.14
+#   upgrade      installs the published 0.1.13 from GHCR through the real Supervisor, fills in all twelve settings 0.1.15
 #                removes with made-up values (scripts/haos-trim/old-options.json), starts it, writes data and adds the
 #                two MCP entries the old Odoo MCP sync used to create plus an owner entry; then the Supervisor updates it
 #                to the candidate (served by a one-off registry on the runner) without touching the options, and the
@@ -21,10 +21,10 @@ concurrency:
 permissions:
   contents: read
 env:
-  CANDIDATE_REF: f73ddcc017c141e3cf6af42a37e920206ad94a29
-  CANDIDATE_VERSION: '0.1.14'
-  FROM_TAG: '0.1.12'
-  FROM_REF: 'v0.1.12'
+  CANDIDATE_REF: 71a48c6a5e5e8543a67701664feb432a94cfd3a9
+  CANDIDATE_VERSION: '0.1.15'
+  FROM_TAG: '0.1.13'
+  FROM_REF: 'v0.1.13'
 jobs:
   build-amd64:
     name: build amd64 candidate (PR 69)
@@ -78,13 +78,13 @@ jobs:
           retention-days: 3
 
   upgrade:
-    name: HAOS generic-x86-64 upgrade 0.1.12 (GHCR) -> 0.1.14 candidate
+    name: HAOS generic-x86-64 upgrade 0.1.13 (GHCR) -> 0.1.15 candidate
     needs: build-amd64
     runs-on: ubuntu-24.04
     timeout-minutes: 150
     env:
       OUT: ${{ github.workspace }}/haos-trim/upgrade
-      IMAGE: woowtechbot-candidate:0.1.14
+      IMAGE: woowtechbot-candidate:0.1.15
       ADDON_ARCH: amd64
       VARIANT: full
       HAOS_ARCH: x86-64
@@ -144,10 +144,10 @@ jobs:
         run: bash scripts/haos-real/steps.sh system
       - name: Onboarding (REST API)
         run: bash scripts/haos-real/steps.sh onboard
-      - name: Install 0.1.12 from GHCR with all twelve removed settings filled in (fake values), write data
+      - name: Install 0.1.13 from GHCR with all twelve removed settings filled in (fake values), write data
         timeout-minutes: 45
         run: bash scripts/haos-trim/steps.sh install-old
-      - name: Supervisor update 0.1.12 -> 0.1.14 candidate, options untouched; verdict
+      - name: Supervisor update 0.1.13 -> 0.1.15 candidate, options untouched; verdict
         timeout-minutes: 45
         run: bash scripts/haos-trim/steps.sh update
       - name: Collect

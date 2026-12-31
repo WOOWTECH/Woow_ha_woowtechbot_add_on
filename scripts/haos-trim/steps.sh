@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Test branch only (wtb/1200-haos-trim-test), never merged: upgrade test of the 0.1.14 settings trim on real HAOS.
-# Usage: steps.sh STEP. 0.1.12 comes from GHCR (the published image, pulled by the Supervisor); the 0.1.14 candidate is
+# Test branch only (wtb/1200-haos-trim-test), never merged: upgrade test of the 0.1.15 settings trim on real HAOS.
+# Usage: steps.sh STEP. 0.1.13 comes from GHCR (the published image, pulled by the Supervisor); the 0.1.15 candidate is
 # built on the runner, loaded from the workflow artifact and served to HAOS by a one-off registry on the runner
 # (localhost:5000, forwarded into the VM). Nothing is pushed to GHCR.
-# Environment: OUT, ADDON_ARCH, IMAGE (candidate tag on the runner), FROM_TAG (0.1.12), FROM_REF (v0.1.12),
-# CANDIDATE_REF (commit of the PR), CANDIDATE_VERSION (0.1.14), HA_CREDS.
+# Environment: OUT, ADDON_ARCH, IMAGE (candidate tag on the runner), FROM_TAG (0.1.13), FROM_REF (v0.1.13),
+# CANDIDATE_REF (commit of the PR), CANDIDATE_VERSION (0.1.15), HA_CREDS.
 source "$(dirname -- "${BASH_SOURCE[0]}")/../haos-real/lib.sh"
 TRIM=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)
 ADDON_ARCH=${ADDON_ARCH:?}
@@ -25,7 +25,7 @@ source_dir() {
   echo "$dir"
 }
 
-# The options for 0.1.12: old-options.json with this VM's HA address. Values are fake; the file is the evidence.
+# The options for 0.1.13: old-options.json with this VM's HA address. Values are fake; the file is the evidence.
 old_options() {
   jq --arg origin "$ORIGIN" '{options: (.options + {ingress_origin: $origin}), ingress_panel: true}' "$TRIM/old-options.json"
 }
@@ -45,7 +45,7 @@ holds() {   # holds NAME EXITS_BEFORE: 75 s after health the add-on still runs, 
 
 step=${1:?step}
 case $step in
-  install-old)   # 0.1.12 from GHCR with every removed setting filled in (fake values), started once, data written
+  install-old)   # 0.1.13 from GHCR with every removed setting filled in (fake values), started once, data written
     src=$(source_dir "$FROM_REF" "$FROM_TAG")
     place_addon "$src" "ghcr.io/woowtech/{arch}-woowtechbot"
     sup_ok POST /store/reload >/dev/null
@@ -62,7 +62,7 @@ case $step in
     wait_health health-old
     holds old "$before"
     addon_info | tee "$OUT/addon-info-$FROM_TAG.json"
-    # 0.1.12 behaviour with these settings, for comparison: the model gateway listens on 8092, push and relay env set.
+    # 0.1.13 behaviour with these settings, for comparison: the model gateway listens on 8092, push and relay env set.
     in_addon "--user 0" "$TRIM/probe.mjs" seed | tee "$OUT/probe-old.json"
     in_addon "--user 0" "$REPO/scripts/test-candidate-lifecycle.mjs" create /tmp/haos-state.json | tee "$OUT/lifecycle-create-old.json"
     jq -e .ok "$OUT/lifecycle-create-old.json" >/dev/null
@@ -72,7 +72,7 @@ case $step in
     jq -e '.ports["8092"] == 200 and ([.mcp[].name] | index("ha_apporo_odoo_ro") != null)' "$OUT/probe-old.json" >/dev/null
     ;;
 
-  update)   # the Supervisor update 0.1.12 -> 0.1.14 candidate (runner registry); the old options stay as they were
+  update)   # the Supervisor update 0.1.13 -> 0.1.15 candidate (runner registry); the old options stay as they were
     start_registry "$IMAGE" "woowtech/$ADDON_ARCH-woowtechbot" "$CANDIDATE_VERSION"
     start_guest_forward | tee "$OUT/registry-forward-check.txt"
     src=$(source_dir "$CANDIDATE_REF" "$CANDIDATE_VERSION")
@@ -98,12 +98,12 @@ case $step in
       | tee "$OUT/supervisor-options-after-update.json"
     in_addon "--user 0" "$TRIM/probe.mjs" | tee "$OUT/probe-updated.json"
     in_addon "--user 1001:1001" "$TRIM/probe.mjs" env | tee "$OUT/probe-updated-env.json"
-    # Data written by 0.1.12 is still there.
+    # Data written by 0.1.13 is still there.
     hs "docker exec -i --user 0 $CONTAINER sh -c 'umask 077; cat > /tmp/haos-state.json'" < "$RUNNER_TEMP/state.json"
     in_addon "--user 0" "$REPO/scripts/test-candidate-lifecycle.mjs" restart-verify /tmp/haos-state.json | tee "$OUT/lifecycle-after-update.json" || status=1
     save_logs updated
     cp "$RUNNER_TEMP/addon-updated.log" "$OUT/addon-log-updated-full.txt" 2>/dev/null || :
-    # The Supervisor's log API also returns the 0.1.12 container's lines; the new container's own log has only 0.1.14's.
+    # The Supervisor's log API also returns the 0.1.13 container's lines; the new container's own log has only 0.1.15's.
     hs "docker logs $CONTAINER" > "$OUT/addon-log-updated-container.txt" 2>&1 || :
     # Saving options that still name a removed key, then the kept seven only: the Supervisor's answer, original text.
     sup GET /addons/$SLUG/info | jq '.data.options' > "$RUNNER_TEMP/current-options.json"
@@ -123,7 +123,7 @@ log = (out / 'addon-log-updated-container.txt').read_text(errors='replace')
 env = json.loads((out / 'probe-updated-env.json').read_text().strip().splitlines()[-1]).get('server_env') or {}
 stored = json.loads((out / 'supervisor-options-after-update.json').read_text())['options_keys']
 checks = {
-  'version_is_candidate': info.get('version') == '0.1.14',
+  'version_is_candidate': info.get('version') == '0.1.15',
   'holds_75s_after_health': json.loads((out / 'holds-updated.json').read_text())['pass'],
   'data_kept': json.loads((out / 'lifecycle-after-update.json').read_text().strip().splitlines()[-1]).get('ok') is True,
   'no_gateway_ports': all(not isinstance(v, int) for v in probe['ports'].values()),
@@ -132,6 +132,7 @@ checks = {
   'owner_mcp_entry_kept': any(m['name'] == 'owner_kept_mcp' for m in probe['mcp']),
   'legacy_cleanup_logged': 'legacy MCP: removed' in log,
   'email_signin_503': probe['email_start'].get('status') == 503,
+  'pair_page_offers_no_email': probe.get('environment_email_signin') is False,
   'output_limit_32000': env.get('OMB_OPENAI_COMPAT_MAX_TOKENS') == '32000',
   'android_push_off': env.get('WOOWTECH_ANDROID_PUSH') == '0' and not env.get('WOOWTECH_ANDROID_PUSH_RELAY') and not env.get('WOOWTECH_ANDROID_PUSH_CREDENTIAL'),
   'no_signin_relay_env': not any(env.get(k) for k in ('OMB_SIGNIN_RELAY_URL', 'OMB_SIGNIN_RELAY_TOKEN', 'OMB_SIGNIN_ACCESS_CLIENT_ID', 'OMB_SIGNIN_ACCESS_CLIENT_SECRET')),

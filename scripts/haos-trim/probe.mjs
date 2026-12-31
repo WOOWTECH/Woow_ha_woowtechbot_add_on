@@ -38,6 +38,9 @@ try {
     body: '{}', signal: AbortSignal.timeout(10000) });
   out.email_start = { status: r.status, body: (await r.text()).slice(0, 200) };
 } catch (e) { out.email_start = { error: String(e?.message || e) }; }
+// What the pair page reads to decide whether to show an email sign-in entry (shared patch 0053: false without a mail route).
+try { out.environment_email_signin = (await call('GET', '/.well-known/openmausbot/environment')).json?.capabilities?.emailSignIn ?? null; }
+catch (e) { out.environment_email_signin = String(e?.message || e); }
 }
 const NAMES = ['OMB_OPENAI_COMPAT_MAX_TOKENS', 'OMB_SERVER_NAME', 'OMB_TURNS_MAX_RUNNING', 'TZ', 'WOOWTECH_ANDROID_PUSH',
   'WOOWTECH_ANDROID_PUSH_RELAY', 'WOOWTECH_ANDROID_PUSH_CREDENTIAL', 'OMB_SIGNIN_RELAY_URL', 'OMB_SIGNIN_RELAY_TOKEN',
