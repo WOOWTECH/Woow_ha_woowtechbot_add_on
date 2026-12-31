@@ -4,8 +4,15 @@ Derived from OpenMausBot v0.1.219, commit 134287231845c07d3a8129e413a1346f06d968
 v0.1.207, commit 9bb446bd024cec72cb7fc635a034b8de3aa86ae6, and the release candidates before 0.1.7 on v0.1.169,
 commit b832de78c43c8d76e92d6f50fb1a8d33be364480.
 
-- 0.1.15: Settings trimmed from 19 to 7 (core unchanged: OpenMausBot 0.1.219, same data format; the shared core
-  patches are not changed). Kept: public_url, ingress_origin, server_name and timezone (shown by default), and the
+- 0.1.15: Sign-in guidance (new shared patch 0053-signin-guidance.patch on top of 0052) and settings trimmed from 19
+  to 7 (core still OpenMausBot 0.1.219, same data format). Sign-in guidance: a browser that is not signed in is told
+  to sign in with a pairing code made in Settings -> Devices on a device that is already signed in; email sign-in is
+  only mentioned as a condition ("if this server sends sign-in emails"), and the add-on sends none, so on Home
+  Assistant sign in with a pairing code. Without a code the pair page no longer says to run `npx openmausbot pair` on
+  the server; it says to make a code on a signed-in device or ask whoever runs the server. Fixed: with
+  first_admin_email set, the pair page offered an email sign-in entry that only answered 503; the server now offers
+  email sign-in on its pages only when someone is on the allow-list and it has a way to mail the code (a sign-in
+  relay, a mail server or an account service), which the add-on does not. Settings kept: public_url, ingress_origin, server_name and timezone (shown by default), and the
   optional turns_max_running, first_admin_email and published_url (hidden until "show unused optional configuration
   options" is on); these seven behave as before. Removed, together with the add-on code behind them:
   apporo_odoo_mcp_url and woow_prod_odoo_mcp_url (the loopback read-only gateways on 8093/8094 and the managed MCP

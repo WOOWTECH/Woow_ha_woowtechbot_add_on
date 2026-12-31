@@ -4,7 +4,11 @@
 
 ## 0.1.15
 
-- **設定欄位從 19 欄整理成 7 欄**（核心仍是 OpenMausBot 0.1.219，資料格式不變；共用核心補丁沒有改動）。保留：手機可連線的服務網址（`public_url`）、Home Assistant 網址（`ingress_origin`）、伺服器名稱（`server_name`）、時區（`timezone`）預設顯示；同時任務數（`turns_max_running`）、首位管理員 email（`first_admin_email`）、發布網站的獨立網址（`published_url`）選填、預設隱藏。這 7 欄的行為不變。
+- **登入引導改寫**（新的共用核心補丁 0053，疊在 0052 之上；核心仍是 OpenMausBot 0.1.219，資料格式不變）：
+  - 還沒登入的瀏覽器看到的說明改成先講配對碼：「請用已登入的裝置在「設定 → 裝置」中產生的配對代碼登入」。Email 登入只寫成條件句（「如果這台伺服器有寄送登入信」）；HA 外掛不寄登入信，所以在 HA 上請用配對碼登入。
+  - 配對頁沒有代碼時，不再叫你在伺服器上執行 `npx openmausbot pair`（HA 上沒有終端機可用），改成「在已登入的裝置上到「設定 → 裝置」產生一組，或向這台伺服器的管理者索取」。
+  - 填了首位管理員 email（`first_admin_email`）時，配對頁以前會出現一個 Email 登入入口，按下去只會得到「配對服務暫時無法使用」（503）。現在伺服器沒有任何寄信管道時就不顯示這個入口。
+- **設定欄位從 19 欄整理成 7 欄**（資料格式不變）。保留：手機可連線的服務網址（`public_url`）、Home Assistant 網址（`ingress_origin`）、伺服器名稱（`server_name`）、時區（`timezone`）預設顯示；同時任務數（`turns_max_running`）、首位管理員 email（`first_admin_email`）、發布網站的獨立網址（`published_url`）選填、預設隱藏。這 7 欄的行為不變。
 - 拿掉的 12 欄，連同外掛裡背後的程式一起移除：
   - Apporo Odoo MCP 私密網址、WOOWTECH Odoo 正式站 MCP 私密網址（`apporo_odoo_mcp_url`、`woow_prod_odoo_mcp_url`）：本機唯讀閘道（8093、8094）與自動維護 MCP 項目的程式移除。外掛啟動時會刪掉以前自動加進應用、而且仍指向這兩個本機閘道的 `ha_apporo_odoo_ro`、`ha_woow_prod_odoo_ro` 項目（指向別處的不動），以免留下連不到的 MCP 連線。
   - OpenAI 相容模型輸出上限、啟用模型輸出上限閘道、模型服務網址（`llm_gw_max_tokens`、`llm_gw_enabled`、`llm_gw_upstream`）：本機模型閘道（`http://127.0.0.1:8092/v1`）移除。直接模型連線的預設輸出上限仍是 32000（固定在外掛裡，不用設定）。曾在應用的模型設定改用閘道網址的，請改回模型服務本身的網址。
